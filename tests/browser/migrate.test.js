@@ -225,6 +225,8 @@ test('dalla pagina: una cartella che non è della v1 si spiega e non cambia nien
     const page = await env.context.newPage(), folder = tempDir();
     fs.writeFileSync(path.join(folder, 'altro.txt'), 'sintetico');
     await page.goto(env.origin + '/app/index.html');
+    // Il riquadro si vede quando ascolta la scelta della cartella.
+    await page.locator('#migrate').waitFor();
     await page.locator('#migrate-folder').setInputFiles(folder);
     await page.locator('#migrate-status', {hasText: 'latest.json'}).waitFor();
     assert.equal(await page.locator('#migrate-folder').isEnabled(), true);
