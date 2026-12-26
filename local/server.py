@@ -600,9 +600,11 @@ class Store:
         """La versione di un altro Mac sostituisce l'archivio: tutta o niente."""
         meta, tables = request['meta'], request['tables']
         sources, notes = tables['sources'], tables['annotations']
-        # Senza versione di partenza è il ripristino di un backup (ADR 0007).
+        # Senza versione di partenza è il ripristino di un backup (ADR 0007) o la migrazione dalla v1 (0008),
+        # che può non avere ancora una chiave.
         restored = request['base'] is None
-        if restored and not re.fullmatch(r'[0-9a-f]{32}', request['header']['id']):
+        header = request.get('header')
+        if restored and header is not None and not re.fullmatch(r'[0-9a-f]{32}', header['id']):
             raise ValueError('Intestazione non valida.')
         hashes = [row['sha256'] for row in sources] + [media['sha256'] for note in notes for media in note['media']]
         days = [row['key'] for row in tables['catalog'] + tables['glasgow']] + list(tables['excluded'])
