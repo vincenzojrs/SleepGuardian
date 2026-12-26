@@ -3,7 +3,7 @@
 const {test} = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
-const {movingMean, stats, episodes, displayUnit} = require('../engine/stats.js');
+const {latest, movingMean, stats, episodes, displayUnit} = require('../engine/stats.js');
 const {readEDF} = require('../engine/edf.js');
 const {buildNights} = require('../engine/nights.js');
 const {sampleNight} = require('./synthetic/sample-night.js');
@@ -95,4 +95,15 @@ test('episodi: sopra la soglia, uniti tra tratti contigui e interrotti da vuoti'
   assert.equal(episodes(channel('', at(0, 1), at(30001, 1))).count, 1);
   assert.equal(episodes(channel('', at(0, 1), at(30001.2, 1))).count, 2);
   assert.equal(episodes(undefined), null);
+});
+
+// Valori attesi presi dalla renderOverview della v1 sulle stesse righe (tools/check-v1.js li riconfronta).
+test('le ultime notti: rapporto tra totali per gli eventi, medie dei soli valori presenti', () => {
+  const nights = [[100, 900, 0, 9, 9], [8, 4, 4, 0.1, 1], [2, 6, 0, null, null], [0, 5, 5, 0.3, undefined],
+    [6, null, null, null, 2], [null, 1, 1, null, null], [4, 0, 0, null, null], [4, 1, 3, null, null]]
+    .map(([usage, apnea, hypopnea, flow, glasgow], i) => ({key: `2026-12-1${i}`, usage, apnea, hypopnea, flow, glasgow}));
+  assert.deepEqual(latest(nights), {nights: 7, events: {value: 1, nights: 4}, flow: {value: 0.2, nights: 2}, usage: {value: 4, nights: 6}, glasgow: {value: 1.5, nights: 2}});
+  assert.equal(latest(nights.slice(0, 2)).nights, 2);
+  const none = {value: null, nights: 0};
+  assert.deepEqual(latest([]), {nights: 0, events: none, flow: none, usage: none, glasgow: none});
 });

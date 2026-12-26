@@ -2,6 +2,7 @@
 // Pagina: import dalla cartella della SD, grafico e tabella delle notti letti dal catalogo, vista di una notte.
 import {openArchive} from '../archive/open.js';
 import {createTrend,catalogMetrics} from './trend.js';
+import {createLatest} from './latest.js';
 import {createNight,row} from './night.js';
 import {createGlasgow} from './glasgow.js';
 import {createPolarImport} from './polar.js';
@@ -16,7 +17,8 @@ const status=text=>$('status').textContent=text;
 const COLUMNS=[['apnea','Apnee'],['hypopnea','Ipopnee'],['mean:Press.2s','Pressione media'],['mean:Leak.2s','Perdite medie'],['mean:FlowLim.2s','Limitazione di flusso media']];
 const PHILIPS=[['apnea','Apnee'],['hypopnea','Ipopnee'],['mean:PRS1.Pressure','Pressione media'],['mean:PRS1.TotalLeak','Perdite totali medie']];
 
-const glasgow=createGlasgow({onChange(){trend.update();night.glasgow();}});
+const glasgow=createGlasgow({onChange(){latest.update();trend.update();night.glasgow();}});
+const latest=createLatest({glasgow:glasgow.get});
 let archive,onHide,onAlign,onExclude,onRestore;
 const night=createNight({archive:()=>archive,glasgow:glasgow.get,onClose(){$('home').hidden=false;$('open-night').focus();},onHide:id=>onHide(id),onAlign:(id,options)=>onAlign(id,options),onExclude:key=>onExclude(key)});
 const trend=createTrend({glasgow:glasgow.get,onOpen(key){$('home').hidden=true;night.open(key);}});
@@ -32,6 +34,7 @@ async function show(archive){
  $('nights').hidden=!nights.length;
  excludedList(await archive.getExcluded());
  await glasgow.load(archive,nights);
+ latest.load(rows);
  night.load(nights.map(n=>n.key));
  await trend.load(archive,nights,read);
  glasgow.resume();

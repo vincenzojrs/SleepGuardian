@@ -9,6 +9,10 @@ th:first-child, td:first-child { text-align: left; }
 td { white-space: nowrap; }
 .wide { overflow-x: auto; }
 summary { font-weight: 600; margin-top: calc(var(--space) * 2); }
+#latest h2 { font-size: 1em; margin: calc(var(--space) * 3) 0 0; }
+#latest dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: calc(var(--space) * 2); margin: var(--space) 0; }
+#latest dd { margin: 0; }
+#latest dt + dd { font-size: 1.6em; font-variant-numeric: tabular-nums; }
 #metrics, #signals, .series, .filters, .bar { display: flex; flex-wrap: wrap; gap: var(--space) calc(var(--space) * 2); border: 0; padding: 0; margin: var(--space) 0; }
 .swatch { display: inline-block; width: 0.8em; height: 0.8em; margin-right: 0.3em; background: hsl(calc(var(--i) * 137.508 + 195) 65% 36%); }
 #chart { overflow-x: auto; }
