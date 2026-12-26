@@ -9,6 +9,8 @@ const zlib = require('node:zlib');
 const {createHash} = require('node:crypto');
 const {DatabaseSync} = require('node:sqlite');
 const {tempDir} = require('./server-helpers.js');
+const {extractV1} = require('../tools/v1.js');
+const {sdFiles, NIGHT, SUMMARY_ONLY, DELETED} = require('./v1-publication.js');
 
 const sha = bytes => createHash('sha256').update(bytes).digest('hex');
 const modules = async () => ({...await import('../archive/v1.js'), ...await import('../engine/sqlite.js')});
@@ -112,4 +114,31 @@ test('schema 1: record dal database, verificato con la sua impronta', async () =
   assert.deepEqual(found.records.markers, [RECORDS.markers.m1]);
   held.set(`versions/${ID}.sqlite`, legacy([]));
   await assert.rejects(open(held), {code: 'DAMAGED'});
+});
+
+// Come la v1 salva una parte dopo aver cancellato una notte: la sua funzione vera, i vettori come in web/app.js.
+const retained = parts => Buffer.from(JSON.stringify({sleepGuardianV1: 1, parts}, (key, v) =>
+  v instanceof Float64Array ? {__float: Array.from(v)} : v instanceof Int8Array ? {__int8: Array.from(v)} : v));
+
+test('derivati _retained_: le altre notti restano identiche, STR compreso', async () => {
+  const app = extractV1(['web']);
+  const {removeNightFromParsed} = require(path.join(app, 'web/core.js'));
+  const {interpret} = await import('../archive/reader.js');
+  const {buildNights} = await import('../engine/nights.js');
+  const originals = [];
+  for (const f of sdFiles()) {
+    const name = f.path.split('/').at(-1);
+    originals.push({path: f.path, name, parsed: await interpret(name, new Uint8Array(f.data).buffer)});
+  }
+  const nights = files => buildNights(files.map((f, imported) => ({path: f.path, imported, parsed: f.parsed}))).nights;
+  for (const key of [DELETED, SUMMARY_ONLY, NIGHT]) {
+    const after = [];
+    for (const f of originals) {
+      const {affected, parts} = removeNightFromParsed(f.parsed, key);
+      if (!affected) after.push(f);
+      else if (parts.length) after.push({...f, parsed: await interpret(f.name, new Uint8Array(retained(parts)).buffer)});
+    }
+    assert.deepEqual(nights(after).map(n => n.key), nights(originals).map(n => n.key).filter(k => k !== key), key);
+    assert.deepEqual(nights(after), nights(originals).filter(n => n.key !== key), key);
+  }
 });
