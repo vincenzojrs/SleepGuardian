@@ -37,7 +37,8 @@ Un solo percorso di import, quindi gli stessi numeri. Nessun formato degli archi
 - Gli originali `V1/` e i derivati non si tolgono.
 - Cartella e backup non si uniscono: la destinazione è un archivio vuoto.
 - Un backup del browser non elenca le notti cancellate: non restano escluse.
-- Un JSON oltre 512 MiB non si legge; la v1 non ne ha potuti scrivere. Lo ZIP si legge anche in formato ZIP64.
+- Un JSON oltre il limite di stringa del browser (in Chromium circa 512 MiB) si legge solo in un altro browser, per esempio Firefox. La v1 in Chromium non riesce a esportare un file così grande: per quegli archivi il backup del browser non esiste.
+- Lo ZIP si legge anche in formato ZIP64.
 - L'anteprima elenca ogni file della scheda non importato e parte dalle analisi salvate dalla v1, quindi vede anche una notte mancante.
 
 ## Test

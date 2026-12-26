@@ -14,10 +14,14 @@ async function zipEntries(file,options){
  // ZIP64: oltre 4 GiB o 65535 voci i valori veri stanno in un secondo indice, puntato da un record prima di questo.
  if(count===65535||offset===0xffffffff||size===0xffffffff){
   const locator=new DataView(await file.slice(end-20,end).arrayBuffer());
-  if(end<20||locator.getUint32(0,true)!==0x07064b50)throw Error('Invalid ZIP64 locator');
+  const found=end>=20&&locator.getUint32(0,true)===0x07064b50;
+  // 65535 voci esatte non chiedono ZIP64.
+  if(!found&&(offset===0xffffffff||size===0xffffffff))throw Error('Invalid ZIP64 locator');
+  if(found){
   const at=Number(locator.getBigUint64(8,true)),record=new DataView(await file.slice(at,at+56).arrayBuffer());
   if(at+56>end-20||record.getUint32(0,true)!==0x06064b50)throw Error('Invalid ZIP64 end of directory');
   count=Number(record.getBigUint64(32,true));size=Number(record.getBigUint64(40,true));offset=Number(record.getBigUint64(48,true));end=at;
+  }
  }
  if(offset+size>end||size>(options.maxDirectory||32*1024**2))throw Error('Invalid ZIP directory bounds');
  const b=new Uint8Array(await file.slice(offset,offset+size).arrayBuffer()),dv=new DataView(b.buffer),dec=new TextDecoder(),out=[];let p=0,total=0;

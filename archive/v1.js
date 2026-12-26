@@ -33,6 +33,7 @@ export function attachments(load){
  const valid=key=>typeof key==='string'&&/^[0-9a-f]{64}$/.test(key);
  const checked=key=>{if(!valid(key))throw damaged('riferimento a un allegato');return load(key);};
  async function parts(ref){
+  if(!ref)throw damaged('allegato mancante');
   if(ref.__deflateChunks){
    const found=[];
    for(const chunk of ref.__deflateChunks){
@@ -79,7 +80,8 @@ export async function readPublication(files,{onProgress}={}){
   throw fail('UNKNOWN_FORMAT','La cartella è di una versione della v1 che non conosco: non si migra niente.');
 
  const records=Object.fromEntries(STORES.map(store=>[store,[]]));
- const add=async(store,id,payload)=>records[store]?.push(await unpack(store,id,payload));
+ // unpack prima: rifiuta anche un tipo di record che non conosco.
+ const add=async(store,id,payload)=>{const record=await unpack(store,id,payload);records[store].push(record);};
  if(schema===1){
   const database=`versions/${latest.id}.sqlite`;
   let rows;

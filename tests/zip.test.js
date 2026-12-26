@@ -98,3 +98,9 @@ with zipfile.ZipFile(sys.argv[1],'w',compression=zipfile.ZIP_STORED,allowZip64=T
   const entries = await open(fs.readFileSync(file));
   assert.deepEqual(await Promise.all(entries.map(async e => [e._path, await e.text()])), [['a.txt', 'uno'], ['dir/b.txt', 'due '.repeat(100)], ['c.txt', 'tre']]);
 });
+
+// Python passa a ZIP64 solo oltre 65535 voci: con 65535 esatte l'indice è quello normale.
+test('65535 voci senza ZIP64', async () => {
+  const files = Array.from({length: 65535}, (_, i) => ({path: 'f' + i, data: ''}));
+  assert.equal((await open(zip(files, 0))).length, 65535);
+});

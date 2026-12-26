@@ -73,5 +73,22 @@ test('backup incompleto, alterato o sconosciuto: si ferma tutto', async () => {
     ['file qualsiasi', Buffer.from('{"format":"altro"}'), 'UNKNOWN_FORMAT'],
     ['non JSON', Buffer.from('ciao'), 'UNKNOWN_FORMAT'],
   ];
+  cases.push(
+    ['zip: archivio assente dall\'indice', zipBackup({manifest: {records: {}}}), 'DAMAGED'],
+    ['browser: file senza allegato', browserBackup({...stores(), files: [{id: 'f'}]}), 'DAMAGED'],
+    ['browser: allegato della nota assente', browserBackup({...stores(), markers: [{id: 'a', media: [{name: 'a.jpg'}]}]}), 'DAMAGED'],
+    ['browser: Polar senza file', browserBackup({...stores(), external: [{id: 'p', polar: true}]}), 'DAMAGED'],
+  );
   for (const [what, bytes, code] of cases) await assert.rejects(read(bytes), {code}, what);
+});
+
+// Oltre il limite di stringa del browser text() fallisce o torna vuoto: non è un file sconosciuto. Il limite fisso no:
+// Firefox e Safari scrivono e leggono anche oltre 512 MiB.
+test('JSON troppo grande per il browser: lo si dice, senza un limite fisso', async () => {
+  const {readBackup} = await import('../archive/v1-backup.js');
+  const whole = browserBackup();
+  const huge = text => ({size: 600 * 1024 ** 2, slice: (a, b) => new Blob([whole.subarray(a, b)]), text});
+  assert.equal((await readBackup(huge(async () => whole.toString()))).records.markers.length, 1);
+  for (const text of [async () => '', async () => { throw new RangeError('Invalid string length'); }])
+    await assert.rejects(readBackup(huge(text)), {code: 'TOO_LARGE', message: /Firefox/});
 });
