@@ -16,7 +16,7 @@ Servono Node 22 e la repository con la sua cronologia (`git fetch --tags` se man
 node tools/private-compare.js --sd ~/copia-sd --polar ~/copia-polar --report ~/parita-dettaglio.txt
 ```
 
-`--polar` è facoltativo e si può ripetere: va bene una registrazione o una cartella che ne contiene molte. Gli ZIP Philips vanno prima estratti. I dati si leggono soltanto.
+`--polar` è facoltativo e si può ripetere: va bene una registrazione o una cartella che ne contiene molte. Gli ZIP Philips vanno prima estratti. La cartella deve contenere una sola copia della scheda. I dati si leggono soltanto.
 
 | Esito | Che cosa vuol dire |
 |---|---|
@@ -24,9 +24,9 @@ node tools/private-compare.js --sd ~/copia-sd --polar ~/copia-polar --report ~/p
 | "Differenze da spiegare" (codice 1) | Incolla il riassunto, non il dettaglio. Si apre un ticket con un caso sintetico che riproduce il problema |
 | Un messaggio di errore (codice 2) | Il confronto non è valido: correggi e ripeti, con un altro nome per il dettaglio |
 
-I file "illeggibili" sono rifiutati da entrambe le versioni; "senza registrazioni" sono quelli che l'apparecchio non ha mai chiuso.
+I file "illeggibili" sono rifiutati da entrambe le versioni e non si confrontano: se ce ne sono, controlla la copia; "senza registrazioni" sono quelli che l'apparecchio non ha mai chiuso.
 
-Il confronto non copre le medie di battito e RMSSD, le impostazioni del file `.tgt` e ciò che si vede nella pagina: per questo c'è la prova seguente.
+Il confronto non copre le medie di battito e RMSSD, il file `.tgt`, le statistiche Glasgow per respiro, il riquadro delle ultime 7 notti, la scelta dei file all'import e ciò che si vede nella pagina: per questo c'è la prova seguente.
 
 ## 2. Provare le funzioni
 

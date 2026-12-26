@@ -11,6 +11,8 @@ const {extractV1} = require('../tools/v1.js');
 const {compareFolder, summary, loadEngine, loadV1} = require('../tools/private-compare.js');
 const {sampleNight} = require('./synthetic/sample-night.js');
 const {philipsCard, later, events} = require('./synthetic/philips-card.js');
+const {writeEVE} = require('./synthetic/edf.js');
+const {writePolar} = require('./synthetic/polar.js');
 const {start} = require('./synthetic/philips.js');
 
 const dir = extractV1(['web']), temp = fs.mkdtempSync(path.join(os.tmpdir(), 'sg-private-'));
@@ -29,7 +31,7 @@ test('notte campione: tutto confrontato, nessuna differenza', async () => {
   assert.deepEqual(result.expected, {});
   assert.equal(result.nights, 2);
   // 11 file; la prima notte è il solo riepilogo, senza flusso.
-  assert.deepEqual(result.compared, {file: 11, notti: 2, segnali: 2, eventi: 2, statistiche: 2, glasgow: 1, 'medie mobili': 8, polar: 1});
+  assert.deepEqual(result.compared, {file: 11, notti: 2, segnali: 1, eventi: 1, statistiche: 1, glasgow: 1, 'medie mobili': 8, polar: 1});
 });
 
 test('un campione spostato: notte, segnale e posizione', async () => {
@@ -77,7 +79,7 @@ test('Philips e DreamStation 2: uguali, senza Glasgow', async () => {
 test('differenze già decise: contate a parte', async () => {
   const loose = polar(f => f.path.endsWith('_hr.csv') && Buffer.from(f.data).toString().replace(/true/, 'false'));
   const result = await run(card(), {recordings: [loose]});
-  assert.equal(result.unreadable, 0);
+  assert.equal(result.broken, 0);
   assert.deepEqual(result.found, []);
   assert.deepEqual(Object.values(result.expected), [1]);
   // Eventi di una sessione di cui manca il riepilogo, cinque secondi dopo quelli buoni.
@@ -86,12 +88,49 @@ test('differenze già decise: contate a parte', async () => {
   assert.deepEqual(orphan.expected, {'sessione Philips senza riepilogo (SG-17)': 1});
 });
 
+test('una notte con zero eventi non è una notte senza eventi noti', async () => {
+  const quiet = card().map(f => /_EVE/.test(f.path) ? {...f, data: writeEVE({start: Date.UTC(2026, 11, 20, 22), events: [{onset: 0, duration: 0, text: 'Recording starts'}]})} : f);
+  const seen = [], spy = lib => ({...lib, count: (night, files) => { const value = lib.count(night, files); if (night.key === '2026-12-20') seen.push(value); return value; }});
+  assert.deepEqual((await run(quiet, {v1: spy(v1), engine: spy(engine)})).found, []);
+  assert.deepEqual(seen, [{apnea: 0, hypopnea: 0}, {apnea: 0, hypopnea: 0}]);
+  const wrong = await run(quiet, {engine: {...engine, count: (night, files) => night.events.length ? engine.count(night, files) : null}});
+  assert.equal(wrong.found.filter(f => f.area === 'eventi').length, 1);
+});
+
+test('le differenze decise non coprono un difetto della stessa forma', async () => {
+  const quality = {...engine, async polar(files) { const read = await engine.polar(files); for (const s of read.channels.hr.segments) s.quality.fill(0); return read; }};
+  const clock = {...engine, async polar() { throw Error('Polar timeline is not monotonic on the PAP clock'); }};
+  for (const wrong of [quality, clock]) {
+    const result = await run(card(), {engine: wrong, recordings: [polar()]});
+    assert.ok(result.found.some(f => f.area === 'polar'));
+    assert.deepEqual(result.expected, {});
+  }
+});
+
+const recording = options => writePolar({night: 0, fragments: 1, fragmentSeconds: 60, timeZone: 'Europe/Rome', ...options}).map(f => new File([f.data], path.basename(f.path)));
+test('cambio d\'ora: vicino nessuna differenza, ora ripetuta tra due file contata a parte', async () => {
+  const near = [Date.UTC(2026, 2, 29, 6), Date.UTC(2026, 9, 25, 6)].map(start => recording({start}));
+  near.push(recording({start: Date.UTC(2026, 2, 29, 0, 59), fragments: 2}));
+  const result = await run(card(), {recordings: near});
+  assert.deepEqual(result.found, []);
+  assert.equal(result.compared.polar, 3);
+  const repeated = await run(card(), {recordings: [recording({start: Date.UTC(2026, 9, 25, 0, 59), fragments: 2}), polar()]});
+  assert.deepEqual(repeated.found, []);
+  assert.equal(repeated.compared.polar, 1);
+  assert.deepEqual(Object.values(repeated.expected), [1]);
+});
+
+test('confronto vuoto: rifiuto invece di "nessuna differenza"', async () => {
+  await assert.rejects(run(card().filter(f => f.path === 'STR.edf')), {code: 'NOTHING_TO_COMPARE'});
+  await assert.rejects(run(card(), {recordings: [polar().filter(f => !f.name.endsWith('_ecg.csv'))]}), {code: 'NOTHING_TO_COMPARE'});
+});
+
 test('niente da confrontare: rifiuto', async () => {
   await assert.rejects(run([{path: 'foto.jpg', data: Buffer.of(1)}]), {code: 'NOTHING_TO_COMPARE'});
 });
 
 test('il riassunto non riporta date, percorsi o valori', () => {
-  const text = summary({nights: 1, files: 1, unreadable: 0, empty: 0, recordings: 0, compared: {segnali: 1}, expected: {},
+  const text = summary({nights: 1, files: 1, unreadable: 0, empty: 0, recordings: 0, broken: 0, compared: {segnali: 1}, expected: {},
     found: [{area: 'segnali', night: '2026-12-20', text: 'segreto 42.5'}, {area: 'file', night: null, text: 'DATALOG/20261220/a.edf'}]});
   assert.doesNotMatch(text, /2026|segreto|42\.5|DATALOG|\.edf/);
   assert.match(text, /segnali: 1 confronti, 1 differenze in 1 notti/);
@@ -108,7 +147,7 @@ test('comando: codici, dettaglio privato e dati intatti', () => {
   const sample = sampleNight(), sd = write('sd', card()), band = write('band', sample.filter(f => f.path.startsWith('polar/')));
   const before = listing(sd), report = path.join(temp, 'esito.txt'), good = command('--sd', sd, '--polar', band, '--report', report);
   assert.equal(good.status, 0, good.stderr);
-  assert.match(good.stdout, /Registrazioni Polar: 1\.[^]*Nessuna differenza da spiegare/);
+  assert.match(good.stdout, /Registrazioni Polar: 1, illeggibili 0\.[^]*Nessuna differenza da spiegare/);
   assert.equal(fs.statSync(report).mode & 0o777, 0o600);
   assert.deepEqual(listing(sd), before);
 
@@ -121,9 +160,12 @@ test('comando: codici, dettaglio privato e dati intatti', () => {
     assert.equal(fs.existsSync(bad), false);
   }
   assert.equal(command('--sd', sd).status, 2);
+  const linked = write('collegata', card().filter(f => f.path === 'STR.edf'));
+  fs.symlinkSync(path.join(sd, 'DATALOG'), path.join(linked, 'DATALOG'));
+  assert.match(command('--sd', linked, '--report', path.join(temp, 'collegata.txt')).stderr, /collegamenti simbolici/);
   const nothing = command('--sd', write('vuota', [{path: 'a.jpg', data: 'x'}]), '--report', path.join(temp, 'vuota.txt'));
   assert.equal(nothing.status, 2);
-  assert.match(nothing.stderr, /Nessuna notte leggibile/);
+  assert.match(nothing.stderr, /Nessuna notte con segnali leggibili/);
 });
 
 test('comando con differenze: a schermo solo conteggi, nel dettaglio la notte', () => {
