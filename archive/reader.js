@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// L'unico punto che sceglie il lettore, dal nome del file.
+// L'unico punto che sceglie il lettore, dal nome del file. Unica eccezione: ciò che viene dalla v1 senza originale.
 import {readEDF,readTags,VERSION as EDF} from '../engine/edf.js';
 import {parse,properties,isData,isProperties,VERSION as PHILIPS} from '../engine/philips.js';
 import {createDecoder} from '../engine/dreamstation2.js';
+import {isRetained,readRetained} from '../engine/v1-retained.js';
 
 const {decrypt}=createDecoder();
 export const isPhilips=name=>isData(name)||isProperties(name);
@@ -11,6 +12,7 @@ export const readerOf=name=>isPhilips(name)?PHILIPS:EDF;
 export const encrypted=name=>/\.(b0[125]|bin)$/i.test(name);
 
 export async function interpret(name,bytes){
+ if(isRetained(bytes))return readRetained(bytes);
  if(!isData(name))return readEDF(bytes,name);
  return parse(encrypted(name)?await decrypt(bytes):bytes,name);
 }
