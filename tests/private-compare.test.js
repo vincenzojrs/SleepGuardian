@@ -100,7 +100,9 @@ test('una notte con zero eventi non è una notte senza eventi noti', async () =>
 test('le differenze decise non coprono un difetto della stessa forma', async () => {
   const quality = {...engine, async polar(files) { const read = await engine.polar(files); for (const s of read.channels.hr.segments) s.quality.fill(0); return read; }};
   const clock = {...engine, async polar() { throw Error('Polar timeline is not monotonic on the PAP clock'); }};
-  for (const wrong of [quality, clock]) {
+  const change = {at: 0, before: '+05:00', after: '+06:00', choice: null, zone: 'Europe/Rome'};
+  const invented = {...engine, async polar(files) { const read = await engine.polar(files); return {...read, info: {...read.info, start: read.info.start + 1, change}, plain: read.info}; }};
+  for (const wrong of [quality, clock, invented]) {
     const result = await run(card(), {engine: wrong, recordings: [polar()]});
     assert.ok(result.found.some(f => f.area === 'polar'));
     assert.deepEqual(result.expected, {});
@@ -114,7 +116,11 @@ test('cambio d\'ora: vicino nessuna differenza, ora ripetuta tra due file contat
   const result = await run(card(), {recordings: near});
   assert.deepEqual(result.found, []);
   assert.equal(result.compared.polar, 3);
+  assert.deepEqual(Object.values(result.expected), [3]);
+  const blind = {...engine, async polar(files) { const {plain, ...read} = await engine.polar(files); return {...read, info: plain}; }};
+  assert.equal((await run(card(), {engine: blind, recordings: near.slice(0, 1)})).found.length, 1);
   const repeated = await run(card(), {recordings: [recording({start: Date.UTC(2026, 9, 25, 0, 59), fragments: 2}), polar()]});
+  await assert.rejects(run(card(), {recordings: [recording({start: Date.UTC(2026, 9, 25, 0, 59), fragments: 2})]}), {code: 'NOTHING_TO_COMPARE'});
   assert.deepEqual(repeated.found, []);
   assert.equal(repeated.compared.polar, 1);
   assert.deepEqual(Object.values(repeated.expected), [1]);

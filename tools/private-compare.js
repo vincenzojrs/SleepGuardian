@@ -13,7 +13,7 @@ const {extractV1} = require('./v1.js');
 const root = path.resolve(__dirname, '..');
 const DAYS = [1, 3, 7, 14];
 const ZEROS = /^(RespRate|TidVol|MinVent)/;
-const NO_CONTACT = 'fascia senza contatto (SG-08)', REPEATED = 'ora ripetuta, registrazione Polar non confrontata (SG-08)', NO_SUMMARY = 'sessione Philips senza riepilogo (SG-17)';
+const NO_CONTACT = 'fascia senza contatto (SG-08)', REPEATED = 'ora ripetuta, registrazione Polar non confrontata (SG-08)', CLOCK = 'orari Polar in anteprima vicino al cambio d\'ora (SG-23)', NO_SUMMARY = 'sessione Philips senza riepilogo (SG-17)';
 const problem = (code, message) => Object.assign(Error(message), {code});
 
 // Le due versioni con la stessa forma. count(night, files): apnee e ipopnee, null se non si sanno.
@@ -39,7 +39,7 @@ function loadEngine() {
     async polar(files) {
       const {session, info, blobs} = await Polar.prepare(files);
       // Vicino al cambio d'ora l'anteprima della 2.0 mostra gli orari con l'orologio di prima; i campioni usano il fuso, come nella v1.
-      return {session, info: info.change ? Polar.checkSession(session, info.zone) : info, channels: await Polar.channels({blobs, zone: info.zone})};
+      return {session, info, ...(info.change && {plain: Polar.checkSession(session, info.zone)}), channels: await Polar.channels({blobs, zone: info.zone})};
     }});
 }
 
@@ -71,7 +71,10 @@ function loadV1(dir) {
         const next = ns + minute < end ? ns + minute : end;
         repeated = Time.localWallMilliseconds(String(next), info.zone) < Time.localWallMilliseconds(String(ns), info.zone);
       }
-      return {session, info, loose, repeated, channels: await Polar.channels({blobs, zone: info.zone})};
+      // Il cambio d'ora che conta per la 2.0: da 12 ore prima dell'inizio alla fine, al minuto.
+      const offset = ms => Math.round((Time.localWallMilliseconds(String(BigInt(ms) * 1000000n), info.zone) - ms) / 60000);
+      const from = Math.floor((Number(BigInt(session.start_unix_ns) / 1000000n) - 12 * 3600000) / 60000) * 60000, to = Math.ceil(Number(end / 1000000n) / 60000) * 60000;
+      return {session, info, loose, repeated, changed: offset(from) !== offset(to), channels: await Polar.channels({blobs, zone: info.zone})};
     }});
 }
 
@@ -180,17 +183,20 @@ async function compareFolder({files, recordings = [], v1, engine, onProgress = (
       continue;
     }
     // Differenza voluta: senza contatto la qualità è 0 e non 1. Vale solo per gli istanti che il file dichiara; il resto deve coincidere.
-    const {session, info, channels, loose: declared} = old.value;
+    const {session, info, channels, loose: declared, changed} = old.value, {plain, ...read} = now.value;
     let loose = false;
     for (const [s, segment] of (now.value.channels.hr?.segments ?? []).entries()) {
       const before = channels.hr?.segments[s]?.quality;
       if (before?.length === segment.quality.length) segment.quality.forEach((q, n) => { if (q === 0 && before[n] === 1 && declared.has(Math.round(segment.times[n]))) { before[n] = 0; loose = true; } });
     }
     if (loose) known(NO_CONTACT);
+    // Gli orari diversi si accettano solo se il cambio d'ora c'è anche per l'orologio della v1.
+    if (!!plain !== changed) add('polar', null, `${what}: cambio d'ora ${changed ? 'non visto dal' : 'visto solo dal'} motore`);
+    else if (plain) { read.info = plain; known(CLOCK); }
     tally('polar');
-    same('polar', null, now.value, {session, info, channels}, what);
+    same('polar', null, read, {session, info, channels}, what);
   }
-  if (recordings.length && broken === recordings.length && !found.length) throw problem('NOTHING_TO_COMPARE', 'Nessuna registrazione Polar leggibile: controlla le cartelle scelte.');
+  if (recordings.length && !compared.polar && !found.length) throw problem('NOTHING_TO_COMPARE', 'Nessuna registrazione Polar confrontabile: controlla le cartelle scelte.');
   return {nights: compared.notti ?? 0, files: seen, unreadable, empty, recordings: recordings.length, broken, compared, found, expected};
 }
 

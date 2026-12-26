@@ -67,12 +67,13 @@ Importa la copia della scheda e tieni le due versioni affiancate: v1 su `http://
 
 - Fascia senza contatto: la 2.0 segna il battito come non buono, la v1 no (SG-08).
 - Ora ripetuta tra due file Polar: la 2.0 chiede cosa fare, la v1 accettava in silenzio (SG-08, SG-23).
+- Registrazione Polar vicina a un cambio d'ora: finché non si sceglie come si è comportato l'orologio, la 2.0 mostra gli orari con l'ora di prima (SG-23). I campioni coincidono.
 - Sessione Philips con eventi ma senza riepilogo: conteggio "non disponibile" (SG-17).
 - Mappa Glasgow: colonne mai sotto i 10 secondi (SG-47).
 - Ultima cifra mostrata: può cambiare di 0,01 su rari valori a metà. Il calcolo è uguale.
 - Report PDF: esclusi, si verificano in SG-38. Stima del sonno: non portata, per scelta.
 
-Il comando conta a parte le differenze volute su fascia senza contatto, ora ripetuta e Philips senza riepilogo.
+Il comando conta a parte le differenze volute su fascia senza contatto, ora ripetuta, cambio d'ora e Philips senza riepilogo.
 
 ## 4. Note, media e notti tolte
 
