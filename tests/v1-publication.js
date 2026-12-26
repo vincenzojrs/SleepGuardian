@@ -34,8 +34,9 @@ const write = (folder, files) => {
 };
 
 // -> {plain, compressed}: la cartella condivisa prima (schema 2) e dopo la compressione dell'ECG (schema 3).
-// Con card: quella scheda soltanto, poi cancella la notte remove; -> {plain}.
-async function publishV1(browser, {card, remove} = {}) {
+// Con card: quella scheda soltanto, scegliendo la sua cartella folder; poi la scheda again, se c'è, dalla radice,
+// e cancella la notte remove, se c'è; -> {plain}.
+async function publishV1(browser, {card, folder = '', again, remove} = {}) {
   const app = extractV1(), work = tempDir(), shared = path.join(work, 'shared'), port = await freePort(), url = `http://127.0.0.1:${port}`;
   const server = spawn(process.env.SG_PYTHON || 'python3', ['server.py', '--port', String(port), '--data-dir', path.join(work, 'local'),
     '--shared-dir', shared], {cwd: app, stdio: ['ignore', 'ignore', 'inherit']});
@@ -60,9 +61,13 @@ async function publishV1(browser, {card, remove} = {}) {
         && !Portable.writing && !Portable.state.dirty && !Portable.state.pending && !Portable.state.operation, null, {polling: 250, timeout: 60000});
     };
 
-    await page.locator('#folder').setInputFiles(write(path.join(work, 'sd'), card ?? sdFiles()));
-    await page.waitForFunction(() => !busy && /visible nights|paused/.test(document.getElementById('status').textContent));
-    await idle();
+    const read = async chosen => {
+      await page.evaluate(() => { document.getElementById('status').textContent = ''; });
+      await page.locator('#folder').setInputFiles(chosen);
+      await page.waitForFunction(() => !busy && /visible nights|paused/.test(document.getElementById('status').textContent));
+      await idle();
+    };
+    await read(path.join(write(path.join(work, 'sd'), card ?? sdFiles()), folder));
     const erase = async key => {
       await page.evaluate(key => askDeleteNight(key), key);
       await page.click('#deleteNightConfirm');
@@ -70,7 +75,8 @@ async function publishV1(browser, {card, remove} = {}) {
       await idle();
     };
     if (card) {
-      await erase(remove);
+      if (again) await read(write(path.join(work, 'sd2'), again));
+      if (remove) await erase(remove);
       if (errors.length) throw Error(errors.join('\n'));
       return {plain: shared};
     }

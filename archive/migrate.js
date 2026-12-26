@@ -48,7 +48,9 @@ async function card(scratch,entries,onProgress){
  const reasons=new Map();
  for(const [round,list] of rounds.entries()){
   await onProgress?.({phase:'import',done:round,total:rounds.length});
-  const result=await scratch.importSources([...list,...shared].map(({path,file})=>({path,file})));
+  // La v1 tiene un solo PROP anche se la scheda è stata scelta da cartelle diverse: vale pure alla radice.
+  const loose=shared.map(entry=>({...entry,path:entry.file.name}));
+  const result=await scratch.importSources([...list,...shared,...loose].map(({path,file})=>({path,file})));
   for(const {path,message} of result.errors)reasons.set(path.toUpperCase(),message);
  }
  // L'import riporta il percorso da DATALOG o dalla cartella dell'apparecchio in giù.
@@ -96,7 +98,9 @@ async function recordings(scratch,publication,unconverted,keep){
    continue;
   }
   try{
-   const {channel,offset=0,ppm=0}=record,segments=decodeVectors(channel.segments);
+   const {channel,offset=0,ppm=0}=record;
+   if(!channel?.segments?.length)throw Error('Il canale non ha dati.');
+   const segments=decodeVectors(channel.segments);
    // Scarto e deriva applicati ai tempi, con la formula della v1 (alignChannel).
    const base=segments[0].start,scale=1+ppm/1e6,same=segments.every(s=>s.dt===segments[0].dt),rows=['timestamp_ms,value'];
    if(!(scale>0))throw Error('Deriva non valida.');

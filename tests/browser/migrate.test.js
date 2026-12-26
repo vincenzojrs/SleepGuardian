@@ -261,3 +261,16 @@ test('ciò che non entra si vede nell\'anteprima e resta conservato', {timeout: 
     await env.close();
   }
 });
+
+test('scheda Philips importata nella v1 da due cartelle diverse', {timeout: 200000}, async () => {
+  const changed = philipsCard().map(f => f.path.endsWith('.005') ? {path: f.path, data: flow(180)} : f);
+  const {plain} = await publishV1(browser, {card: philipsCard(), folder: DEVICE, again: changed});
+  const env = await BACKENDS.browser(browser);
+  try {
+    const page = await open(env), report = await convert(page, plain);
+    assert.deepEqual([report.unconverted, report.differences, report.nights, report.originals], [[], [], ['2024-01-01'], 5]);
+    assert.equal(await migrate(page), 'fatto');
+  } finally {
+    await env.close();
+  }
+});
