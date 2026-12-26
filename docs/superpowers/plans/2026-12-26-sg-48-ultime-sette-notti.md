@@ -71,7 +71,7 @@ La proposta è recuperare ora il riquadro della v1, nello stesso posto. Il numer
 // Riepilogo delle ultime notti, come nella v1. rows in ordine di data; un valore assente non è finito.
 // rows: {key, usage, apnea, hypopnea, flow, glasgow}
 export function latest(rows, count = 7)
-// -> {nights, ahi, flow, usage, glasgow}; nights: notti considerate; ogni altro campo {value: numero | null, nights: quante contano}
+// -> {nights, events, flow, usage, glasgow}; nights: notti considerate; ogni altro campo {value: numero | null, nights: quante contano}
 
 // app/latest.js
 export function createLatest({glasgow})   // glasgow(key), come in app/glasgow.js
