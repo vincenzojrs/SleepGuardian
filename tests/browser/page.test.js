@@ -38,6 +38,7 @@ const spy = () => {
   window.Worker = class extends Original { constructor(...args) { super(...args); window.reads.workers++; } };
 };
 
+const latest = page => page.locator('#latest h2').textContent();
 const rows = page => page.locator('#nights tbody tr').evaluateAll(list => list.map(tr => [...tr.cells].map(c => c.textContent)));
 
 for (const name of Object.keys(BACKENDS)) test(`${name}: import dalla cartella, poi riapertura dal solo catalogo`, async () => {
@@ -124,7 +125,8 @@ for (const name of Object.keys(BACKENDS)) test(`${name}: escludere una notte dal
     };
     await page.goto(env.origin + '/app/');
     await pick();
-    const first = await rows(page);
+    const first = await rows(page), both = 'Ultime 2 notti in archivio, dal 2026-12-19 al 2026-12-20';
+    assert.equal(await latest(page), both);
     assert.equal(await page.locator('#excluded').isVisible(), false);
 
     await openLast();
@@ -138,6 +140,7 @@ for (const name of Object.keys(BACKENDS)) test(`${name}: escludere una notte dal
     await status(/Notte del 2026-12-20 esclusa/);
     assert.equal(await page.locator('#night').isVisible(), false);
     assert.deepEqual(await rows(page), first.slice(1));
+    assert.equal(await latest(page), 'Ultima notte in archivio, 2026-12-19');
     assert.equal(await page.locator('#excluded legend').textContent(), 'Notti escluse (1)');
     assert.equal(await page.evaluate(() => document.activeElement.textContent), 'Ripristina');
 
@@ -150,6 +153,7 @@ for (const name of Object.keys(BACKENDS)) test(`${name}: escludere una notte dal
     await page.locator('#night-exclude').click();
     await status(/Notte del 2026-12-19 esclusa/);
     assert.equal(await page.locator('#nights').isVisible(), false);
+    assert.equal(await page.locator('#latest').isVisible(), false);
     assert.equal(await page.locator('#excluded legend').textContent(), 'Notti escluse (2)');
 
     await page.getByRole('button', {name: 'Ripristina la notte del 2026-12-20'}).click();
@@ -158,6 +162,7 @@ for (const name of Object.keys(BACKENDS)) test(`${name}: escludere una notte dal
     await page.getByRole('button', {name: 'Ripristina la notte del 2026-12-19'}).click();
     await status(/Notte del 2026-12-19 ripristinata/);
     assert.deepEqual(await rows(page), first);
+    assert.equal(await latest(page), both);
     assert.equal(await page.locator('#excluded').isVisible(), false);
 
     // La scheda cambia una notte esclusa: l'import lo dice.
