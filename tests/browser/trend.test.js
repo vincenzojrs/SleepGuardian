@@ -58,6 +58,8 @@ async function withCatalog(nights, run, options = {}) {
 async function openApp(page, origin) {
   await page.goto(origin + '/app/');
   await page.locator('#folder:enabled').waitFor();
+  // Il grafico intero nella vista: fuori non si disegna e il mouse non lo raggiunge.
+  await page.locator('#chart').evaluate(chart => chart.scrollIntoView({block: 'center'}));
   await settle(page);
 }
 // Il tempo di ogni disegno già chiesto.
@@ -75,6 +77,10 @@ async function shown(page) {
     list.push(next);
   }
 }
+
+// Il riquadro delle ultime notti: il titolo, poi nome, numero e nota di ogni valore.
+const latest = page => page.locator('#latest').evaluate(box => [box.querySelector('h2').textContent,
+  ...[...box.querySelectorAll('dl > div')].map(div => [...div.children].map(e => e.textContent))]);
 
 const YEARS = Array.from({length: 1825}, (_, i) => night(keyOf(1824 - i), 4 + i % 5,
   {events: {apnea: i % 3, hypopnea: 1}, channels: {'Press.2s': channel(6 + i % 4, 'cmH2O'), 'Leak.2s': channel(i % 7, 'L/min')}}));
@@ -191,6 +197,34 @@ test('i filtri della v1 cambiano notti e valori', async () => {
     // La tabella non segue i filtri.
     assert.equal(await page.locator('#nights tbody tr').count(), 4);
   });
+});
+
+test('il riquadro riassume le ultime 7 notti in archivio, qualunque siano i filtri', async () => {
+  const flow = mean => ({'FlowLim.2s': channel(mean, 'index')});
+  // Dalla più recente. La nona e l'ottava restano fuori; tra la quinta e la quarta mancano giorni.
+  const nights = [night(keyOf(0), 4, {events: {apnea: 1, hypopnea: 3}}), night(keyOf(1), 4, {events: {apnea: 0, hypopnea: 0}}), night(keyOf(2), 6),
+    night(keyOf(3), 0, {events: {apnea: 5, hypopnea: 5}, channels: flow(0.3)}), night(keyOf(10), 2, {events: {apnea: 6, hypopnea: 0}}),
+    night(keyOf(11), 8, {events: {apnea: 4, hypopnea: 4}, channels: flow(0.1)}), night(keyOf(12), 0.5),
+    night(keyOf(13), 100, {events: {apnea: 900, hypopnea: 0}, channels: flow(9)}), night(keyOf(14), 100)];
+  await withCatalog(nights, async page => {
+    const expected = ['Ultime 7 notti in archivio, dal 2026-12-08 al 2026-12-20',
+      ['Apnee e ipopnee per ora d\'uso', '1', 'su 4 notti di 7. Non è un AHI clinico.'],
+      ['Limitazione di flusso media', '0,2', 'su 2 notti di 7'],
+      ['Uso medio', '3 h 30 min', 'su 7 notti di 7'],
+      ['Glasgow medio', '-', 'su 0 notti di 7. Indice sperimentale.'],
+      ['Notti in archivio', '9', 'escluse quelle tolte']];
+    assert.deepEqual(await latest(page), expected);
+    await page.locator('#from').fill(keyOf(1));
+    await page.locator('#hide-short').check();
+    await settle(page);
+    assert.deepEqual(await latest(page), expected);
+    await page.setViewportSize({width: 390, height: 844});
+    assert.ok(await page.locator('#latest').evaluate(box => [box, ...box.querySelectorAll('*')].every(e => e.getBoundingClientRect().right <= 390)));
+  });
+  await withCatalog(nights.slice(0, 2), async page => {
+    assert.equal((await latest(page))[0], 'Ultime 2 notti in archivio, dal 2026-12-19 al 2026-12-20');
+  });
+  await withCatalog([], async page => assert.equal(await page.locator('#latest').isVisible(), false));
 });
 
 test('le metriche scelte si ritrovano alla riapertura', async () => {
@@ -550,10 +584,13 @@ test('finché Glasgow si calcola lo dice, poi compare senza disegnare a vista ch
       await settle(page);
       const before_ = await draws(page);
       assert.match(await page.locator('#glasgow-status').textContent(), /mancano 1 notti/);
+      assert.deepEqual((await latest(page))[4], ['Glasgow medio', gi(brp(19)), 'su 1 notte di 2, 1 in calcolo. Indice sperimentale.']);
       await page.evaluate(() => window.held.splice(0).forEach(run => run()));
       await analyzed(page);
       await settle(page);
       assert.equal(await draws(page), before_);
+      const mean = (expected(brp(19)).overall + expected(brp(20, 2)).overall) / 2;
+      assert.deepEqual((await latest(page))[4], ['Glasgow medio', mean.toLocaleString('it-IT', {maximumFractionDigits: 2}), 'su 2 notti di 2. Indice sperimentale.']);
       await page.locator('#trend > summary').click();
       await settle(page);
       assert.equal(await draws(page), before_ + 1);
@@ -578,6 +615,12 @@ test('con una scheda Philips la voce Glasgow non c\'è', async () => {
     assert.equal(await page.locator('#metrics input[value="glasgow"]').count(), 0);
     assert.equal(await page.locator('#glasgow-status').textContent(), '');
     assert.equal(page.workers().length, 0);
+    const [title, events, flow, usage, glasgow] = await latest(page);
+    assert.equal(title, 'Ultima notte in archivio, 2024-01-01');
+    assert.match(events[2], /^su 1 notte di 1\./);
+    assert.deepEqual(flow.slice(1), ['-', 'su 0 notti di 1']);
+    assert.equal(usage[1], '0 h 02 min');
+    assert.deepEqual(glasgow.slice(1), ['-', 'su 0 notti di 1. Indice sperimentale.']);
   }, philipsCard());
 });
 
@@ -594,6 +637,7 @@ test('un originale del flusso perso si dice nella pagina e nella notte', async (
     await openApp(page, env.origin);
     await page.waitForFunction(() => /non calcolato/.test(document.getElementById('glasgow-status').textContent));
     assert.equal(await page.locator('#glasgow-status').textContent(), 'Glasgow non calcolato per 1 notti, originale non letto: 2026-12-20.');
+    assert.deepEqual((await latest(page))[4], ['Glasgow medio', '-', 'su 0 notti di 1. Indice sperimentale.']);
     assert.equal((await day(page, 'End'))[2], 'Glasgow: non disponibile');
     await page.locator('#open-night').click();
     await page.waitForFunction(() => document.getElementById('night-summary').textContent);

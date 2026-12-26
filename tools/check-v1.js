@@ -4,6 +4,7 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
+const vm = require('node:vm');
 const {sampleNight, dstSession, summaryFile} = require('../tests/synthetic/sample-night.js');
 const {CASES} = require('../tests/synthetic/edge-cases.js');
 const {envelope} = require('../tests/synthetic/dreamstation2.js');
@@ -100,6 +101,23 @@ async function main() {
       assert.equal(failure(readEDF).code, 'EDF_NO_DATA');
       same(`ResMed, sola intestazione (${length} byte)`, failure(engine.readEDF), failure(readEDF));
     }
+    // Il riepilogo delle ultime notti: renderOverview della v1 con un contenitore finto. Il numero di notti è l'inizio del suggerimento.
+    const ui = fs.readFileSync(path.join(dir, 'web/glasgow-ui.js'), 'utf8');
+    const overview = ui.slice(ui.indexOf('function renderOverview(){'), ui.indexOf('function trendDefinitions(){'));
+    const latestV1 = nights => {
+      let cards;
+      const same = x => x;
+      vm.runInNewContext(overview + 'renderOverview();', {nights, count: (n, type) => n[type], stat: n => n.flow === null ? null : {mean: n.flow},
+        giResults: new Map(nights.map(n => [n.key, n.glasgow === null ? {status: 'unavailable'} : {status: 'ok', overall: n.glasgow}])),
+        fmt: same, formatDuration: same, $: () => ({replaceChildren(...list) { cards = list; }}),
+        el: (tag, text) => ({text, append(...children) { this.children = children; }})});
+      const [events, flow, usage, glasgow] = cards.map(card => ({value: card.children[0].text, nights: parseInt(card.title, 10)}));
+      return {nights: Number(cards[0].title.match(/\/(\d+)/)[1]), events, flow, usage, glasgow};
+    };
+    const recent = [[100, 900, 0, 9, 9], [8, 4, 4, 0.1, 1], [2, 6, 0, null, null], [0, 5, 5, 0.3, null], [6, null, null, null, 2], [null, 1, 1, null, null], [4, 0, 0, null, null], [4.1, 1, 3, null, null]]
+      .map(([usage, apnea, hypopnea, flow, glasgow], i) => ({key: `2026-12-1${i}`, usage, apnea, hypopnea, flow, glasgow}));
+    for (const [what, nights] of Object.entries({'otto notti': recent, 'due notti': recent.slice(0, 2), 'uso zero': recent.slice(3, 4), 'nessuna notte': []}))
+      same('Ultime notti, ' + what, engine.latest(nights), latestV1(nights));
     // Glasgow: stesso risultato della v1, respiro per respiro.
     const Glasgow = require(path.join(dir, 'web/glasgow.js'));
     const flowOf = (values, unit = 'L/s') => ({unit, segments: [{start: Date.UTC(2026, 11, 20, 22), dt: 0.04, values}]});

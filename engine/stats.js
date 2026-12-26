@@ -41,3 +41,12 @@ export function movingMean(rows,key,days){
   return {...row,smoothed:sum/count};
  });
 }
+// Riepilogo delle ultime notti, come renderOverview della v1. rows: in ordine di data; un valore assente non è finito.
+export function latest(rows,count=7){
+ const last=rows.slice(-count),sum=values=>values.reduce((a,b)=>a+b,0);
+ const mean=key=>{const values=last.map(row=>row[key]).filter(Number.isFinite);return {value:values.length?sum(values)/values.length:null,nights:values.length};};
+ // Totale degli eventi su totale delle ore: la media dei rapporti notturni darebbe un altro numero.
+ const counted=last.filter(row=>row.usage>0&&Number.isFinite(row.apnea)&&Number.isFinite(row.hypopnea));
+ return {nights:last.length,events:{value:counted.length?sum(counted.map(row=>row.apnea+row.hypopnea))/sum(counted.map(row=>row.usage)):null,nights:counted.length},
+  flow:mean('flow'),usage:mean('usage'),glasgow:mean('glasgow')};
+}
