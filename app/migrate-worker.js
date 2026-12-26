@@ -4,21 +4,22 @@
 import {openArchive} from '../archive/open.js';
 import {openArchive as openScratch} from '../archive/browser.js';
 import {readPublication} from '../archive/v1.js';
+import {readBackup} from '../archive/v1-backup.js';
 import {convert} from '../archive/migrate.js';
 
 const SCRATCH='sleep-guardian-migrazione';
 let scratch=null,converted=null,controller=null;
 
-onmessage=async({data:{cancel,files}})=>{
+onmessage=async({data:{cancel,files,backup}})=>{
  if(cancel)return controller?.abort();
  controller=new AbortController();
  const onProgress=progress=>postMessage({progress});
  try{
   const archive=await openArchive();
-  if(files){
+  if(files||backup){
    // Un archivio di prova rimasto da un'altra volta si butta.
    await new Promise((resolve,reject)=>{const request=indexedDB.deleteDatabase(SCRATCH);request.onsuccess=resolve;request.onerror=()=>reject(request.error);});
-   const publication=await readPublication(files,{onProgress});
+   const publication=backup?await readBackup(backup,{onProgress}):await readPublication(files,{onProgress});
    scratch=await openScratch(SCRATCH);
    converted=await convert(scratch,publication,{onProgress});
    postMessage({result:converted.report});

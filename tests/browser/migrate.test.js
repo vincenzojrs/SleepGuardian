@@ -14,10 +14,10 @@ const {tempDir} = require('../server-helpers.js');
 const {therapyFile, stamp} = require('../synthetic/sample-night.js');
 const {chunk, summary, start: PHILIPS_START} = require('../synthetic/philips.js');
 const {philipsCard, events, flow, DEVICE} = require('../synthetic/philips-card.js');
-const {publishV1, folderFiles, NIGHT, DELETED, AFTER, SUMMARY_ONLY} = require('../v1-publication.js');
+const {publishV1, backupBrowserV1, folderFiles, NIGHT, DELETED, AFTER, SUMMARY_ONLY} = require('../v1-publication.js');
 
 const sha = bytes => createHash('sha256').update(bytes).digest('hex');
-let browser, published, old, philips;
+let browser, published, old, philips, browserBackup;
 
 // Due notti negli stessi file: cancellata la prima, della seconda restano solo i derivati.
 const next = {start: PHILIPS_START + 86400, id: 43};
@@ -32,6 +32,7 @@ before(async () => {
   browser = await chromium.launch();
   published = await publishV1(browser);
   old = schema1(published.plain);
+  browserBackup = await backupBrowserV1(browser);
   philips = (await publishV1(browser, {card: twoNights(), remove: '2024-01-01'})).plain;
 }, {timeout: 300000});
 after(async () => { await browser?.close(); });
@@ -70,13 +71,27 @@ async function open(env) {
   const page = await env.context.newPage();
   await page.goto(env.origin + env.blank);
   await page.evaluate(async module => {
-    window.M = {...await import('/archive/browser.js'), ...await import('/archive/v1.js'), ...await import('/archive/migrate.js')};
+    window.M = {...await import('/archive/browser.js'), ...await import('/archive/v1.js'), ...await import('/archive/v1-backup.js'), ...await import('/archive/migrate.js')};
     window.archive = await (await import(module)).openArchive();
     const input = document.createElement('input');
     input.type = 'file'; input.id = 'v1'; input.webkitdirectory = true;
     document.body.append(input);
   }, env.module);
   return page;
+}
+// Come convert, da un file di backup.
+async function convertBackup(page, file) {
+  await page.evaluate(() => {
+    const input = document.createElement('input');
+    input.type = 'file'; input.id = 'v1-file';
+    document.body.append(input);
+  });
+  await page.locator('#v1-file').setInputFiles(file);
+  return page.evaluate(async () => {
+    window.scratch = await M.openArchive('sg-prova-' + crypto.randomUUID());
+    window.converted = await M.convert(scratch, await M.readBackup(document.getElementById('v1-file').files[0]));
+    return converted.report;
+  });
 }
 // Legge la cartella e la converte nell'archivio di prova: resta in window.converted.
 async function convert(page, folder) {
@@ -183,6 +198,73 @@ for (const [name, backend] of Object.entries(BACKENDS)) {
     }
   });
 }
+
+// Il file si prepara nella prova: il JSON v3 di vecchie v1 ha gli stessi dati di quello del browser, più l'impronta.
+const jsonV3 = () => {
+  const {format, ...data} = JSON.parse(fs.readFileSync(browserBackup)), file = path.join(tempDir(), 'bpg-backup-v3.json');
+  fs.writeFileSync(file, JSON.stringify({format: 'bpg-backup-v3', schema: 3, archiveSchema: 2, data, sha256: sha(JSON.stringify(data))}));
+  return file;
+};
+// La v1 nel browser non tiene l'elenco delle notti cancellate: il riepilogo STR di quelle non torna comunque.
+for (const [name, backend] of Object.entries(BACKENDS))
+  for (const [format, source, excluded, unverified] of [
+    ['ZIP v4', () => published.zip, [SUMMARY_ONLY, DELETED], false],
+    ['browser', () => browserBackup, [], true],
+    ['JSON v3', jsonV3, [], false],
+  ]) {
+    test(`${name}: backup ${format}, stessi dati della v1`, {timeout: 120000}, async () => {
+      const file = source(), bytes = sha(fs.readFileSync(file)), env = await backend(browser);
+      try {
+        const page = await open(env), report = await convertBackup(page, file);
+        assert.deepEqual([report.unconverted, report.differences, report.nights, report.excluded], [[], [], [NIGHT, AFTER], excluded]);
+        assert.deepEqual([report.notes, report.attachments, report.polar, report.unverified], [3, 5, 1, unverified]);
+        assert.equal(await migrate(page), 'fatto');
+        const found = await look(page);
+        assert.deepEqual([found.nights, found.notes.length, found.media.length, found.missing, found.polar], [[NIGHT, AFTER], 3, 5, [], 1]);
+        assert.ok(found.hr > 0 && found.events > 0);
+        assert.equal(sha(fs.readFileSync(file)), bytes, 'il backup non cambia');
+      } finally {
+        await env.close();
+      }
+    });
+  }
+
+test('da un backup, il canale esterno con scarto e deriva resta allineato come nella v1', {timeout: 120000}, async () => {
+  const data = JSON.parse(fs.readFileSync(browserBackup)), file = path.join(tempDir(), 'canale.json');
+  data.external.push(CHANNEL);
+  fs.writeFileSync(file, JSON.stringify(data));
+  const env = await BACKENDS.browser(browser);
+  try {
+    const page = await open(env), report = await convertBackup(page, file);
+    assert.deepEqual([report.unconverted, report.sensors], [[], 1]);
+    assert.equal(await migrate(page), 'fatto');
+    const {sensors} = await look(page), start = CHANNEL.channel.segments[0].start + 2000;
+    assert.equal(sensors[0][0], start);
+    assert.ok(Math.abs(sensors[0][1] - (start + 3 * 1000.5)) < 0.01, String(sensors[0][1] - start));
+  } finally {
+    await env.close();
+  }
+});
+
+test('dalla pagina: un file di backup dà l\'anteprima, uno troncato si spiega', {timeout: 120000}, async () => {
+  const env = await BACKENDS.browser(browser);
+  try {
+    const page = await env.context.newPage(), folder = tempDir(), cut = path.join(folder, 'troncato.json');
+    fs.writeFileSync(cut, fs.readFileSync(browserBackup).subarray(0, 5000));
+    await page.goto(env.origin + '/app/index.html');
+    await page.locator('#migrate').waitFor();
+    await page.locator('#migrate-backup').setInputFiles(cut);
+    await page.locator('#migrate-status', {hasText: 'alterati o incompleti'}).waitFor();
+    assert.equal((await env.dump(page)).sources.length, 0);
+
+    await page.locator('#migrate-backup').setInputFiles(browserBackup);
+    await page.getByRole('button', {name: 'Conferma la migrazione'}).click();
+    await page.getByText('Migrazione completata.').waitFor();
+    assert.equal(await page.locator('#nights tbody tr').count(), 2);
+  } finally {
+    await env.close();
+  }
+});
 
 for (const [name, backend] of Object.entries(BACKENDS)) {
   test(`${name}: dalla pagina, anteprima, annulla e conferma`, {timeout: 120000}, async () => {

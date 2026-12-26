@@ -9,14 +9,32 @@ async function zipEntries(file,options){
  const tail=new Uint8Array(await file.slice(Math.max(0,file.size-65557)).arrayBuffer()),view=new DataView(tail.buffer);
  let e=-1;for(let p=tail.length-22;p>=0;p--)if(view.getUint32(p,true)===0x06054b50&&p+22+view.getUint16(p+20,true)===tail.length){e=p;break;}
  if(e<0)throw Error('Invalid ZIP: end of directory not found');
- const count=view.getUint16(e+10,true),size=view.getUint32(e+12,true),offset=view.getUint32(e+16,true);
- if(view.getUint16(e+4,true)||view.getUint16(e+6,true)||view.getUint16(e+8,true)!==count||count===65535||offset===0xffffffff||size===0xffffffff)throw Error('ZIP64 and multi-volume ZIP are unsupported. Extract the SD folder first.');
- if(offset+size>file.size-tail.length+e||size>(options.maxDirectory||32*1024**2))throw Error('Invalid ZIP directory bounds');
+ let count=view.getUint16(e+10,true),size=view.getUint32(e+12,true),offset=view.getUint32(e+16,true),end=file.size-tail.length+e;
+ if(view.getUint16(e+4,true)||view.getUint16(e+6,true)||view.getUint16(e+8,true)!==count)throw Error('Multi-volume ZIP is unsupported. Extract the SD folder first.');
+ // ZIP64: oltre 4 GiB o 65535 voci i valori veri stanno in un secondo indice, puntato da un record prima di questo.
+ if(count===65535||offset===0xffffffff||size===0xffffffff){
+  const locator=new DataView(await file.slice(end-20,end).arrayBuffer());
+  if(end<20||locator.getUint32(0,true)!==0x07064b50)throw Error('Invalid ZIP64 locator');
+  const at=Number(locator.getBigUint64(8,true)),record=new DataView(await file.slice(at,at+56).arrayBuffer());
+  if(at+56>end-20||record.getUint32(0,true)!==0x06064b50)throw Error('Invalid ZIP64 end of directory');
+  count=Number(record.getBigUint64(32,true));size=Number(record.getBigUint64(40,true));offset=Number(record.getBigUint64(48,true));end=at;
+ }
+ if(offset+size>end||size>(options.maxDirectory||32*1024**2))throw Error('Invalid ZIP directory bounds');
  const b=new Uint8Array(await file.slice(offset,offset+size).arrayBuffer()),dv=new DataView(b.buffer),dec=new TextDecoder(),out=[];let p=0,total=0;
  for(let i=0;i<count;i++){
   if(p+46>b.length||dv.getUint32(p,true)!==0x02014b50)throw Error('Invalid ZIP directory entry');
-  const flags=dv.getUint16(p+8,true),method=dv.getUint16(p+10,true),crc=dv.getUint32(p+16,true),compressed=dv.getUint32(p+20,true),length=dv.getUint32(p+24,true),n=dv.getUint16(p+28,true),extra=dv.getUint16(p+30,true),comment=dv.getUint16(p+32,true),local=dv.getUint32(p+42,true);
+  const flags=dv.getUint16(p+8,true),method=dv.getUint16(p+10,true),crc=dv.getUint32(p+16,true),n=dv.getUint16(p+28,true),extra=dv.getUint16(p+30,true),comment=dv.getUint16(p+32,true);
+  let compressed=dv.getUint32(p+20,true),length=dv.getUint32(p+24,true),local=dv.getUint32(p+42,true);
   if(p+46+n+extra+comment>b.length)throw Error('Truncated ZIP entry');
+  // Il campo aggiuntivo 1 porta, in quest'ordine, solo i valori che nella voce valgono 0xffffffff.
+  for(let x=p+46+n;x+4<=p+46+n+extra;x+=4+dv.getUint16(x+2,true)){
+   if(dv.getUint16(x,true)!==1)continue;
+   let at=x+4;
+   const next=()=>{const v=Number(dv.getBigUint64(at,true));at+=8;return v;};
+   if(length===0xffffffff)length=next();
+   if(compressed===0xffffffff)compressed=next();
+   if(local===0xffffffff)local=next();
+  }
   const path=dec.decode(b.subarray(p+46,p+46+n)).replaceAll('\\','/');p+=46+n+extra+comment;
   if(path.startsWith('/')||/^[a-z]:/i.test(path)||path.split('/').includes('..')||path.includes('\0'))throw Error('Unsafe ZIP path');
   if(path.endsWith('/')||ignored(path))continue;

@@ -82,3 +82,19 @@ test('i limiti di lettura si possono alzare', async () => {
   await assert.rejects(() => open(bytes, {include: () => true, maxTotal: 2}), /limit/);
   assert.equal((await open(bytes, {include: () => true, maxFile: 1e6, maxTotal: 3})).length, 1);
 });
+
+// Oltre 2 GiB o 65535 voci il backup della v1 (zipfile di Python) usa ZIP64: con i limiti abbassati lo si prova in piccolo.
+test('legge lo ZIP64 scritto da Python', async () => {
+  const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'sg-zip64-')), 'a.zip');
+  const write = `import sys,zipfile
+zipfile.ZIP64_LIMIT=1
+zipfile.ZIP_FILECOUNT_LIMIT=1
+with zipfile.ZipFile(sys.argv[1],'w',compression=zipfile.ZIP_STORED,allowZip64=True) as z:
+    z.writestr('a.txt','uno')
+    with z.open('dir/b.txt','w',force_zip64=True) as t:
+        t.write(b'due '*100)
+    z.writestr('c.txt','tre')`;
+  execFileSync(process.env.SG_PYTHON || 'python3', ['-c', write, file]);
+  const entries = await open(fs.readFileSync(file));
+  assert.deepEqual(await Promise.all(entries.map(async e => [e._path, await e.text()])), [['a.txt', 'uno'], ['dir/b.txt', 'due '.repeat(100)], ['c.txt', 'tre']]);
+});

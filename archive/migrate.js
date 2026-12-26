@@ -197,7 +197,7 @@ export async function convert(scratch,publication,{onProgress}={}){
   if(publication.records[store].length)add(store+'.json',json(publication.records[store]));
  const excluded=publication.records.tombstones.map(t=>t.id).sort(),out=new Set(excluded);
  return {extras:[...extras.values()],excluded,report:{
-  nights:(await scratch.listNights()).map(n=>n.key).filter(k=>!out.has(k)),originals:kept,...written,...linked,excluded,
+  nights:(await scratch.listNights()).map(n=>n.key).filter(k=>!out.has(k)),originals:kept,unverified:!!publication.unverified,...written,...linked,excluded,
   sleep:publication.records.analysis.filter(r=>r.id.startsWith('sleep:')).length,unconverted,differences,compared}};
 }
 
