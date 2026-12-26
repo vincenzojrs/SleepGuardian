@@ -180,3 +180,53 @@ for (const [name, backend] of Object.entries(BACKENDS)) {
     }
   });
 }
+
+for (const [name, backend] of Object.entries(BACKENDS)) {
+  test(`${name}: dalla pagina, anteprima, annulla e conferma`, {timeout: 120000}, async () => {
+    const env = await backend(browser);
+    try {
+      const page = await env.context.newPage(), errors = [];
+      page.on('pageerror', error => errors.push(error.message));
+      await page.goto(env.origin + '/app/index.html');
+      const panel = page.locator('#migrate'), confirm = page.getByRole('button', {name: 'Conferma la migrazione'});
+      const scratch = () => page.evaluate(async () => (await indexedDB.databases()).filter(d => d.name === 'sleep-guardian-migrazione').length);
+      await panel.waitFor();
+      await page.locator('#migrate-folder').setInputFiles(published.compressed);
+      await confirm.waitFor();
+      assert.match(await page.locator('#migrate-report').innerText(), /Notti: 2, dal 2026-12-20 al 2026-12-22\.[\s\S]*Note: 3, con 5 allegati\./);
+      await panel.getByRole('button', {name: 'Annulla'}).click();
+      await page.getByText('Annullato: niente è cambiato.').first().waitFor();
+      assert.equal((await env.dump(page)).sources.length, 0);
+      assert.equal(await scratch(), 0);
+
+      await page.locator('#migrate-folder').setInputFiles(published.compressed);
+      await confirm.click();
+      await page.getByText('Migrazione completata.').waitFor();
+      await panel.waitFor({state: 'hidden'});
+      assert.equal(await page.locator('#nights tbody tr').count(), 2);
+      assert.equal(await scratch(), 0, 'l\'archivio di prova non resta');
+
+      await page.reload();
+      await page.locator('#nights tbody tr').first().waitFor();
+      assert.equal(await panel.isHidden(), true);
+      assert.deepEqual(errors, []);
+    } finally {
+      await env.close();
+    }
+  });
+}
+
+test('dalla pagina: una cartella che non è della v1 si spiega e non cambia niente', {timeout: 60000}, async () => {
+  const env = await BACKENDS.browser(browser);
+  try {
+    const page = await env.context.newPage(), folder = tempDir();
+    fs.writeFileSync(path.join(folder, 'altro.txt'), 'sintetico');
+    await page.goto(env.origin + '/app/index.html');
+    await page.locator('#migrate-folder').setInputFiles(folder);
+    await page.locator('#migrate-status', {hasText: 'latest.json'}).waitFor();
+    assert.equal(await page.locator('#migrate-folder').isEnabled(), true);
+    assert.equal((await env.dump(page)).sources.length, 0);
+  } finally {
+    await env.close();
+  }
+});
