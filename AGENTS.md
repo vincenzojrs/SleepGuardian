@@ -8,6 +8,7 @@ Prima di lavorare a un ticket leggi:
 - [metodo di lavoro, test e rilascio](docs/superpowers/plans/2026-12-22-engineering.md)
 - [specifica](docs/superpowers/specs/2026-12-22-sleep-guardian-2.md): invarianti del prodotto
 - [decisioni architetturali](docs/architecture/decisions/README.md)
+- se il ticket tocca l'interfaccia, [design system e schermate](docs/design/README.md): si applica da SG-43, prima resta l'aspetto essenziale
 
 Queste regole prevalgono sulle skill.
 
