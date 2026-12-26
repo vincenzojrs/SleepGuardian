@@ -31,7 +31,7 @@ const MEDIA_TYPE=/^(image|audio|video)\/(?!.*(svg|xml))/i;
 
 export const fail=(code,message,errors=[])=>Object.assign(Error(message),{code,errors});
 // Percorso logico come nella v1: da DATALOG o SETTINGS in giù, maiuscolo.
-function logicalPath(path){
+export function logicalPath(path){
  const parts=path.replaceAll('\\','/').split('/').filter(Boolean),anchor=parts.findIndex(p=>/^(DATALOG|SETTINGS)$/i.test(p));
  return (anchor>=0?parts.slice(anchor).join('/'):parts.at(-1)).toUpperCase();
 }

@@ -142,3 +142,16 @@ test('derivati _retained_: le altre notti restano identiche, STR compreso', asyn
     assert.deepEqual(nights(after), nights(originals).filter(n => n.key !== key), key);
   }
 });
+
+test('i campioni già interpretati dalla v1 non restano in memoria', async () => {
+  const held = publication(2, {...RECORDS, files: {f1: {id: 'f1', name: 'a.edf', parsed: {signals: []}}}});
+  assert.equal('parsed' in (await open(held)).records.files[0], false);
+});
+
+test('derivati di più cancellazioni: un solo file per originale, con tutte le parti', async () => {
+  const {originals} = await import('../archive/migrate.js');
+  const record = (name, extra) => ({name, logicalPath: 'DATALOG/A/X_BRP.EDF', imported: 5, derived: true, blob: {text: name}, ...extra});
+  const found = await originals({records: {files: [record('X_BRP_retained_0.json_retained_0.json'), record('X_BRP_retained_1.json')]},
+    blob: async ref => new Blob([JSON.stringify(ref)])});
+  assert.deepEqual(found.map(f => f.name), ['X_BRP.edf']);
+});

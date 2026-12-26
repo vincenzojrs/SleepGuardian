@@ -38,7 +38,7 @@ after(async () => { await browser?.close(); });
 // Lo schema 1 della v1 (database intero) dagli stessi dati, con in più un canale esterno con scarto e deriva.
 const CHANNEL = {id: 'emg-1', night: NIGHT, offset: 2, ppm: 500, channel: {label: 'EMG sintetico', unit: 'mV',
   segments: [{start: Date.UTC(2026, 11, 20, 22), dt: 1, values: {__float: [1, 2, null, 4]}}]}};
-function schema1(source) {
+function schema1(source, {records = [], blobs = []} = {}) {
   const root = path.join(tempDir(), 'schema1'), latest = JSON.parse(fs.readFileSync(path.join(source, 'latest.json')));
   const manifest = JSON.parse(fs.readFileSync(path.join(source, 'versions', latest.id + '.json')));
   fs.cpSync(path.join(source, 'blobs'), path.join(root, 'blobs'), {recursive: true});
@@ -55,8 +55,10 @@ function schema1(source) {
       insert.run(store, id, zlib.deflateSync(JSON.stringify(record)));
     }
   insert.run('external', CHANNEL.id, zlib.deflateSync(JSON.stringify(CHANNEL)));
+  for (const [store, record] of records) insert.run(store, record.id, zlib.deflateSync(JSON.stringify(record)));
+  for (const data of blobs) fs.writeFileSync(path.join(root, 'blobs', sha(data)), data);
   db.close();
-  const written = JSON.stringify({id: latest.id, database: sha(fs.readFileSync(file)), blobs: manifest.blobs});
+  const written = JSON.stringify({id: latest.id, database: sha(fs.readFileSync(file)), blobs: [...manifest.blobs, ...blobs.map(sha)]});
   fs.writeFileSync(path.join(root, 'versions', latest.id + '.json'), written);
   fs.writeFileSync(path.join(root, 'latest.json'), JSON.stringify({id: latest.id}));
   return root;
@@ -226,6 +228,35 @@ test('dalla pagina: una cartella che non è della v1 si spiega e non cambia nien
     await page.locator('#migrate-status', {hasText: 'latest.json'}).waitFor();
     assert.equal(await page.locator('#migrate-folder').isEnabled(), true);
     assert.equal((await env.dump(page)).sources.length, 0);
+  } finally {
+    await env.close();
+  }
+});
+
+test('ciò che non entra si vede nell\'anteprima e resta conservato', {timeout: 120000}, async () => {
+  const broken = Buffer.from('EDF troncato'), attached = Buffer.from('allegato di un canale');
+  const channel = (id, night) => ['external', {...CHANNEL, id, night}];
+  const folder = schema1(published.plain, {blobs: [broken, attached], records: [
+    // Senza logicalPath, come i record più vecchi.
+    ['files', {id: sha(broken) + ':rotto.edf', name: 'rotto.edf', path: 'SD/DATALOG/20261220/rotto.edf', imported: 1, blob: {__ref: sha(broken), type: ''}}],
+    ['analysis', {id: 'trend:2026-12-25', night: '2026-12-25', values: {}}],
+    channel('emg-2', AFTER),
+    ['external', {id: 'guasto', night: NIGHT, channel: {label: 'x', segments: []}, note: {__ref: sha(attached), type: ''}}],
+    ['markers', {id: 'nota-1', night: NIGHT, time: Date.UTC(2026, 11, 20, 23), title: 'Sintetico', note: '', media: []}],
+  ]});
+  const env = await BACKENDS.portatile(browser);
+  try {
+    const page = await open(env), report = await convert(page, folder);
+    assert.deepEqual(report.unconverted.map(u => u.what).sort(),
+      [`Canale esterno del ${AFTER}`, `Canale esterno del ${NIGHT}`, 'SD/DATALOG/20261220/rotto.edf'].sort());
+    assert.equal(report.sensors, 1);
+    assert.equal(report.notes, 4);
+    assert.ok(report.differences.some(d => d.night === '2026-12-25'), 'la notte persa si vede');
+    assert.ok(report.compared > 0);
+    assert.equal(await migrate(page), 'fatto');
+    const {sources} = await env.dump(page);
+    assert.ok(sources.some(s => s.path === 'V1/blobs/' + sha(attached)));
+    assert.ok(sources.some(s => s.path === 'V1/files/SD/DATALOG/20261220/rotto.edf'));
   } finally {
     await env.close();
   }

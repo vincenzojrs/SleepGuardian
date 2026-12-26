@@ -9,7 +9,7 @@ const drop=()=>indexedDB.deleteDatabase('sleep-guardian-migrazione');
 const PHASES={records:'Lettura dei dati della v1',blobs:'Controllo dei file',import:'Import della scheda',files:'Copia dei file',nights:'Preparazione delle notti',compare:'Confronto con la v1'};
 
 function lines(report){
- const {nights,originals,notes,attachments,polar,sensors,excluded,sleep,unconverted,differences}=report;
+ const {nights,originals,notes,attachments,polar,sensors,excluded,sleep,unconverted,differences,compared}=report;
  const value=v=>v===null?'assente':v.toLocaleString('it-IT',{maximumFractionDigits:3});
  return [
   [nights.length?`Notti: ${nights.length}, dal ${nights[0]} al ${nights.at(-1)}.`:'Notti: nessuna.'],
@@ -19,7 +19,8 @@ function lines(report){
   [excluded.length?`Notti cancellate nella v1, che restano escluse: ${excluded.join(', ')}.`:'Nessuna notte cancellata nella v1.'],
   ...(sleep?[[`Risultati della stima del sonno: ${sleep}, conservati nell'archivio e non mostrati.`]]:[]),
   ...unconverted.map(u=>[`Non convertito, resta conservato nell'archivio: ${u.what}. ${u.message}`,'warning']),
-  ...differences.map(d=>[`Diverso dalla v1, notte del ${d.night}: ${d.what} era ${value(d.v1)}, ora ${value(d.now)}.`,'warning']),
+  [compared?`Notti confrontate con Glasgow e medie salvate dalla v1: ${compared}.`:'La v1 non aveva Glasgow o medie salvate: nessun confronto.'],
+  ...differences.map(d=>[d.v1===null?`La notte del ${d.night}, presente nella v1, non c'è.`:`Diverso dalla v1, notte del ${d.night}: ${d.what} era ${value(d.v1)}, ora ${value(d.now)}.`,'warning']),
  ];
 }
 

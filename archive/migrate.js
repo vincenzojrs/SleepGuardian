@@ -2,7 +2,8 @@
 // Migrazione dalla v1 (ADR 0008): la pubblicazione si converte in un archivio di prova con le stesse operazioni
 // dell'import, poi passa tutta insieme nell'archivio vero con la transazione del ripristino.
 import {fill} from './folder.js';
-import {fail} from './archive.js';
+import {fail,logicalPath} from './archive.js';
+import {refs} from './v1.js';
 import {hex} from '../engine/polar-blocks.js';
 import {isProperties} from '../engine/philips.js';
 import {decodeVectors,retainedDocument} from '../engine/v1-retained.js';
@@ -14,12 +15,12 @@ const logical=file=>file.logicalPath||file.path||file.name;
 const json=value=>new Blob([JSON.stringify(value)],{type:'application/json'});
 
 // Gli originali per percorso, ognuno con le sue versioni in ordine di import; i derivati riuniti per originale.
-async function originals(publication){
+export async function originals(publication){
  const found=[],derived=new Map();
  for(const record of publication.records.files){
   const blob=await publication.blob(record.blob);
   if(record.derived){
-   const name=record.name.replace(/(_retained_\d+)+\.json$/i,''),key=logical(record)+'|'+record.imported+'|'+name;
+   const name=record.name.replace(/(_retained_\d+\.json)+$/i,''),key=logical(record)+'|'+record.imported+'|'+name;
    if(!derived.has(key))derived.set(key,{path:logical(record),name:/\.\d{3}$|\.b\d\d$/i.test(name)?name:name+'.edf',imported:record.imported,parts:[]});
    derived.get(key).parts.push(await blob.text());
   }else{
@@ -39,8 +40,9 @@ async function card(scratch,entries,onProgress){
   if(!/\.(edf|tgt)$/i.test(entry.file.name)&&!isPhilips(entry.file.name))continue;
   // Senza PROP un file Philips non dice di quale apparecchio è: va in ogni import.
   if(isProperties(entry.file.name)){shared.push(entry);continue;}
-  const round=seen.get(entry.path.toUpperCase())??0;
-  seen.set(entry.path.toUpperCase(),round+1);
+  // Lo stesso percorso che userà l'import. Per Philips è quello intero, dentro la cartella dell'apparecchio.
+  const path=isPhilips(entry.file.name)?entry.path.toUpperCase():logicalPath(entry.path),round=seen.get(path)??0;
+  seen.set(path,round+1);
   (rounds[round]??=[]).push(entry);
  }
  const reasons=new Map();
@@ -49,7 +51,8 @@ async function card(scratch,entries,onProgress){
   const result=await scratch.importSources([...list,...shared].map(({path,file})=>({path,file})));
   for(const {path,message} of result.errors)reasons.set(path.toUpperCase(),message);
  }
- return reasons;
+ // L'import riporta il percorso da DATALOG o dalla cartella dell'apparecchio in giù.
+ return path=>[...reasons].find(([tail])=>('/'+path.toUpperCase()).endsWith('/'+tail))?.[1];
 }
 
 async function notes(scratch,publication,unconverted,keep){
@@ -61,11 +64,13 @@ async function notes(scratch,publication,unconverted,keep){
    media.push(new File([blob],item.name,{type:blob.type}));
   }
   try{
-   await scratch.saveAnnotation({id:marker.id,night:marker.night,start:marker.time,end:marker.time,title:marker.title??'',text:marker.note??'',media},0);
+   // Il server accetta solo identificativi UUID: un record ritoccato a mano ne riceve uno.
+   const id=/^[0-9a-f-]{36}$/.test(marker.id)?marker.id:crypto.randomUUID();
+   await scratch.saveAnnotation({id,night:marker.night,start:marker.time,end:marker.time,title:marker.title??'',text:marker.note??'',media},0);
    notes++;attachments+=media.length;
   }catch(e){
    unconverted.push({what:`Nota del ${marker.night}: ${marker.title||'senza titolo'}`,message:e.message});
-   for(const [i,item] of (marker.media??[]).entries())await keep(item.blob,media[i]);
+   await keep(marker);
   }
  }
  return {notes,attachments};
@@ -73,7 +78,7 @@ async function notes(scratch,publication,unconverted,keep){
 
 async function recordings(scratch,publication,unconverted,keep){
  let polar=0,sensors=0;
- const linked=new Set();
+ const linked=new Set(),channels=new Set();
  for(const record of publication.records.external){
   if(record.polar){
    const files=[new File([json(record.session)],'session.json')];
@@ -86,7 +91,7 @@ async function recordings(scratch,publication,unconverted,keep){
     linked.add(same);polar++;
    }catch(e){
     unconverted.push({what:`Registrazione Polar del ${record.night}`,message:e.message});
-    for(const [i,ref] of Object.values(record.blobs).entries())await keep(ref,files[i+1]);
+    await keep(record);
    }
    continue;
   }
@@ -101,30 +106,45 @@ async function recordings(scratch,publication,unconverted,keep){
     // Senza frequenza la linea unirebbe due tratti: un valore assente li separa.
     if(!same)rows.push(`${start+s.values.length*step},`);
    }
-   await scratch.importSensor([new File([rows.join('\n')+'\n'],record.id.replace(/[^\w.-]/g,'_')+'.csv')],
+   const text=rows.join('\n')+'\n';
+   // Il sensore si riconosce dal contenuto: il secondo prenderebbe il posto del primo.
+   if(channels.has(text))throw Error('È uguale al canale di un\'altra notte: ne resta collegato uno solo.');
+   await scratch.importSensor([new File([text],record.id.replace(/[^\w.-]/g,'_')+'.csv')],
     {zone:'+00:00',rate:same?1/(segments[0].dt*scale):null,time:{column:'timestamp_ms',unit:'ms'},channels:[{column:'value',name:channel.label,unit:channel.unit??''}],night:record.night});
-   sensors++;
-  }catch(e){unconverted.push({what:`Canale esterno del ${record.night}`,message:e.message});}
+   channels.add(text);sensors++;
+  }catch(e){
+   unconverted.push({what:`Canale esterno del ${record.night}`,message:e.message});
+   await keep(record);
+  }
  }
  return {polar,sensors};
 }
 
-// Glasgow e medie ricalcolati, contro quelli che la v1 aveva salvato.
+// Glasgow e medie ricalcolati, contro quelli che la v1 aveva salvato. Si parte dai suoi: così si vede anche ciò che manca.
 async function compare(scratch,publication){
- const differences=[],saved=publication.records.analysis,nights=await scratch.listNights();
+ const differences=[],compared=new Set(),erased=new Set(publication.records.tombstones.map(t=>t.id));
+ const nights=await scratch.listNights(),present=new Set(nights.map(n=>n.key));
  const labels=[...new Set(nights.flatMap(n=>n.channels))];
  const {rows}=await scratch.getTrend(undefined,labels.map(l=>'mean:'+l));
  await scratch.analyzeGlasgow(()=>{});
  const glasgow=new Map((await scratch.getGlasgow()).map(r=>[r.key,r]));
- const differ=(night,what,v1,now)=>{if(!(Math.abs(v1-now)<=1e-6*Math.max(1,Math.abs(v1))))differences.push({night,what,v1,now:now??null});};
- for(const {key} of nights){
-  const trend=saved.find(r=>r.id==='trend:'+key);
-  for(const [label,values] of Object.entries(trend?.values??{}))
-   if(Number.isFinite(values.all?.mean))differ(key,'Media '+label,values.all.mean,rows.find(r=>r.key===key)?.['mean:'+label]);
-  const result=saved.find(r=>r.id===key)?.result;
-  if(result?.status==='ok')differ(key,'Glasgow',result.overall,glasgow.get(key)?.overall);
+ const differ=(night,what,v1,now)=>{
+  compared.add(night);
+  if(!(typeof now==='number'&&Math.abs(v1-now)<=1e-6*Math.max(1,Math.abs(v1))))differences.push({night,what,v1,now:now??null});
+ };
+ for(const record of publication.records.analysis){
+  const trend=record.id.startsWith('trend:'),night=trend?record.id.slice(6):record.id;
+  if(!/^\d{4}-\d\d-\d\d$/.test(night)||erased.has(night))continue;
+  if(!present.has(night)){
+   if(!differences.some(d=>d.night===night&&d.v1===null))differences.push({night,what:'Notte mancante',v1:null,now:null});
+   continue;
+  }
+  if(trend){
+   for(const [label,values] of Object.entries(record.values??{}))
+    if(Number.isFinite(values.all?.mean))differ(night,'Media '+label,values.all.mean,rows.find(r=>r.key===night)?.['mean:'+label]);
+  }else if(record.result?.status==='ok')differ(night,'Glasgow',record.result.overall,glasgow.get(night)?.overall);
  }
- return differences;
+ return {differences,compared:compared.size};
 }
 
 // scratch: un archivio vuoto, usa e getta. -> {report, extras:[{path,name,blob}], excluded:[chiavi]}
@@ -135,10 +155,13 @@ export async function convert(scratch,publication,{onProgress}={}){
   for(let n=2;extras.has(free);n++)free=V1+path+'.'+n;
   extras.set(free,{path:free,name:free.split('/').at(-1),blob});
  };
- const keep=async(ref,blob)=>add('blobs/'+await hex(await blob.arrayBuffer()),blob);
+ // Gli allegati di un record non convertito, come sono nella cartella: il record li cita per impronta.
+ const keep=async record=>{
+  for(const key of refs(record,new Set()))if(!extras.has(V1+'blobs/'+key))add('blobs/'+key,await publication.blob({__ref:key}));
+ };
 
  const entries=await originals(publication);
- const reasons=await card(scratch,entries,onProgress);
+ const reason=await card(scratch,entries,onProgress);
  // Ciò che non è diventato un originale resta com'è, qualunque sia il motivo.
  const stored=new Set((await scratch.backend.sources()).map(s=>s.sha256));
  let kept=0;
@@ -146,21 +169,21 @@ export async function convert(scratch,publication,{onProgress}={}){
   const sha256=await hex(await entry.file.arrayBuffer());
   if(stored.has(sha256)){kept++;continue;}
   add('files/'+entry.path,entry.file);
-  const reason=reasons.get(entry.path.toUpperCase());
-  if(reason)unconverted.push({what:entry.path,message:reason});
+  // Un file della scheda che non è entrato si dice sempre, anche senza un motivo.
+  if(/\.(edf|tgt)$/i.test(entry.file.name)||isPhilips(entry.file.name))unconverted.push({what:entry.path,message:reason(entry.path)??'Non importato.'});
  }
  await onProgress?.({phase:'records'});
  const written=await notes(scratch,publication,unconverted,keep);
  const linked=await recordings(scratch,publication,unconverted,keep);
  await onProgress?.({phase:'compare'});
- const differences=await compare(scratch,publication);
+ const {differences,compared}=await compare(scratch,publication);
 
  for(const store of ['analysis','preferences','tombstones','markers','external'])
   if(publication.records[store].length)add(store+'.json',json(publication.records[store]));
  const excluded=publication.records.tombstones.map(t=>t.id).sort(),out=new Set(excluded);
  return {extras:[...extras.values()],excluded,report:{
   nights:(await scratch.listNights()).map(n=>n.key).filter(k=>!out.has(k)),originals:kept,...written,...linked,excluded,
-  sleep:publication.records.analysis.filter(r=>r.id.startsWith('sleep:')).length,unconverted,differences}};
+  sleep:publication.records.analysis.filter(r=>r.id.startsWith('sleep:')).length,unconverted,differences,compared}};
 }
 
 // Passa tutto nell'archivio vero, che deve essere vuoto. Tutto o niente.

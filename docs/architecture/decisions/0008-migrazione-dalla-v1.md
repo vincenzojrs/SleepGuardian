@@ -34,6 +34,7 @@ Un solo percorso di import, quindi gli stessi numeri. Nessun formato degli archi
 - Serve spazio temporaneo nel browser pari all'archivio, anche con il server sul Mac.
 - Un elemento leggibile ma non convertibile non ferma la migrazione: l'anteprima lo elenca e resta in `V1/`.
 - Gli originali `V1/` e i derivati non si tolgono.
+- L'anteprima elenca ogni file della scheda non importato e parte dalle analisi salvate dalla v1, quindi vede anche una notte mancante.
 
 ## Test
 

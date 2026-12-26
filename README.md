@@ -55,6 +55,7 @@ Il backup va conservato fuori dal Mac, la chiave fuori dal backup. Le versioni d
 - Delle notti cancellate nella v1 i file condivisi esistono solo già interpretati: entrano così, con gli stessi numeri.
 - Della fascia Polar la v1 non conserva il `session.json` originale ma il suo contenuto: entra riscritto.
 - Serve spazio libero nel browser quanto l'archivio, anche con il server sul Mac.
+- Se si chiude la scheda durante l'anteprima, la copia temporanea resta nel browser fino alla prossima apertura della pagina.
 - Provata solo con dati sintetici.
 
 I dati dell'archivio locale non sono cifrati: **usa dati sintetici** finché la 2.0 non è rilasciata.

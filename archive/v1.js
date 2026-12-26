@@ -9,7 +9,7 @@ const damaged=what=>fail('DAMAGED',`Un file della cartella della v1 è alterato 
 const inflate=bytes=>through(bytes,new DecompressionStream('deflate'));
 
 // I riferimenti ai blob dentro un record. I vettori di soli numeri non ne contengono.
-function refs(value,found){
+export function refs(value,found){
  if(!value||typeof value!=='object')return found;
  if(typeof value.__ref==='string')found.add(value.__ref);
  else if(Array.isArray(value)){for(const item of value)if(item&&typeof item==='object')refs(item,found);}
@@ -47,6 +47,8 @@ export async function readPublication(files,{onProgress}={}){
   let record;
   try{record=json(new Uint8Array(await inflate(payload)),id);}catch{throw damaged(`${store}/${id}`);}
   if(!STORES.includes(store)||record?.id!==id)throw damaged(`${store}/${id}`);
+  // I campioni già interpretati non servono alla migrazione e pesano più di tutto il resto.
+  delete record.parsed;
   records[store].push(record);
  };
  if(schema===1){
