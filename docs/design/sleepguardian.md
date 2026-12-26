@@ -6,7 +6,20 @@ Le scelte valide solo per SleepGuardian. Tutto il resto viene da `README.md`.
 - **Viste:** Recap, Notti, Note. A destra Impostazioni e "Aggiungi altri dati" (Polar, sensori).
 - **Telefono:** si consulta e si annota. L'import si fa dal computer, quindi "Importa dati PAP" non c'è e "Altro" lo spiega.
 - **Cancellazione:** solo le note e i loro allegati si rimuovono. Una registrazione Polar o di un sensore si nasconde, una notte si esclude: i file originali restano sempre.
-- **Riferimento visivo:** le schermate del canvas "SleepGuardian, Azzurro polvere", nel progetto Claude del proprietario (computer, errori, telefono, tema scuro; dati sintetici). Chiedile al proprietario prima di SG-43.
+
+## Schermate di riferimento
+
+Mostrano come i pezzi stanno insieme: ordine, spazi, colonne. Guardale prima di disegnare una pagina e confrontale con il risultato. Colori, misure e testi si prendono dalle regole: se un'immagine dice altro, valgono le regole. I dati sono inventati.
+
+| Schermata | Computer | Telefono | Tema scuro |
+|---|---|---|---|
+| Recap | [recap](schermate/recap.png) | [recap](schermate/telefono-recap.png) | |
+| Notte intera | [notte](schermate/notte.png) | [notte](schermate/telefono-notte.png) | [notte](schermate/scuro-notte.png) |
+| Due minuti attorno a un evento | [evento](schermate/notte-evento.png) | | |
+| Nota in scrittura | [nota](schermate/notte-nota.png) | | |
+| Import non riuscito | [errore](schermate/import-errore.png) | | |
+
+Le altre schermate sono nel progetto Claude del proprietario: se ne serve una, chiedila.
 
 ## Colori dei dati
 

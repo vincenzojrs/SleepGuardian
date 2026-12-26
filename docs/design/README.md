@@ -8,7 +8,7 @@ Un'identità visiva calma e chiara per app personali che mostrano dati. È nata 
 
 1. Leggi questa pagina, poi [`tokens.css`](tokens.css): accanto a ogni variabile c'è quando si usa. Per ogni elemento che disegni leggi la sua voce in [`componenti.md`](componenti.md). Per vederli tutti apri [`catalogo.html`](catalogo.html) nel browser.
 2. Usa le classi di [`componenti.css`](componenti.css) e le variabili con il nome del token, per esempio `var(--accento)`. Mai un colore o un raggio scritto a mano.
-3. Se l'app è SleepGuardian leggi anche [`sleepguardian.md`](sleepguardian.md). Per un'altra app applica "Usarlo in un'altra app".
+3. Se l'app è SleepGuardian leggi anche [`sleepguardian.md`](sleepguardian.md), con le schermate di riferimento. Per un'altra app applica "Usarlo in un'altra app".
 4. Se serve qualcosa che qui non c'è, componilo con ciò che esiste e segnalalo. Non aggiungere colori, ombre o misure.
 5. Prima di consegnare passa la lista in fondo.
 
