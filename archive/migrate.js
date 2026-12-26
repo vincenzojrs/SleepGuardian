@@ -33,7 +33,7 @@ async function originals(publication){
 }
 
 // La scheda: un import per ogni versione in più di uno stesso percorso, come la v1 li ha ricevuti.
-async function card(scratch,entries,unconverted,onProgress){
+async function card(scratch,entries,onProgress){
  const rounds=[],seen=new Map(),shared=[];
  for(const entry of entries){
   if(!/\.(edf|tgt)$/i.test(entry.file.name)&&!isPhilips(entry.file.name))continue;
@@ -138,7 +138,7 @@ export async function convert(scratch,publication,{onProgress}={}){
  const keep=async(ref,blob)=>add('blobs/'+await hex(await blob.arrayBuffer()),blob);
 
  const entries=await originals(publication);
- const reasons=await card(scratch,entries,unconverted,onProgress);
+ const reasons=await card(scratch,entries,onProgress);
  // Ciò che non è diventato un originale resta com'è, qualunque sia il motivo.
  const stored=new Set((await scratch.backend.sources()).map(s=>s.sha256));
  let kept=0;
