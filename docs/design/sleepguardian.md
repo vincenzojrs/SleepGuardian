@@ -5,7 +5,7 @@ Le scelte valide solo per SleepGuardian. Tutto il resto viene da `README.md`.
 - **Azione principale:** "Importa dati PAP", in testata su ogni pagina.
 - **Viste:** Recap, Notti, Note. A destra Impostazioni e "Aggiungi altri dati" (Polar, sensori).
 - **Telefono:** si consulta e si annota. L'import si fa dal computer, quindi "Importa dati PAP" non c'è e "Altro" lo spiega.
-- **Cancellazione:** solo le note e i loro allegati si rimuovono. Una registrazione Polar si nasconde, una notte si esclude: i file originali restano sempre.
+- **Cancellazione:** solo le note e i loro allegati si rimuovono. Una registrazione Polar o di un sensore si nasconde, una notte si esclude: i file originali restano sempre.
 - **Riferimento visivo:** le schermate del canvas "SleepGuardian, Azzurro polvere", nel progetto Claude del proprietario (computer, errori, telefono, tema scuro; dati sintetici). Chiedile al proprietario prima di SG-43.
 
 ## Colori dei dati
@@ -28,7 +28,7 @@ Le scelte valide solo per SleepGuardian. Tutto il resto viene da `README.md`.
 | Ipopnea | quadrato pieno | `accento-medio` |
 | RERA | rombo pieno | `dato-rosa` |
 
-Da decidere: apnea non classificata, apnea a vie aperte, limitazione di flusso, russamento.
+Da decidere: apnea non classificata, apnea a vie aperte, limitazione di flusso, russamento. Da confermare anche il rosa della RERA: è lo stesso dei dati del cuore, e a distinguerli è solo la forma.
 
 ## Regole della notte
 

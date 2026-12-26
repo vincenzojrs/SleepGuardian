@@ -1,13 +1,12 @@
 /* Azzurro polvere: colori, spazi, raggi e ombre. I valori scuri compaiono due volte (tema del dispositivo e data-theme): vanno cambiati insieme. */
 @font-face { font-family: 'Plus Jakarta Sans'; font-weight: 200 800; font-display: swap; src: url(fonts/PlusJakartaSans.woff2) format('woff2'); }
-@font-face { font-family: 'Plus Jakarta Sans'; font-weight: 200 800; font-display: swap; src: url(fonts/PlusJakartaSans-extra.woff2) format('woff2'); unicode-range: U+2082, U+2011; }
+@font-face { font-family: 'Plus Jakarta Sans'; font-weight: 200 800; font-display: swap; src: url(fonts/PlusJakartaSans-extra.woff2) format('woff2'); unicode-range: U+2082, U+2190-2193, U+2264-2265; }
 :root {
   --fondo: #FCFBF9; /* Sfondo di ogni pagina e della testata. Mai bianco puro come fondo. */
   --superficie: #FFFFFF; /* Schede, finestre, campi, pulsanti neutri. */
   --superficie-quieta: #F7F6F2; /* Fascia dei selettori, titoli dei gruppi dentro una scheda, allegati. */
   --testo: #2D3139; /* Testo principale, titoli, valori. */
   --testo-secondario: #666774; /* Etichette, unità, spiegazioni, assi dei grafici. Leggibile su fondo, superficie e superficie-quieta. */
-  --testo-spento: #A6A5A8; /* Solo comandi disattivati e decorazioni. Mai per informazioni: il contrasto è basso. */
   --filetto: #ECE8E0; /* Righe di tabelle ed elenchi, griglie dei grafici, bordo dei menu. */
   --bordo-scheda: #F0ECE4; /* Bordo delle schede, sempre insieme a ombra-scheda. */
   --bordo-comando: #D8D3C9; /* Contorno di pulsanti e intestazioni di tabella. Decorativo: il pulsante si riconosce dal testo. */
@@ -56,7 +55,6 @@
   --superficie-quieta: #242931;
   --testo: #E8E6E1;
   --testo-secondario: #A8AAB5;
-  --testo-spento: #6E727D;
   --filetto: #2E343D;
   --bordo-scheda: #282D36;
   --bordo-comando: #434A56;
@@ -93,7 +91,6 @@
   --superficie-quieta: #242931;
   --testo: #E8E6E1;
   --testo-secondario: #A8AAB5;
-  --testo-spento: #6E727D;
   --filetto: #2E343D;
   --bordo-scheda: #282D36;
   --bordo-comando: #434A56;

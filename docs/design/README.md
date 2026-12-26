@@ -94,6 +94,7 @@ Per ogni app crea una pagina come `sleepguardian.md` con quattro cose: azione pr
 Chiedi al proprietario prima di disegnare queste parti:
 
 - logo o simbolo dell'app;
+- gesti sui grafici (cursore, zoom, trascinamenti) come regola comune: per ora vale il comportamento dell'app;
 - tablet: per ora vale la versione per computer, con la colonna laterale sotto;
 - un comando nell'app per scegliere il tema a mano.
 

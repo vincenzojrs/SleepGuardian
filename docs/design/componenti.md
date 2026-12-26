@@ -89,7 +89,7 @@ Classi: `ap-tabella`, `ap-casella`.
 
 Le regole comuni a ogni grafico: poche linee, colori con un significato fisso.
 
-- Griglia in `filetto`, solo orizzontale; assi in `nota`; nessuna cornice.
+- Griglia in `filetto`, solo orizzontale; testo degli assi in `testo-secondario`; nessuna cornice.
 - Curve da 1,5-1,7 px con estremi arrotondati. Un grafico per grandezza, incolonnati sullo stesso asse, mai due scale verticali insieme.
 - Periodo di interesse in `accento`, periodo precedente in `dato-passato`.
 - Un colore = una famiglia di dati, in tutta l'app: `dato-azzurro`, poi `dato-ambra`, `dato-rosa`, `dato-verde`, `dato-ardesia`.
