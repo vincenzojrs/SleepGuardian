@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Azzurro polvere: catalogo</title>
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="componenti.css">
+<style>body { margin: 0 } .catalogo-voce { display: flex; flex-direction: column; gap: 12px } .catalogo-voce > * { min-width: 0 }</style>
+</head>
+<body class="ap">
+<main class="ap-pagina">
+<h1 class="ap-titolo">Catalogo dei componenti</h1>
+<p class="ap-nota">Esempi con dati inventati. Il tema parte da quello del dispositivo; qui si può fissare.</p>
+<div class="ap-selettore" role="group" aria-label="Tema" id="tema" style="align-self:flex-start"><button aria-pressed="true" value="">Dispositivo</button><button aria-pressed="false" value="chiaro">Chiaro</button><button aria-pressed="false" value="scuro">Scuro</button></div>
+<section class="catalogo-voce" aria-label="Testata">
+<h2 class="ap-nota">Testata</h2>
+<div><header class="ap-testata"><div><div class="ap-nome">Nome app</div><nav class="ap-voci" aria-label="Viste principali"><a class="ap-voce" href="#" aria-current="page">Riepilogo</a><a class="ap-voce" href="#">Dettaglio</a><a class="ap-voce" href="#">Note</a></nav><div class="ap-comandi"><a class="ap-voce" href="#">Impostazioni</a><button class="ap-btn">Aggiungi altri dati</button><button class="ap-btn ap-btn--principale"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10.5l5 5 5-5M4.5 20h15"></path></svg>Importa dati</button></div></div></header></div>
+</section>
+<section class="catalogo-voce" aria-label="Scheda">
+<h2 class="ap-nota">Scheda</h2>
+<div><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:18px"><div class="ap-scheda ap-metrica"><span>Durata</span><span class="ap-valore">6 h 54</span><span class="ap-nota">prima 6 h 55, come al solito</span></div><div class="ap-scheda ap-metrica"><span>Perdite</span><span class="ap-valore">9,3 <small>L/min</small></span><span class="ap-nota">prima 5,8, più del solito</span></div><div class="ap-scheda ap-metrica"><span>Eventi per ora</span><span class="ap-valore">3,7</span><span class="ap-nota">prima 2,0, più del solito</span></div></div></div>
+</section>
+<section class="catalogo-voce" aria-label="StatoVuoto">
+<h2 class="ap-nota">StatoVuoto</h2>
+<div><div class="ap-scheda" style="max-width:640px;margin:0 auto;padding:40px;display:flex;flex-direction:column;align-items:flex-start;gap:20px"><h1 class="ap-titolo">Comincia dai tuoi dati</h1><p style="margin:0">Scegli la cartella che li contiene. I file originali restano come sono.</p><button class="ap-btn ap-btn--principale"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10.5l5 5 5-5M4.5 20h15"></path></svg>Importa dati</button><p class="ap-nota">Potrai aggiungerne altri anche più tardi.</p></div></div>
+</section>
+<section class="catalogo-voce" aria-label="Pulsante">
+<h2 class="ap-nota">Pulsante</h2>
+<div><div class="ap-comandi"><button class="ap-btn ap-btn--principale"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10.5l5 5 5-5M4.5 20h15"></path></svg>Importa dati</button><button class="ap-btn ap-btn--contesto">Salva</button><button class="ap-btn">Annulla</button><button class="ap-btn ap-btn--icona" aria-label="Precedente"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4 L6 9 L11 14"></path></svg></button><button class="ap-btn" disabled>Manca l'ora di inizio</button></div></div>
+</section>
+<section class="catalogo-voce" aria-label="Selettore">
+<h2 class="ap-nota">Selettore</h2>
+<div><div class="ap-selettore" role="group" aria-label="Periodo"><button aria-pressed="false">30 notti</button><button aria-pressed="true">90 notti</button><button aria-pressed="false">1 anno</button></div></div>
+</section>
+<section class="catalogo-voce" aria-label="Menu">
+<h2 class="ap-nota">Menu</h2>
+<div><div class="ap-menu"><a href="#">Fascia cardio<small>Una notte, o la cartella che le contiene tutte</small></a><a href="#">Altro sensore<small>CSV, ZIP o cartella</small></a></div></div>
+</section>
+<section class="catalogo-voce" aria-label="Campo">
+<h2 class="ap-nota">Campo</h2>
+<div><div class="ap-scheda" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:16px"><label class="ap-campo">Ora di inizio<input type="time" value="22:46"></label><label class="ap-campo">Il tempo è in<select><option>millisecondi</option><option>secondi</option></select></label><label class="ap-campo">Nome nei grafici<input type="text" value="Movimento"></label></div></div>
+</section>
+<section class="catalogo-voce" aria-label="Tabella">
+<h2 class="ap-nota">Tabella</h2>
+<div><div class="ap-scheda"><table class="ap-tabella"><thead><tr><th scope="col">Cartella</th><th scope="col">In comune</th><th scope="col">Esito</th></tr></thead><tbody><tr><td><label class="ap-casella"><input type="checkbox" checked>registrazione-01</label></td><td>7 h 11</td><td>Nuova</td></tr><tr><td><label class="ap-casella"><input type="checkbox" checked>registrazione-02</label></td><td>6 h 53</td><td>Già collegata: si aggiorna</td></tr></tbody></table></div></div>
+</section>
+<section class="catalogo-voce" aria-label="Grafico">
+<h2 class="ap-nota">Grafico</h2>
+<div><div class="ap-scheda"><h2 class="ap-sezione">Eventi per ora</h2><div style="overflow-x:auto"><svg class="ap-grafico" role="img" aria-label="Eventi per ora, in aumento nelle ultime 12 notti" viewBox="0 0 780 170" style="width:780px;display:block;margin-top:12px"><path d="M50 140 H764" stroke="var(--filetto)"></path><text x="40" y="145" text-anchor="end">0</text><path d="M50 90 H764" stroke="var(--filetto)"></path><text x="40" y="95" text-anchor="end">2</text><path d="M50 40 H764" stroke="var(--filetto)"></path><text x="40" y="45" text-anchor="end">4</text><rect x="50" y="87" width="13" height="53" fill="var(--dato-passato)"></rect><rect x="67" y="85" width="13" height="55" fill="var(--dato-passato)"></rect><rect x="84" y="91" width="13" height="49" fill="var(--dato-passato)"></rect><rect x="101" y="82" width="13" height="58" fill="var(--dato-passato)"></rect><rect x="118" y="79" width="13" height="61" fill="var(--dato-passato)"></rect><rect x="135" y="90" width="13" height="50" fill="var(--dato-passato)"></rect><rect x="152" y="92" width="13" height="48" fill="var(--dato-passato)"></rect><rect x="169" y="92" width="13" height="48" fill="var(--dato-passato)"></rect><rect x="186" y="94" width="13" height="46" fill="var(--dato-passato)"></rect><rect x="203" y="82" width="13" height="58" fill="var(--dato-passato)"></rect><rect x="220" y="77" width="13" height="63" fill="var(--dato-passato)"></rect><rect x="237" y="85" width="13" height="55" fill="var(--dato-passato)"></rect><rect x="254" y="93" width="13" height="47" fill="var(--dato-passato)"></rect><rect x="271" y="87" width="13" height="53" fill="var(--dato-passato)"></rect><rect x="288" y="78" width="13" height="62" fill="var(--dato-passato)"></rect><rect x="305" y="77" width="13" height="63" fill="var(--dato-passato)"></rect><rect x="322" y="83" width="13" height="57" fill="var(--dato-passato)"></rect><rect x="339" y="86" width="13" height="54" fill="var(--dato-passato)"></rect><rect x="356" y="89" width="13" height="51" fill="var(--dato-passato)"></rect><rect x="373" y="91" width="13" height="49" fill="var(--dato-passato)"></rect><rect x="390" y="86" width="13" height="54" fill="var(--dato-passato)"></rect><rect x="407" y="88" width="13" height="52" fill="var(--dato-passato)"></rect><rect x="424" y="94" width="13" height="46" fill="var(--dato-passato)"></rect><rect x="441" y="86" width="13" height="54" fill="var(--dato-passato)"></rect><rect x="458" y="86" width="13" height="54" fill="var(--dato-passato)"></rect><rect x="475" y="88" width="13" height="52" fill="var(--dato-passato)"></rect><rect x="492" y="89" width="13" height="51" fill="var(--dato-passato)"></rect><rect x="509" y="85" width="13" height="55" fill="var(--dato-passato)"></rect><rect x="526" y="85" width="13" height="55" fill="var(--dato-passato)"></rect><rect x="543" y="83" width="13" height="57" fill="var(--dato-passato)"></rect><rect x="560" y="52" width="13" height="88" fill="var(--accento)"></rect><rect x="577" y="44" width="13" height="96" fill="var(--accento)"></rect><rect x="594" y="42" width="13" height="98" fill="var(--accento)"></rect><rect x="611" y="38" width="13" height="102" fill="var(--accento)"></rect><rect x="628" y="47" width="13" height="93" fill="var(--accento)"></rect><rect x="645" y="49" width="13" height="91" fill="var(--accento)"></rect><rect x="662" y="47" width="13" height="93" fill="var(--accento)"></rect><rect x="679" y="39" width="13" height="101" fill="var(--accento)"></rect><rect x="696" y="46" width="13" height="94" fill="var(--accento)"></rect><rect x="713" y="52" width="13" height="88" fill="var(--accento)"></rect><rect x="730" y="37" width="13" height="103" fill="var(--accento)"></rect><rect x="747" y="45" width="13" height="95" fill="var(--accento)"></rect><text x="50" y="164">30 set</text><text x="764" y="164" text-anchor="end">25 dic</text></svg></div><p class="ap-nota">Esempio per il computer: sul telefono qui scorre, nell'app si ridisegna alla larghezza disponibile.</p></div></div>
+</section>
+<section class="catalogo-voce" aria-label="Avviso">
+<h2 class="ap-nota">Avviso</h2>
+<div><div style="display:flex;flex-direction:column;gap:12px;align-items:flex-start"><span class="ap-badge">Eventi incompleti</span><div class="ap-avviso"><strong style="font-weight:600">Eventi incompleti.</strong> Un file della notte non si legge, quindi possono mancarne alcuni.</div></div></div>
+</section>
+<section class="catalogo-voce" aria-label="Errore">
+<h2 class="ap-nota">Errore</h2>
+<div><div class="ap-errore" role="alert" style="max-width:520px"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"></circle><path d="M12 7.5v5.5M12 16.4v.1"></path></svg><div><strong style="font-weight:600">Nota non salvata: manca la connessione.</strong> Il testo resta qui finché tieni aperta la pagina. Quando torna la rete, riprova.</div></div></div>
+</section>
+<section class="catalogo-voce" aria-label="Conferma">
+<h2 class="ap-nota">Conferma</h2>
+<div><div style="padding:32px 16px;background:var(--velo);display:flex;justify-content:center"><div class="ap-conferma" role="alertdialog" aria-modal="true" aria-labelledby="conferma-t"><h2 id="conferma-t" class="ap-sezione">Rimuovere questa nota?</h2><p>Nota delle 05:10: "Rumore del ventilatore." Il testo e gli allegati spariscono e non si possono recuperare. I dati della notte restano.</p><div class="ap-comandi"><button class="ap-btn">Annulla</button><button class="ap-btn ap-btn--elimina">Rimuovi la nota</button></div></div></div></div>
+</section>
+<section class="catalogo-voce" aria-label="Avanzamento">
+<h2 class="ap-nota">Avanzamento</h2>
+<div><div class="ap-scheda"><div class="ap-riga" style="padding-bottom:8px"><strong id="avanzamento-f" style="font-weight:600">Preparo le notti</strong><span class="ap-nota">19 di 30</span></div><div class="ap-barra" role="progressbar" aria-labelledby="avanzamento-f" aria-valuemin="0" aria-valuemax="30" aria-valuenow="19"><div style="width:63.3%"></div></div></div></div>
+</section>
+<section class="catalogo-voce" aria-label="Caricamento">
+<h2 class="ap-nota">Caricamento</h2>
+<div><div class="ap-scheda" style="display:flex;flex-direction:column;gap:18px" aria-hidden="true"><div class="ap-scheletro" style="height:14px"></div><div class="ap-scheletro" style="height:44px;width:320px;border-radius:9999px"></div><div class="ap-scheletro" style="height:66px"></div></div></div>
+</section>
+</main>
+<script>
+document.getElementById('tema').addEventListener('click', event => {
+  if (event.target.tagName !== 'BUTTON') return;
+  for (const button of event.currentTarget.children) button.setAttribute('aria-pressed', button === event.target);
+  if (event.target.value) document.documentElement.dataset.theme = event.target.value;
+  else delete document.documentElement.dataset.theme;
+});
+</script>
+</body>
+</html>
