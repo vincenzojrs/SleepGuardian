@@ -33,6 +33,17 @@ export async function originals(publication){
  return found.sort((a,b)=>a.imported-b.imported||(a.path<b.path?-1:1));
 }
 
+// La v1 salva solo il nome se si sceglie la cartella che contiene il file, il percorso intero se si sceglie la scheda.
+// Se il nome ha un solo percorso intero, è lo stesso file: due versioni, e vale l'ultima importata.
+function placed(entries){
+ const full=new Map(),base=path=>path.split('/').at(-1).toUpperCase();
+ for(const {path} of entries)if(path.includes('/'))full.set(base(path),(full.get(base(path))??new Map()).set(path.toUpperCase(),path));
+ return entries.map(entry=>{
+  const found=!entry.path.includes('/')&&full.get(base(entry.path));
+  return found&&found.size===1?{...entry,path:[...found.values()][0]}:entry;
+ });
+}
+
 // La scheda: un import per ogni versione in più di uno stesso percorso, come la v1 li ha ricevuti.
 async function card(scratch,entries,onProgress){
  const rounds=[],seen=new Map(),shared=[];
@@ -164,7 +175,7 @@ export async function convert(scratch,publication,{onProgress}={}){
   for(const key of refs(record,new Set()))if(!extras.has(V1+'blobs/'+key))add('blobs/'+key,await publication.blob({__ref:key}));
  };
 
- const entries=await originals(publication);
+ const entries=placed(await originals(publication));
  const reason=await card(scratch,entries,onProgress);
  // Ciò che non è diventato un originale resta com'è, qualunque sia il motivo.
  const stored=new Set((await scratch.backend.sources()).map(s=>s.sha256));

@@ -11,6 +11,7 @@ const {DatabaseSync} = require('node:sqlite');
 const {chromium} = require('playwright');
 const {BACKENDS} = require('./helpers.js');
 const {tempDir} = require('../server-helpers.js');
+const {therapyFile, stamp} = require('../synthetic/sample-night.js');
 const {chunk, summary, start: PHILIPS_START} = require('../synthetic/philips.js');
 const {philipsCard, events, flow, DEVICE} = require('../synthetic/philips-card.js');
 const {publishV1, folderFiles, NIGHT, DELETED, AFTER, SUMMARY_ONLY} = require('../v1-publication.js');
@@ -274,3 +275,26 @@ test('scheda Philips importata nella v1 da due cartelle diverse', {timeout: 2000
     await env.close();
   }
 });
+
+// La scheda intera, poi solo la cartella della notte con lo stesso file cresciuto: per la v1 sono due percorsi.
+const START = Date.UTC(2026, 11, 20, 22), NAME = `${stamp(START)}_BRP.edf`;
+const loose = [
+  ['ResMed', 'Flow.40ms', '2026-12-20', 900 * 25,
+    [{path: `DATALOG/20261220/${NAME}`, data: therapyFile('BRP', 1, START, 600)}], [{path: NAME, data: therapyFile('BRP', 1, START, 900)}]],
+  ['Philips', 'PRS1.Flow', '2024-01-01', 180 * 5,
+    philipsCard(), philipsCard().map(f => ({path: f.path.slice(DEVICE.length), data: f.path.endsWith('.005') ? flow(180) : f.data}))],
+];
+for (const [device, label, night, samples, card, again] of loose) {
+  test(`${device}: tra due versioni da cartelle diverse vale l'ultima, come nella v1`, {timeout: 200000}, async () => {
+    const {plain} = await publishV1(browser, {card, again});
+    const env = await BACKENDS.browser(browser);
+    try {
+      const page = await open(env), report = await convert(page, plain);
+      assert.deepEqual([report.unconverted, report.differences], [[], []]);
+      assert.equal(await migrate(page), 'fatto');
+      assert.equal(await page.evaluate(async ([night, label]) => (await archive.getNight(night)).stats[label].all.count, [night, label]), samples);
+    } finally {
+      await env.close();
+    }
+  });
+}
