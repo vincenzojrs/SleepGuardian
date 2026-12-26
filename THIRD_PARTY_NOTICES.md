@@ -88,3 +88,11 @@ scripts from [Ponytail](https://github.com/DietrichGebert/ponytail) (Copyright
 Vincent), all under the MIT license. License texts are in
 `.agents/skills/_licenses/`; pinned revisions are in `.agents/skills/README.md`.
 They are development tooling and are not part of the application.
+
+## Plus Jakarta Sans
+
+`docs/design/fonts/` contains WOFF2 subsets of
+[Plus Jakarta Sans](https://github.com/tokotype/PlusJakartaSans), Copyright 2020
+The Plus Jakarta Sans Project Authors, under the SIL Open Font License 1.1. The
+license text is in `docs/design/fonts/OFL.txt`. They are design documentation and
+are not part of the application yet.

@@ -1,0 +1,122 @@
+/* Azzurro polvere: colori, spazi, raggi e ombre. I valori scuri compaiono due volte (tema del dispositivo e data-theme): vanno cambiati insieme. */
+@font-face { font-family: 'Plus Jakarta Sans'; font-weight: 200 800; font-display: swap; src: url(fonts/PlusJakartaSans.woff2) format('woff2'); }
+@font-face { font-family: 'Plus Jakarta Sans'; font-weight: 200 800; font-display: swap; src: url(fonts/PlusJakartaSans-extra.woff2) format('woff2'); unicode-range: U+2082, U+2190-2193, U+2264-2265; }
+:root {
+  --fondo: #FCFBF9; /* Sfondo di ogni pagina e della testata. Mai bianco puro come fondo. */
+  --superficie: #FFFFFF; /* Schede, finestre, campi, pulsanti neutri. */
+  --superficie-quieta: #F7F6F2; /* Fascia dei selettori, titoli dei gruppi dentro una scheda, allegati. */
+  --testo: #2D3139; /* Testo principale, titoli, valori. */
+  --testo-secondario: #666774; /* Etichette, unità, spiegazioni, assi dei grafici. Leggibile su fondo, superficie e superficie-quieta. */
+  --filetto: #ECE8E0; /* Righe di tabelle ed elenchi, griglie dei grafici, bordo dei menu. */
+  --bordo-scheda: #F0ECE4; /* Bordo delle schede, sempre insieme a ombra-scheda. */
+  --bordo-comando: #D8D3C9; /* Contorno di pulsanti e intestazioni di tabella. Decorativo: il pulsante si riconosce dal testo. */
+  --bordo-campo: #8F8A82; /* Contorno dei campi da compilare: 3:1 sul bianco. */
+  --accento: #37699B; /* Caselle spuntate, cursori, voce attiva del menu, dati principali. */
+  --accento-forte: #29537C; /* Testo su accento-tenue, contorno del focus, curva più importante. */
+  --accento-medio: #7798BB; /* Dati secondari della stessa famiglia. Non per il testo. */
+  --accento-tenue: #E1E8F0; /* Voce scelta, azione di contesto. Testo accento-forte oppure testo. */
+  --accento-contorno: #BFCEDE; /* Filo interno della voce scelta. */
+  --dato-azzurro: #547EA9; /* Serie principale di un grafico. */
+  --dato-passato: #CED8E3; /* Periodo precedente o confronto, dietro alla serie principale. */
+  --dato-ambra: #B4702A; /* Seconda famiglia di dati. */
+  --dato-rosa: #C0567A; /* Terza famiglia di dati. */
+  --dato-verde: #3E8A72; /* Quarta famiglia di dati. */
+  --dato-ardesia: #7A7585; /* Quinta famiglia, o serie di riferimento. */
+  --avviso-fondo: #FDF6E3; /* Fondo degli avvisi su dati mancanti o illeggibili. Testo sempre testo. */
+  --avviso-bordo: #D9B36A; /* Bordo degli avvisi. Mai per il testo. */
+  --accento-pieno: #37699B; /* Fondo dell'azione principale, sempre con testo su-pieno. */
+  --su-pieno: #FFFFFF; /* Testo sopra accento-pieno ed errore-pieno, in entrambi i temi. */
+  --errore: #A8443F; /* Icona di un errore e comando "Rimuovi". Mai per un dato o un giudizio. */
+  --errore-pieno: #A8443F; /* Fondo del pulsante che cancella per sempre, solo dentro la Conferma. */
+  --errore-fondo: #FBEFED; /* Fondo di un errore dentro un modulo. Testo sempre testo. */
+  --errore-bordo: #E3B4B0; /* Bordo di un errore dentro un modulo. */
+  --scheletro: #EFECE6; /* Sagome durante il caricamento. */
+  --velo: rgba(45,49,57,0.38); /* Copre la pagina dietro una Conferma. */
+  --spazio-1: 4px; /* Tra icona e testo stretti, tra righe di una stessa voce. */
+  --spazio-2: 8px; /* Tra comandi vicini. */
+  --spazio-3: 12px; /* Tra etichetta e contenuto di una sezione, tra schede di un elenco. */
+  --spazio-4: 16px; /* Rientro orizzontale dei pulsanti, tra campi. */
+  --spazio-5: 24px; /* Margine laterale della pagina, tra le colonne, rientro delle schede piccole. */
+  --spazio-6: 28px; /* Rientro delle schede grandi. */
+  --spazio-7: 32px; /* Tra le sezioni di una pagina. */
+  --spazio-8: 44px; /* Sopra il titolo della pagina. È anche l'altezza minima di ogni comando. */
+  --spazio-9: 72px; /* In fondo alla pagina. */
+  --larghezza-pagina: 1296px; /* Larghezza massima del contenuto, centrato. */
+  --raggio-pillola: 9999px; /* Pulsanti, selettori, etichette, badge. */
+  --raggio-scheda: 12px; /* Schede, finestre, menu, campi, avvisi. */
+  --ombra-scheda: 0 1px 2px rgba(45,49,57,0.03), 0 10px 30px rgba(45,49,57,0.04); /* Schede ferme sulla pagina. */
+  --ombra-finestra: 0 14px 40px rgba(45,49,57,0.12); /* Menu e finestre che coprono altro. */
+  --ombra-azione: 0 6px 16px rgba(55,105,155,0.18); /* Solo l'azione principale. */
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="chiaro"]) {
+  color-scheme: dark;
+  --fondo: #14171C;
+  --superficie: #1C2027;
+  --superficie-quieta: #242931;
+  --testo: #E8E6E1;
+  --testo-secondario: #A8AAB5;
+  --filetto: #2E343D;
+  --bordo-scheda: #282D36;
+  --bordo-comando: #434A56;
+  --bordo-campo: #7D828E;
+  --accento: #86AFD6;
+  --accento-forte: #B7D1EA;
+  --accento-medio: #6F93B8;
+  --accento-tenue: #283B4F;
+  --accento-contorno: #46617D;
+  --dato-azzurro: #7BA6D2;
+  --dato-passato: #3A4B5E;
+  --dato-ambra: #DB9C5D;
+  --dato-rosa: #E28FAA;
+  --dato-verde: #6DB79D;
+  --dato-ardesia: #A9A3B6;
+  --avviso-fondo: #2E2718;
+  --avviso-bordo: #8F7038;
+  --accento-pieno: #3F74A8;
+  --su-pieno: #FFFFFF;
+  --errore: #F09A93;
+  --errore-pieno: #B14C46;
+  --errore-fondo: #33201F;
+  --errore-bordo: #7E4541;
+  --scheletro: #2A3038;
+  --velo: rgba(0,0,0,0.49);
+  --ombra-scheda: 0 1px 2px rgba(0,0,0,0.12), 0 10px 30px rgba(0,0,0,0.16);
+  --ombra-finestra: 0 14px 40px rgba(0,0,0,0.48);
+  --ombra-azione: 0 6px 16px rgba(0,0,0,0.30);
+} }
+:root[data-theme="scuro"] {
+  color-scheme: dark;
+  --fondo: #14171C;
+  --superficie: #1C2027;
+  --superficie-quieta: #242931;
+  --testo: #E8E6E1;
+  --testo-secondario: #A8AAB5;
+  --filetto: #2E343D;
+  --bordo-scheda: #282D36;
+  --bordo-comando: #434A56;
+  --bordo-campo: #7D828E;
+  --accento: #86AFD6;
+  --accento-forte: #B7D1EA;
+  --accento-medio: #6F93B8;
+  --accento-tenue: #283B4F;
+  --accento-contorno: #46617D;
+  --dato-azzurro: #7BA6D2;
+  --dato-passato: #3A4B5E;
+  --dato-ambra: #DB9C5D;
+  --dato-rosa: #E28FAA;
+  --dato-verde: #6DB79D;
+  --dato-ardesia: #A9A3B6;
+  --avviso-fondo: #2E2718;
+  --avviso-bordo: #8F7038;
+  --accento-pieno: #3F74A8;
+  --su-pieno: #FFFFFF;
+  --errore: #F09A93;
+  --errore-pieno: #B14C46;
+  --errore-fondo: #33201F;
+  --errore-bordo: #7E4541;
+  --scheletro: #2A3038;
+  --velo: rgba(0,0,0,0.49);
+  --ombra-scheda: 0 1px 2px rgba(0,0,0,0.12), 0 10px 30px rgba(0,0,0,0.16);
+  --ombra-finestra: 0 14px 40px rgba(0,0,0,0.48);
+  --ombra-azione: 0 6px 16px rgba(0,0,0,0.30);
+}
