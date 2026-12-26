@@ -65,6 +65,10 @@ Se macOS blocca il doppio clic, esegui da Terminale `bash Avvia-SleepGuardian.co
 
 **Senza server locale**, per lo sviluppo, l'archivio resta nel browser: `python3 -m http.server 8766 --bind 127.0.0.1` dalla radice.
 
+## Confrontare con la v1
+
+Per controllare sui propri dati, senza farli uscire dal computer, che i numeri siano quelli della v1: [istruzioni](docs/parita-v1.md).
+
 ## Sviluppo
 
 Servono Node 22 e Python 3. Test, dalla radice:
