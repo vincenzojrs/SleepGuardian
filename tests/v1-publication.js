@@ -1,0 +1,117 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Pubblicazioni autentiche della v1: la sua app vera (tag v1-portable), guidata da Chromium, con dati sintetici.
+'use strict';
+const {spawn} = require('node:child_process');
+const fs = require('node:fs');
+const net = require('node:net');
+const path = require('node:path');
+const {extractV1} = require('../tools/v1.js');
+const {tempDir} = require('./server-helpers.js');
+const {sampleNight, therapyFile, stamp} = require('./synthetic/sample-night.js');
+const {writePolar} = require('./synthetic/polar.js');
+const {markers} = require('./synthetic/media.js');
+
+const T0 = Date.UTC(2026, 11, 20, 22), NIGHT = '2026-12-20', SUMMARY_ONLY = '2026-12-19';
+// Un'ora a cavallo del mezzogiorno: la notte del 21 e quella del 22 condividono il file.
+const NOON = Date.UTC(2026, 11, 22, 11, 30), DELETED = '2026-12-21', AFTER = '2026-12-22';
+
+const sdFiles = () => [
+  ...sampleNight().filter(f => f.path.endsWith('.edf')),
+  {path: `DATALOG/20261222/${stamp(NOON)}_BRP.edf`, data: therapyFile('BRP', 1, NOON, 3600)},
+];
+const bandFiles = () => writePolar({night: 0, start: T0 - 3600000, fragments: 2, fragmentSeconds: 60, timeZone: 'Europe/Rome'});
+
+const freePort = () => new Promise(resolve => {
+  const server = net.createServer().listen(0, '127.0.0.1', () => { const {port} = server.address(); server.close(() => resolve(port)); });
+});
+const write = (folder, files) => {
+  for (const file of files) {
+    const target = path.join(folder, file.path);
+    fs.mkdirSync(path.dirname(target), {recursive: true});
+    fs.writeFileSync(target, file.data);
+  }
+  return folder;
+};
+
+// -> {plain, compressed}: la cartella condivisa prima (schema 2) e dopo la compressione dell'ECG (schema 3).
+// Con card: quella scheda soltanto, poi cancella la notte remove; -> {plain}.
+async function publishV1(browser, {card, remove} = {}) {
+  const app = extractV1(), work = tempDir(), shared = path.join(work, 'shared'), port = await freePort(), url = `http://127.0.0.1:${port}`;
+  const server = spawn(process.env.SG_PYTHON || 'python3', ['server.py', '--port', String(port), '--data-dir', path.join(work, 'local'),
+    '--shared-dir', shared], {cwd: app, stdio: ['ignore', 'ignore', 'inherit']});
+  const context = await browser.newContext();
+  try {
+    for (let i = 0; ; i++) {
+      if (await fetch(url + '/api/mode').then(r => r.ok, () => false)) break;
+      if (i > 100) throw Error('Il server della v1 non parte');
+      await new Promise(resolve => setTimeout(resolve, 100));
+    }
+    const page = await context.newPage(), errors = [];
+    page.on('dialog', dialog => dialog.accept());
+    page.on('pageerror', error => errors.push(error.message));
+    await page.goto(url);
+    await page.waitForFunction(() => /Ready|No saved data/.test(document.getElementById('status').textContent));
+    await page.click('#confirmSync');
+    await page.waitForFunction(() => Portable.writable);
+    // Fermo quando import, analisi e pubblicazione sono conclusi.
+    const idle = async () => {
+      await page.waitForTimeout(1000);
+      await page.waitForFunction(() => !busy && !Portable.analysisBusy && !Portable.summaryBusy && !Portable.saving
+        && !Portable.writing && !Portable.state.dirty && !Portable.state.pending && !Portable.state.operation, null, {polling: 250, timeout: 60000});
+    };
+
+    await page.locator('#folder').setInputFiles(write(path.join(work, 'sd'), card ?? sdFiles()));
+    await page.waitForFunction(() => !busy && /visible nights|paused/.test(document.getElementById('status').textContent));
+    await idle();
+    const erase = async key => {
+      await page.evaluate(key => askDeleteNight(key), key);
+      await page.click('#deleteNightConfirm');
+      await page.locator('#deleteNightDialog').waitFor({state: 'hidden'});
+      await idle();
+    };
+    if (card) {
+      await erase(remove);
+      if (errors.length) throw Error(errors.join('\n'));
+      return {plain: shared};
+    }
+
+    await page.evaluate(key => openNight(key), NIGHT);
+    await page.locator('#polarFolder').setInputFiles(write(path.join(work, 'band'), bandFiles()));
+    await page.waitForFunction(() => !busy && /imported|failed|loaded/.test(document.getElementById('polarStatus').textContent));
+    await idle();
+
+    for (const marker of markers().slice(0, 3)) {
+      await page.evaluate(time => editMarker(time), marker.time);
+      await page.fill('#markerTitle', marker.title);
+      await page.fill('#markerNote', marker.note);
+      await page.locator('#markerMedia').setInputFiles(marker.media.map(a => ({name: a.name, mimeType: a.type, buffer: a.data})));
+      await page.click('#markerForm button[type=submit]');
+      await page.locator('#markerDialog').waitFor({state: 'hidden'});
+    }
+    await idle();
+
+    for (const key of [DELETED, SUMMARY_ONLY]) await erase(key);
+    const plain = path.join(work, 'plain');
+    fs.cpSync(shared, plain, {recursive: true});
+
+    await page.click('#archiveBtn');
+    await page.evaluate(() => document.getElementById('compressPolar').click());
+    await page.waitForFunction(() => /Compressed and verified|failed/.test(document.getElementById('archiveMessage').textContent), null, {timeout: 60000});
+    await idle();
+    if (errors.length) throw Error(errors.join('\n'));
+    return {plain, compressed: shared};
+  } finally {
+    await context.close();
+    server.kill();
+    fs.rmSync(app, {recursive: true, force: true});
+  }
+}
+
+// I file di una cartella come li vede la scelta del browser: [{path, data}].
+function folderFiles(root) {
+  return fs.readdirSync(root, {recursive: true, withFileTypes: true}).filter(e => e.isFile())
+    .map(e => path.join(e.parentPath, e.name)).sort()
+    .map(file => ({path: 'shared/' + path.relative(root, file).split(path.sep).join('/'), data: fs.readFileSync(file)}));
+}
+
+module.exports = {publishV1, folderFiles, sdFiles, bandFiles, T0, NOON, NIGHT, SUMMARY_ONLY, DELETED, AFTER};

@@ -15,6 +15,8 @@ const vectors=(key,value)=>{
  return value;
 };
 
+export const decodeVectors=value=>JSON.parse(JSON.stringify(value),vectors);
+
 export function readRetained(buffer){
  const {parts}=JSON.parse(new TextDecoder().decode(buffer),vectors);
  const sorted=[...parts].sort((a,b)=>a.start-b.start),[first]=sorted;

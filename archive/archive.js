@@ -18,6 +18,7 @@ import {interpret,identify,readerOf,isPhilips,encrypted} from './reader.js';
 import {publish} from './published.js';
 import * as synced from './folder.js';
 import * as backups from './backup.js';
+import {transfer,V1} from './migrate.js';
 import {zipWriter} from '../engine/zip.js';
 
 const NO_FLOW=/_(PLD|SAD|EVE|CSL)\.EDF$/;
@@ -45,8 +46,8 @@ export function createArchive(backend){
   const rows=await backend.catalog(filter),out=new Set(await backend.excluded());
   return rows.filter(n=>!out.has(n.key));
  };
- // Le sorgenti del ventilatore: quelle di Polar e sensori non contano per notti, apparecchio e Glasgow.
- const papSources=async()=>(await backend.sources()).filter(v=>!v.path.startsWith(PREFIX)&&!v.path.startsWith(SENSOR));
+ // Le sorgenti del ventilatore: quelle di Polar, sensori e v1 non contano per notti, apparecchio e Glasgow.
+ const papSources=async()=>(await backend.sources()).filter(v=>![PREFIX,SENSOR,V1].some(p=>v.path.startsWith(p)));
  const cache=createCache(CACHE),polar=createPolar({...backend,catalog},cache),sensors=createSensors({...backend,catalog}),alignment=createAlignment({...backend,catalog});
  async function listNights(filter){
   return (await catalog(filter)).map(({key,usage,intervals,channels})=>({key,usage,intervals,channels:Object.keys(channels)}));
@@ -446,6 +447,8 @@ export function createArchive(backend){
   versions:(master,source)=>backups.versions(source,master),
   restore:(header,master,source,name,options)=>writing(()=>backups.restore(backend,{header,master},source,name,options))
  };
+ // La conversione della v1 fatta in un archivio di prova passa in questo, se è vuoto.
+ const migrate=(scratch,converted,options)=>writing(()=>transfer(backend,scratch.backend,converted,options));
  const getExcluded=async()=>(await backend.excluded()).sort();
  const excludeNight=key=>writing(async()=>{
   const {revision}=await backend.state();
@@ -497,5 +500,5 @@ export function createArchive(backend){
   return new Blob([bytes],{type});
  }
 
- return {getAnnotations,saveAnnotation,removeAnnotation,loadMedia,previewPolar:polar.preview,importPolar,getPolar:polar.rows,hidePolar,previewAlignment:alignment.preview,alignRecording,previewSensor:sensors.preview,importSensor,getExcluded,excludeNight,restoreNight,listNights,getTrend,getNight,getSettings,getSignalWindow,exportSignal,getSamples,episodes,getGlasgow,getGlasgowDetail,getGlasgowBins,getRevision,analyzeGlasgow,importSources,exportArchive,folder,backup,where:backend.where,persist:backend.persist,close:backend.close};
+ return {getAnnotations,saveAnnotation,removeAnnotation,loadMedia,previewPolar:polar.preview,importPolar,getPolar:polar.rows,hidePolar,previewAlignment:alignment.preview,alignRecording,previewSensor:sensors.preview,importSensor,getExcluded,excludeNight,restoreNight,listNights,getTrend,getNight,getSettings,getSignalWindow,exportSignal,getSamples,episodes,getGlasgow,getGlasgowDetail,getGlasgowBins,getRevision,analyzeGlasgow,importSources,exportArchive,folder,backup,migrate,backend,where:backend.where,persist:backend.persist,close:backend.close};
 }
