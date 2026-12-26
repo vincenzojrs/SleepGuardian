@@ -47,6 +47,14 @@ Il backup va conservato fuori dal Mac, la chiave fuori dal backup. Le versioni d
 
 **Ripristinare.** Vale solo in un archivio vuoto, quindi non può sovrascrivere né unire nulla. Nel browser, mentre si ripristina, gli originali occupano per un momento il doppio. Sul Mac avvia con un'altra cartella dati (`python3 local/server.py --data-dir ~/SleepGuardian-ripristino`), nel browser usa un altro profilo, in Docker un altro volume. Scegli il file ZIP o la cartella (va bene anche la cartella sincronizzata, o uno ZIP estratto), scrivi la chiave e la versione. Firefox e Safari, scegliendo una cartella con molti file, possono chiedere se caricarli: non esce nulla dal dispositivo. Dopo il ripristino la cartella sincronizzata è scollegata: ricollegandola, se contiene lo stesso archivio, le due versioni restano entrambe e ne scegli una. Provato su immagini disco, non su un disco fisico; ZIP provato con Chromium, Firefox e WebKit di Playwright, non con Safari.
 
+**Dalla v1** ([ADR 0008](docs/architecture/decisions/0008-migrazione-dalla-v1.md)). Vale solo in un archivio vuoto. Nella v1 premi "Save and close" e aspetta che il cloud finisca; poi, nella pagina iniziale, scegli la sua cartella sincronizzata. L'anteprima dice cosa entra (notti, originali della scheda, note e allegati, Polar, altri canali, notti cancellate, che restano escluse), cosa non si è potuto convertire e dove Glasgow o medie differiscono da quelli salvati dalla v1. Senza "Conferma la migrazione" non cambia niente. La cartella della v1 viene solo letta: per tornare indietro si riapre la v1, per rifare la migrazione si parte da un archivio nuovo.
+
+- Stima del sonno, preferenze, analisi e tutto ciò che non si converte restano nell'archivio sotto `V1/`, non mostrati; entrano in backup e cartella sincronizzata.
+- Delle notti cancellate nella v1 i file condivisi esistono solo già interpretati: entrano così, con gli stessi numeri.
+- Della fascia Polar la v1 non conserva il `session.json` originale ma il suo contenuto: entra riscritto.
+- Serve spazio libero nel browser quanto l'archivio, anche con il server sul Mac.
+- Provata solo con dati sintetici.
+
 I dati dell'archivio locale non sono cifrati: **usa dati sintetici** finché la 2.0 non è rilasciata.
 
 **Sul Mac.** Serve Python 3.9 o successivo, senza altre installazioni. Doppio clic su `Avvia-SleepGuardian.command`, oppure dalla radice:
@@ -79,7 +87,7 @@ Il secondo comando confronta il motore nuovo con la v1 sugli stessi dati sinteti
 
 Dati sintetici di carico e misure sulla v1 (solo in locale, con `npm ci`): vedi il [rapporto](docs/benchmarks/2026-12-v1.md).
 
-`archive/` contiene i due archivi (browser e portatile; `reader.js` sceglie il lettore) e la copia cifrata (`seal.js` cifratura, `published.js` scrittura e lettura, `folder.js` versioni nella cartella sincronizzata, `keys.js` chiavi del dispositivo), `local/` il server, `app/` la pagina (`chart.js` e `trend.js` per l'andamento, `glasgow.js` per il calcolo in sottofondo, `polar.js` per l'import della fascia, `sensors.js` per quello degli altri sensori, `folder.js` per la cartella sincronizzata, `notes.js` per le note, `plot.js`, `night.js` e `settings.js` per la notte). `engine/` contiene il motore dati, in moduli ES: per ora i lettori ResMed, Philips (DreamStation 1 e 2), PolarPAP (cartella o ZIP) e dei sensori esterni, i blocchi compressi dell'ECG, la costruzione delle notti, il calcolo Glasgow, le statistiche, le medie mobili, i riepiloghi per notte e le finestre di segnale.
+`archive/` contiene i due archivi (browser e portatile; `reader.js` sceglie il lettore) e la copia cifrata (`seal.js` cifratura, `published.js` scrittura e lettura, `folder.js` versioni nella cartella sincronizzata, `v1.js` e `migrate.js` la migrazione dalla v1, `keys.js` chiavi del dispositivo), `local/` il server, `app/` la pagina (`chart.js` e `trend.js` per l'andamento, `glasgow.js` per il calcolo in sottofondo, `polar.js` per l'import della fascia, `sensors.js` per quello degli altri sensori, `folder.js` per la cartella sincronizzata, `notes.js` per le note, `plot.js`, `night.js` e `settings.js` per la notte). `engine/` contiene il motore dati, in moduli ES: per ora i lettori ResMed, Philips (DreamStation 1 e 2), PolarPAP (cartella o ZIP) e dei sensori esterni, i blocchi compressi dell'ECG, la costruzione delle notti, il calcolo Glasgow, le statistiche, le medie mobili, i riepiloghi per notte e le finestre di segnale.
 
 Nella repository entrano solo dati sintetici. L'esplorazione dei dati non è una diagnosi.
 
