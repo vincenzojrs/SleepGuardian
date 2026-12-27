@@ -96,3 +96,13 @@ They are development tooling and are not part of the application.
 The Plus Jakarta Sans Project Authors, under the SIL Open Font License 1.1. The
 license text is in `docs/design/fonts/OFL.txt`. They are design documentation and
 are not part of the application yet.
+
+## Server dependencies
+
+`cloud/auth.js` verifies passkeys with
+[@simplewebauthn/server](https://github.com/MasterKale/SimpleWebAuthn) (MIT),
+installed from npm at the version pinned in `package.json`; its dependencies and
+their licenses are listed in `package-lock.json`. They are bundled into the server
+code when it is deployed, and are not part of the local application.
+[Wrangler](https://github.com/cloudflare/workers-sdk) (MIT or Apache-2.0) is a
+development tool only.
