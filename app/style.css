@@ -61,7 +61,7 @@ nav a[href="#impostazioni"] { margin-left: auto; }
 #welcome .later { margin-top: var(--spazio-7); padding-top: var(--spazio-5); border-top: 1px solid var(--filetto); font-size: 15px; color: var(--testo-secondario); }
 
 /* Schede */
-.view > details, .view > fieldset, #latest, #night > details, #night > fieldset, #night-body > details, #plots { background: var(--superficie); border: 1px solid var(--bordo-scheda); border-radius: var(--raggio-scheda); box-shadow: var(--ombra-scheda); padding: 20px var(--spazio-5); margin: var(--spazio-4) 0 0; min-width: 0; }
+main > fieldset, .view > details, .view > fieldset, #latest, #night > details, #night > fieldset, #night-body > details, #plots { background: var(--superficie); border: 1px solid var(--bordo-scheda); border-radius: var(--raggio-scheda); box-shadow: var(--ombra-scheda); padding: 20px var(--spazio-5); margin: var(--spazio-4) 0 0; min-width: 0; }
 .view > details, #night > details { overflow-x: auto; }
 legend { float: left; width: 100%; padding: 0; margin-bottom: var(--spazio-2); font-size: 18px; font-weight: 600; }
 legend + * { clear: both; }
@@ -135,6 +135,6 @@ p.warning, li.warning, div.warning { padding-left: var(--spazio-3); }
 
 @media (max-width: 640px) {
   main, footer, header > div { padding-left: var(--spazio-4); padding-right: var(--spazio-4); }
-  .view > details, .view > fieldset, #latest, #night > details, #night > fieldset, #night-body > details, #plots { padding: var(--spazio-4); }
+  main > fieldset, .view > details, .view > fieldset, #latest, #night > details, #night > fieldset, #night-body > details, #plots { padding: var(--spazio-4); }
   #latest dt + dd, #night-title { font-size: 26px; line-height: 34px; }
 }

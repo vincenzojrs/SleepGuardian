@@ -271,7 +271,7 @@ test('le quattro viste si raggiungono da tastiera e la attiva ha aria-current', 
   }
 }));
 
-test('il tasto indietro e la ricarica tengono la vista, il grafico e la notte aperta', () => onApp(async page => {
+test('il tasto indietro e la ricarica tengono la vista e il grafico; la notte aperta resta in Notti', () => onApp(async page => {
   await imported(page);
   // Il grafico ricompare disegnato e sulla stessa notte.
   const picture = () => page.evaluate(async () => {
@@ -386,5 +386,73 @@ test('l\'esito di un import si legge anche lanciandolo da un\'altra vista', () =
   await choose(page, '#import', card);
   await page.locator('#status:visible').filter({hasText: 'Importate 0 notti nuove'}).waitFor();
   assert.equal(await page.locator('#errors').isVisible(), true);
+  await at(page, 'note');
+}));
+
+test('le anteprime Polar e sensore hanno l\'aspetto delle altre schede', () => onApp(async page => {
+  const look = id => page.locator('#' + id).evaluate(e => {
+    const {backgroundColor, borderRadius, boxShadow, paddingLeft} = getComputedStyle(e);
+    return {backgroundColor, borderRadius, boxShadow, paddingLeft};
+  });
+  const card = await look('backup');
+  for (const id of ['polar-preview', 'sensor-preview']) assert.deepEqual(await look(id), card, id);
+}));
+
+test('il doppio clic su "Fai il backup ora" non preme nulla in Impostazioni, e il fuoco va al riquadro Backup', async () => {
+  // Il server sul Mac: in Impostazioni c'è "Scegli la cartella", che il secondo clic potrebbe premere.
+  const env = await BACKENDS.portatile(browser);
+  try {
+    const page = await env.context.newPage();
+    await page.goto(env.origin + '/app/');
+    await choose(page, '#welcome-import', card);
+    await page.locator('#import:enabled').waitFor();
+    // Un tentativo fallito con un messaggio lungo: l'avviso va su più righe e il pulsante scende.
+    await page.evaluate(async () => {
+      const found = await (await import('/archive/open.js')).openArchive();
+      await found.backend.saveBackupState({last: {at: new Date().toISOString(), outcome: 'error', message: 'Il disco non risponde. '.repeat(12)}});
+    });
+    await page.reload();
+    await page.locator('#backup-reminder:visible').filter({hasText: 'non riuscito'}).waitFor();
+    await page.evaluate(() => {
+      window.clicks = [];
+      document.addEventListener('click', e => window.clicks.push(e.detail));
+    });
+    await page.locator('#backup-reminder button').dblclick();
+    await at(page, 'impostazioni');
+    assert.deepEqual(await page.evaluate(() => window.clicks), [1]);
+    assert.equal(await page.evaluate(() => document.activeElement.id), 'backup');
+    assert.ok(await page.locator('#backup').evaluate(e => { const {top} = e.getBoundingClientRect(); return top >= 0 && top < innerHeight; }));
+    // Un clic dopo vale di nuovo.
+    await page.locator('nav a[href="#recap"]').click();
+    assert.deepEqual(await page.evaluate(() => window.clicks), [1, 1]);
+  } finally { await env.close(); }
+});
+
+test('un primo import non riuscito lascia il fuoco sul pulsante della schermata di partenza', () => onApp(async page => {
+  const junk = fs.mkdtempSync(path.join(os.tmpdir(), 'sg-no-'));
+  try {
+    fs.writeFileSync(path.join(junk, 'appunti.txt'), 'niente');
+    await choose(page, '#welcome-import', junk);
+    await page.waitForFunction(() => { const s = document.getElementById('status').textContent; return s && !s.startsWith('Import in corso'); });
+    await page.locator('#welcome-import:enabled').waitFor();
+    assert.equal(await page.locator('#welcome').isVisible(), true);
+    assert.equal(await page.evaluate(() => document.activeElement.id), 'welcome-import');
+  } finally { fs.rmSync(junk, {recursive: true, force: true}); }
+}));
+
+test('escludendo una notte, chi intanto ha cambiato vista ci resta', () => onApp(async page => {
+  await imported(page);
+  page.on('dialog', dialog => dialog.accept());
+  await page.locator('#chart').focus();
+  await page.keyboard.press('End');
+  await page.locator('#open-night').click();
+  await page.locator('#night-exclude:enabled').waitFor();
+  // Il cambio di vista arriva mentre l'esclusione è ancora in corso.
+  await page.evaluate(() => {
+    document.getElementById('night-exclude').click();
+    document.querySelector('nav a[href="#note"]').click();
+  });
+  await page.waitForFunction(() => /esclusa/.test(document.getElementById('status').textContent));
+  await page.locator('#import:enabled').waitFor();
   await at(page, 'note');
 }));

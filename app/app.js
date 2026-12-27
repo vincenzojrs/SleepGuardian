@@ -21,8 +21,8 @@ const PHILIPS=[['apnea','Apnee'],['hypopnea','Ipopnee'],['mean:PRS1.Pressure','P
 const views=createViews();
 const glasgow=createGlasgow({onChange(){latest.update();trend.update();night.glasgow();}});
 const latest=createLatest({glasgow:glasgow.get});
-let archive,onHide,onAlign,onExclude,onRestore;
-const night=createNight({archive:()=>archive,glasgow:glasgow.get,onClose(){$('nights-list').hidden=false;if(views.current()==='notti'){views.go('recap');$('open-night').focus();}},onHide:id=>onHide(id),onAlign:(id,options)=>onAlign(id,options),onExclude:key=>onExclude(key)});
+let archive,onHide,onAlign,onExclude,onRestore,excluding=false;
+const night=createNight({archive:()=>archive,glasgow:glasgow.get,onClose(){$('nights-list').hidden=false;if(!excluding&&views.current()==='notti'){views.go('recap');$('open-night').focus();}},onHide:id=>onHide(id),onAlign:(id,options)=>onAlign(id,options),onExclude:key=>onExclude(key)});
 const trend=createTrend({glasgow:glasgow.get,onOpen(key){$('nights-list').hidden=true;views.go('notti');night.open(key);}});
 
 async function show(archive){
@@ -97,11 +97,27 @@ async function main(){
  onHide=id=>write(()=>archive.hidePolar(id),'Registrazione nascosta. Per ricollegarla importala di nuovo.');
  onAlign=(id,options)=>write(()=>archive.alignRecording(id,options),
   options.offset?`Scarto salvato: la registrazione è nella notte del ${options.night}.`:`Tempi iniziali ripristinati: la registrazione è nella notte del ${options.night}.`);
- onExclude=async key=>{if(await write(()=>archive.excludeNight(key),`Notte del ${key} esclusa.`)){views.go('impostazioni');refocus();}};
+ // A notte esclusa si va in Impostazioni, se nel frattempo non si è cambiata vista.
+ onExclude=async key=>{
+  const from=views.current();
+  excluding=true;
+  const written=await write(()=>archive.excludeNight(key),`Notte del ${key} esclusa.`);
+  excluding=false;
+  if(written&&views.current()===from){views.go('impostazioni');refocus();}
+ };
  onRestore=async key=>{if(await write(()=>archive.restoreNight(key),`Notte del ${key} ripristinata.`))refocus();};
  free();
  // L'avviso sta nel Recap, il backup che avvia si segue in Impostazioni.
- $('backup-reminder').querySelector('button').addEventListener('click',()=>views.go('impostazioni'));
+ $('backup-reminder').querySelector('button').addEventListener('click',()=>{
+  views.go('impostazioni');
+  $('backup').scrollIntoView();$('backup').focus();
+  // Il secondo clic di un doppio clic cadrebbe su ciò che è appena comparso, e sposterebbe il fuoco.
+  const types=['mousedown','click'],swallow=e=>{
+   if(e.detail>1){e.stopPropagation();e.preventDefault();}
+   else for(const type of types)removeEventListener(type,swallow,true);
+  };
+  for(const type of types)addEventListener(type,swallow,true);
+ });
  $('folder').onchange=async()=>{
   const files=[...$('folder').files].map(file=>({path:file.webkitRelativePath||file.name,file}));
   if(!files.length)return;
@@ -122,7 +138,7 @@ async function main(){
   finally{
    $('folder').value='';free();
    // Il pulsante premuto si era spento o è sparito con la schermata di partenza.
-   if(document.activeElement===document.body&&!$('import').hidden)$('import').focus();
+   if(document.activeElement===document.body)$($('import').hidden?'welcome-import':'import').focus();
   }
  };
 }

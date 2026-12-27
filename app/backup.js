@@ -103,7 +103,7 @@ export async function createBackupPanel({archive,busy,done,failed}){
   const untested=found?.valid&&due(found.tested??found.since,Date.now(),3);
   const box=$('backup-reminder');
   box.hidden=!late&&!untested;
-  const text=[late&&lastText(found),untested&&'È ora di provare il recupero: usa "Prova il recupero" nel riquadro Backup.'].filter(Boolean).join(' ');
+  const text=[late&&lastText(found),untested&&'È ora di provare il recupero: usa "Prova il recupero" nel riquadro Backup, in Impostazioni.'].filter(Boolean).join(' ');
   const line=box.querySelector('p');
   if(line.textContent!==text)line.textContent=text;
   box.querySelector('button').hidden=!late;

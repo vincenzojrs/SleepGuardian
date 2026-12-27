@@ -294,6 +294,8 @@ for (const [name, backend] of Object.entries(BACKENDS)) {
       await page.reload();
       await page.locator('nav a[href="#notti"]').click();
       await page.locator('#nights tbody tr').first().waitFor();
+      // Il riquadro si guarda nella sua vista: da un'altra sarebbe nascosto comunque.
+      await page.locator('nav a[href="#impostazioni"]').click();
       assert.equal(await panel.isHidden(), true);
       assert.deepEqual(errors, []);
     } finally {
