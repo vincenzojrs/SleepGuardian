@@ -1070,7 +1070,8 @@ test('un originale della fascia perso si dice nel suo grafico, gli altri restano
     await page.locator('#span').selectOption('120');
     await settle(page);
     assert.ok(await curve(page, 'Press.2s', 0.5));
-    assert.equal(await curve(page, 'polar:ecg', 0.2), null);
+    // Lontano dall'avviso scritto a sinistra nel grafico, che è grigio come la curva.
+    assert.equal(await curve(page, 'polar:ecg', 0.8), null);
     // Il cursore degli altri segnali funziona ancora.
     const shown = await hover(page, 'Press.2s', 0.5);
     assert.match(shown['Press.2s'], /IPAP 6 cmH2O/);
