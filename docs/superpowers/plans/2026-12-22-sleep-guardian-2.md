@@ -4,7 +4,7 @@
 
 **Obiettivo:** consultare cinque anni di dati PAP e sensori con tempi prevedibili, mantenere gli originali e trasferire l'archivio in sicurezza.
 
-**Architettura:** codebase nuova su `main`, con un motore dati portato dalla v1 e tre archivi dietro un unico contratto. La v1 (BreathPAPGuardian) resta conservata e utilizzabile fino al rilascio.
+**Architettura:** codebase nuova su `main`, con un motore dati portato dalla v1 e due archivi dietro un unico contratto. La v1 (BreathPAPGuardian) resta conservata e utilizzabile fino al rilascio.
 
 **Documenti da leggere insieme:** [specifica e invarianti](../specs/2026-12-22-sleep-guardian-2.md) · [metodo di lavoro, test e rilascio](2026-12-22-engineering.md) · [issue della versione 2](https://github.com/vincenzojrs/SleepGuardian/issues?q=is%3Aissue%20SG-)
 
@@ -16,7 +16,7 @@
 | Codebase | Nuova, su `main`. Versioni attuali conservate con tag e rami `legacy/` |
 | Motore dati | Lettori ResMed, Philips, Polar e Glasgow portati con i loro test. Il resto è nuovo |
 | Interfaccia | JavaScript senza framework né fase di build, a moduli piccoli |
-| Perimetro 2.0 | Browser, portatile e server UE, condivisione inclusa |
+| Perimetro 2.0 | Browser e portatile; si condivide con report PDF e HTML ([ADR 0011](../../architecture/decisions/0011-senza-server-telefono-e-link.md), 27 dicembre 2026) |
 | Design | Alla fine, sopra un'interfaccia essenziale funzionante |
 
 ## Vincoli comuni
@@ -34,7 +34,6 @@
 | STR condiviso, cancellazione e successiva rilettura della SD | Altre notti integre e cancellazione rispettata | 20 |
 | Ora locale ripetuta o scarto già applicato | Nessuna associazione silenziosa e nessun doppio scarto | 23 |
 | Risposta tardiva per una notte precedente | La vista attiva non cambia | 16 |
-| Revoca mentre il destinatario sta consultando il report | La richiesta successiva viene rifiutata | 40 |
 
 ## Ordine di lavoro
 
@@ -94,16 +93,11 @@ La colonna **Dipende da** contiene i prerequisiti diretti. Un trattino indica la
 | 30 | Leggere i backup JSON e ZIP della v1 | 19, 20, 23, 28 | Aprire backup browser v2, JSON v3 e ZIP v4 su copie isolate. Verificare i controlli disponibili e bloccare l'attivazione di ripristini incompleti o sconosciuti. È il percorso per portare i dati dal browser della v1. I canali esterni non Polar con scarto e correzione dell’orologio (`offset`, `ppm`) restano allineati come nella v1. |
 | 31 | Provare la parità con la v1 su una copia privata | 10, 14, 17, 18, 23, 24, 25, 27, 29, 30, 46, 47, 48 | Con autorizzazione del proprietario, confrontare su una copia conteggi, notti, statistiche, note e media. Nessuna differenza numerica irrisolta. È l’anteprima locale completa. Verificare una per una le funzioni elencate nella sezione Features del README della v1, esclusi i report PDF, verificati in SG-38. In due tempi: prima i numeri, dalla stessa scheda SD, poi note, media e notti tolte, dopo la migrazione. |
 
-### M4 · Server UE
+### M4 · Backup
 
 | ID | Ticket proposto | Dipende da | Consegna e prove di accettazione |
 |---|---|---|---|
-| 32 | Approvare fornitore, infrastruttura e rischi | 04 | Confermare con un ADR servizio, database e storage. Approvare fornitore, residenza in UE, contratto, subfornitori e registro dei rischi prima di costruire il servizio. |
-| 33 | Accedere con un dispositivo autorizzato | 26, 32 | In ambiente di prova autenticarsi con passkey, sbloccare un catalogo cifrato, revocare il dispositivo e negare ulteriori letture remote. |
-| 34 | Aprire una notte cifrata dal server | 16, 33 | Caricare dal Mac una notte e ritrovarla sul secondo dispositivo. Leggere solo catalogo e finestre richieste. Ispezionare traffico, log e persistenza per escludere contenuti sanitari in chiaro lato server. |
-| 35 | Consultare e annotare dal telefono | 21, 34 | Consultare, ingrandire e annotare su telefono e tablet. Una modifica concorrente genera conflitto recuperabile. La perdita di rete non produce un falso salvataggio. |
-| 36 | Cambiare destinazione principale | 27, 28, 34 | Copiare da Drive al server e viceversa. Verificare la nuova copia prima di confermare. Un'interruzione lascia attiva la sorgente. Impedire due destinazioni di scrittura per lo stesso archivio. |
-| 37 | Verificare backup programmati e recupero | 36 | Verificare anche il percorso guidato del browser. Simulare scadenze, dispositivo spento e guasto della destinazione. Visualizzare ultimo backup valido, applicare la retention e ripristinare da storage indipendente. Pulire i blocchi non più usati, calcolati dal client con la chiave, mostrando un'anteprima e senza toccare quelli di versioni conservate. |
+| 37 | Verificare backup programmati e recupero | 27, 28 | Verificare anche il percorso guidato del browser. Simulare scadenze, dispositivo spento e guasto della destinazione. Visualizzare ultimo backup valido, applicare la retention e ripristinare da storage indipendente. Pulire i blocchi non più usati, calcolati dal client con la chiave, mostrando un'anteprima e senza toccare quelli di versioni conservate. |
 
 ### M5 · Condivisione
 
@@ -111,21 +105,32 @@ La colonna **Dipende da** contiene i prerequisiti diretti. Un trattino indica la
 |---|---|---|---|
 | 38 | Esportare un PDF con selezione esplicita | 17, 18, 21, 47 | Anteprima delle sole notti, finestre e serie scelte. Rispettare ordine e modalità Glasgow. Controllare anche titoli, indicatori disegnati e riepiloghi dell’intera notte con la prova di minimizzazione descritta nella specifica. |
 | 39 | Aprire un report HTML offline | 38 | Riutilizzare la selezione, mostrare zoom e cursore senza rete o accesso all'archivio. Una nota con markup viene resa come testo. Verificare le esclusioni anche nei dati incorporati. |
-| 40 | Condividere e revocare un report | 33, 39 | Cifrare la selezione con chiave separata. Provare link e codice separati, scadenza predefinita di sette giorni, codice errato e revoca a sessione aperta. Nessun accesso all'archivio principale. |
-| 41 | Verificare cancellazione e gestione incidenti | 37, 40 | Provare cancellazione, gestione di copia storica, revoca e risposta a un incidente su dati sintetici. |
+| 41 | Verificare cancellazione e gestione incidenti | 37, 39 | Provare cancellazione, gestione di copia storica e risposta a un incidente su dati sintetici. |
 
 ### M6 · Design e rilascio
 
 | ID | Ticket proposto | Dipende da | Consegna e prove di accettazione |
 |---|---|---|---|
 | 42 | Scegliere la direzione visiva | 31 | In una sessione dedicata confrontare prototipi con gli stessi compiti e dati. Registrare scelta e motivazioni del proprietario prima del restyling. |
-| 43 | Applicare design system e restyling | 35, 37, 40, 42 | Mostrare un grafico sincronizzato in un catalogo con token approvati. Verificare tastiera, contrasto, gesture, lacune, errori e screenshot. Sottoporre al proprietario prima di estendere il sistema. Dopo l’approvazione, estendere il sistema alle schermate esistenti. |
-| 44 | Qualificare le tre modalità sulla stessa storia | 31, 35, 36, 37, 40, 43 | Stessi dati, azioni e recuperi producono risultati equivalenti. Pubblicare matrice dei test, P95 e letture con lo storico di cinque anni. Nessuna regressione numerica irrisolta. |
+| 43 | Applicare design system e restyling | 37, 39, 42 | Mostrare un grafico sincronizzato in un catalogo con token approvati. Verificare tastiera, contrasto, gesture, lacune, errori e screenshot. Sottoporre al proprietario prima di estendere il sistema. Dopo l’approvazione, estendere il sistema alle schermate esistenti. |
+| 44 | Qualificare le due modalità sulla stessa storia | 31, 37, 39, 43 | Stessi dati, azioni e recuperi producono risultati equivalenti. Pubblicare matrice dei test, P95 e letture con lo storico di cinque anni. Nessuna regressione numerica irrisolta. |
 | 45 | Qualificare il rilascio e il ritorno alla v1 | 03, 41, 44 | Simulare aggiornamento, ripristino e rollback su una copia. Consegnare rapporto, istruzioni, limiti e changelog al proprietario per la decisione di rilascio. Verificare l’avvio nel browser, su Mac e con Docker. |
+
+## Fuori dalla 2.0
+
+Tolti il 27 dicembre 2026 ([ADR 0011](../../architecture/decisions/0011-senza-server-telefono-e-link.md)). Gli ID non si riusano.
+
+| ID | Ticket | Nota |
+|---|---|---|
+| 32 | Approvare fornitore, infrastruttura e rischi | Fatto (documenti). La decisione è superata da 0011. |
+| 33 | Accedere con un dispositivo autorizzato | Parte locale unita con la PR #106 e annullata con un revert. |
+| 34 | Aprire una notte cifrata dal server | Non iniziato. |
+| 35 | Consultare e annotare dal telefono | Non iniziato. |
+| 36 | Cambiare destinazione principale | Non iniziato. |
+| 40 | Condividere e revocare un report | Non iniziato. |
 
 ## Rischi da conoscere
 
-- Il server nella 2.0 allunga l'attesa del rilascio: M4 e M5 lo bloccano. L'anteprima di M3 riduce il problema.
 - Il design alla fine comporta rilavorazione. Per limitarla, colori, spazi e testi stanno fin da subito in un solo punto.
 
 ## Come leggere la proposta

@@ -2,6 +2,7 @@
 
 **Stato:** approvata
 **Sostituisce:** nessuna
+**Modificata da:** [0011](0011-senza-server-telefono-e-link.md), per cui telefono e tablet sono fuori dalla 2.0
 
 ## Contesto
 

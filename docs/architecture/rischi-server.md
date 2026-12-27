@@ -1,5 +1,7 @@
 # Registro dei rischi del server
 
+**Non in uso:** il server è fuori dalla 2.0 ([ADR 0011](decisions/0011-senza-server-telefono-e-link.md)). Il registro resta come riferimento.
+
 Decisione: [ADR 0003](decisions/0003-server-su-cloudflare.md). Verifiche del 2026-12-25 su pagine ufficiali di Cloudflare, lette in parte in forma riassunta.
 
 ## Rischi

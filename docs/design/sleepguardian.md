@@ -4,6 +4,7 @@ Le scelte valide solo per SleepGuardian. Tutto il resto viene da `README.md`.
 
 - **Azione principale:** "Importa dati PAP", in testata su ogni pagina.
 - **Viste:** Recap, Notti, Note. A destra Impostazioni e "Aggiungi altri dati" (Polar, sensori).
+- **Telefono e tablet:** fuori dalla 2.0 ([ADR 0011](../architecture/decisions/0011-senza-server-telefono-e-link.md)). Le schermate per telefono restano come riferimento e la riga "Telefono" qui sotto non si realizza.
 - **Telefono:** si consulta e si annota. L'import si fa dal computer, quindi "Importa dati PAP" non c'è e "Altro" lo spiega. "Escludi dai calcoli" compare nella schermata del telefono ma non è in SG-35: da confermare, chiedi prima di farlo.
 - **Cancellazione:** solo le note e i loro allegati si rimuovono. Una registrazione Polar o di un sensore si nasconde, una notte si esclude: i file originali restano sempre.
 
