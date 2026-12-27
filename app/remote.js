@@ -1,0 +1,79 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// La pagina del server: passkey, sblocco della copia cifrata, notti. Le chiavi restano nel browser (ADR 0002).
+import {askKey} from './keys.js';
+import {loadKey} from '../archive/keys.js';
+import {openPublished} from '../archive/published.js';
+
+const $=id=>document.getElementById(id);
+const say=text=>{$('status').textContent=text;};
+const actions=(...elements)=>$('actions').replaceChildren(...elements);
+const item=text=>{const found=document.createElement('li');found.textContent=text;return found;};
+
+// Senza sessione (scaduta o revocata) non resta a schermo nulla di ciò che si era letto.
+function signedOut(message=''){
+ actions();$('nights').replaceChildren();
+ $('inside').hidden=true;$('login').hidden=false;
+ say(message);
+}
+
+async function request(path,options){
+ const response=await fetch(path,options);
+ if(response.status===401){
+  signedOut('L\'accesso è scaduto o è stato revocato.');
+  throw Error($('status').textContent);
+ }
+ return response;
+}
+async function post(path,body={}){
+ const response=await request(path,{method:'POST',headers:{'X-Sleep-Guardian':'1'},body:JSON.stringify(body)});
+ if(!response.ok)throw Error(response.status===403?'Accesso rifiutato.':'Il server non risponde: riprova.');
+ return response.json();
+}
+const source={async read(path){
+ const response=await request('/api/archive/'+path);
+ if(response.status===404)return null;
+ if(!response.ok)throw Error('Il server non risponde: riprova.');
+ return new Uint8Array(await response.arrayBuffer());
+}};
+
+async function show(master){
+ const archive=await openPublished(source,master);
+ const nights=await archive.listNights();
+ $('nights').replaceChildren(...nights.map(night=>item(night.key)));
+ actions();say('');
+}
+
+async function refresh(){
+ $('login').hidden=true;$('inside').hidden=false;
+ const found=await source.read('archive.json');
+ if(!found){say('Sul server non c\'è ancora una copia cifrata.');return;}
+ const header=JSON.parse(new TextDecoder().decode(found));
+ const master=await loadKey(header.id);
+ if(master)await show(master);
+ else askKey({say,actions,prefix:'remote',header,opened:show,cancel:''});
+}
+
+const run=task=>async()=>{try{await task();}catch(e){say(e.message);}};
+$('register').onclick=run(async()=>{
+ const code=$('code').value.trim(),name=$('name').value.trim();
+ if(!code||!name){say('Scrivi il codice monouso e un nome per il dispositivo.');return;}
+ const options=await post('/api/register/options',{code,name});
+ const made=await navigator.credentials.create({publicKey:PublicKeyCredential.parseCreationOptionsFromJSON(options)});
+ await post('/api/register/verify',{code,name,response:made.toJSON()});
+ $('code').value='';
+ await refresh();
+});
+$('sign-in').onclick=run(async()=>{
+ const options=await post('/api/login/options');
+ const found=await navigator.credentials.get({publicKey:PublicKeyCredential.parseRequestOptionsFromJSON(options)});
+ await post('/api/login/verify',{response:found.toJSON()});
+ await refresh();
+});
+$('logout').onclick=run(async()=>{await post('/api/logout');signedOut();});
+$('refresh').onclick=run(refresh);
+
+// All'apertura: con una sessione valida si entra senza chiedere di nuovo la passkey.
+run(async()=>{
+ if((await fetch('/api/devices')).ok)await refresh();
+ else signedOut();
+})();

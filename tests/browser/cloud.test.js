@@ -7,6 +7,7 @@ const http = require('node:http');
 const {randomBytes} = require('node:crypto');
 const {chromium} = require('playwright');
 const {startCloud} = require('./cloud-helpers.js');
+const {seed, DATES, TITLE} = require('../../tools/cloud-seed.js');
 
 const newCode = () => randomBytes(24).toString('base64url');
 let SETUP_CODE = newCode(), cloud, browser;
@@ -118,6 +119,55 @@ test('senza segreto la registrazione è chiusa', async () => {
   const page = await device();
   try {
     for (const code of ['', undefined, 'corto']) assert.equal((await post(page, '/api/register/options', {code, name: 'x'})).status, 403);
+  } finally {
+    await page.context().close();
+  }
+});
+
+// Un dispositivo sulla pagina del server, registrato dai suoi campi.
+async function enter(name) {
+  const page = await device('/');
+  await page.fill('#code', SETUP_CODE);
+  await page.fill('#name', name);
+  await page.click('#register');
+  return page;
+}
+const unlockWith = async (page, recovery) => {
+  await page.fill('#remote-key', recovery);
+  await page.click('#actions button:text("Apri")');
+};
+const nights = page => page.locator('#nights li').allTextContents();
+
+test('la pagina sblocca il catalogo, e al server non arriva nulla in chiaro', async () => {
+  await cloud.restart({SETUP_CODE: SETUP_CODE = newCode()});
+  const {recovery} = await seed((name, bytes) => cloud.r2put(name, bytes));
+  const page = await device('/'), seen = [], sent = [];
+  // Solo le richieste finite: il corpo di una interrotta dal ricaricamento non arriverebbe mai.
+  page.on('requestfinished', request => { if (request.url().includes('/api/')) seen.push(request.response().then(r => r.body()).then(String, () => '')); });
+  page.on('request', request => sent.push(request.url() + (request.postData() ?? '')));
+  try {
+    await page.fill('#code', SETUP_CODE);
+    await page.fill('#name', 'Portatile');
+    await page.click('#register');
+    await unlockWith(page, recovery.replace(/^./, c => c === 'A' ? 'B' : 'A'));
+    await page.waitForFunction(() => /chiave/i.test(document.querySelector('#status').textContent) && /non/i.test(document.querySelector('#status').textContent));
+    assert.deepEqual(await nights(page), []);
+    assert.equal(await status(page, '/api/devices'), 200);
+    await unlockWith(page, recovery);
+    await page.waitForSelector('#nights li');
+    assert.deepEqual(await nights(page), DATES);
+    assert.equal(await status(page, '/api/archive/latest'), 200);
+    for (const path of ['/api/archive/upload', '/api/archive/blocks/aa/' + 'b'.repeat(62), '/api/archive/revisions/' + 'c'.repeat(64)])
+      assert.equal(await status(page, path), 404, path);
+
+    // Ricaricata la pagina, la chiave è già sul dispositivo.
+    await page.reload();
+    await page.waitForSelector('#nights li');
+    assert.equal(await page.locator('#remote-key').count(), 0);
+
+    const wire = (await Promise.all(seen)).concat(sent).join('\n');
+    assert.ok(seen.length > 5);
+    for (const secret of [...DATES, TITLE, recovery]) assert.equal(wire.includes(secret), false, secret);
   } finally {
     await page.context().close();
   }

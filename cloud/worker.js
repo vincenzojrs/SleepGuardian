@@ -8,12 +8,16 @@ const HEADERS = {
   'Strict-Transport-Security': 'max-age=31536000',
   'X-Content-Type-Options': 'nosniff'
 };
+// I soli file della copia cifrata (ADR 0005): nessun altro oggetto di R2 si legge.
+const PUBLISHED = /^(archive\.json|latest|revisions\/[0-9a-f]{64}|blocks\/([0-9a-f]{2})\/\2[0-9a-f]{62})$/;
 const refuse = status => new Response(null, {status});
 
 async function api(request, env, path) {
   if (!path.startsWith('/api/archive/')) return handleAuth(request, env);
   if (!await session(request, env)) return refuse(401);
-  return refuse(404);
+  const name = path.slice('/api/archive/'.length);
+  const found = request.method === 'GET' && PUBLISHED.test(name) && await env.BLOCKS.get(name);
+  return found ? new Response(found.body, {headers: {'Content-Type': 'application/octet-stream'}}) : refuse(404);
 }
 
 export default {
