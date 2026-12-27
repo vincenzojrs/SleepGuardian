@@ -5,6 +5,7 @@ const {spawn} = require('node:child_process');
 const fs = require('node:fs');
 const net = require('node:net');
 const path = require('node:path');
+const {pathToFileURL} = require('node:url');
 const {extractV1} = require('../tools/v1.js');
 const {tempDir} = require('./server-helpers.js');
 const {sampleNight, therapyFile, stamp} = require('./synthetic/sample-night.js');
@@ -104,11 +105,61 @@ async function publishV1(browser, {card, folder = '', again, remove} = {}) {
     await page.evaluate(() => document.getElementById('compressPolar').click());
     await page.waitForFunction(() => /Compressed and verified|failed/.test(document.getElementById('archiveMessage').textContent), null, {timeout: 60000});
     await idle();
+    const zip = await exported(page, path.join(work, 'backup.bpg.zip'));
     if (errors.length) throw Error(errors.join('\n'));
-    return {plain, compressed: shared};
+    return {plain, compressed: shared, zip};
   } finally {
     await context.close();
     server.kill();
+    fs.rmSync(app, {recursive: true, force: true});
+  }
+}
+
+// Il file che la v1 offre nella finestra di esportazione.
+async function exported(page, target) {
+  await page.click('#archiveBtn');
+  await page.click('#backup');
+  await page.locator('#exportDialog').waitFor();
+  const [download] = await Promise.all([page.waitForEvent('download'), page.click('#exportSave')]);
+  await download.saveAs(target);
+  return target;
+}
+
+// La v1 nel browser (tag v1-browser), aperta da file. -> il suo backup "pap-local-v2": stessi dati di publishV1, senza compressione.
+const BROWSER_REF = 'd525b2f3a24c237bdbd5ac496a96a7a44322451c';
+async function backupBrowserV1(browser) {
+  const app = extractV1([], BROWSER_REF), work = tempDir();
+  const context = await browser.newContext();
+  try {
+    const page = await context.newPage(), errors = [];
+    page.on('dialog', dialog => dialog.accept());
+    page.on('pageerror', error => errors.push(error.message));
+    await page.goto(pathToFileURL(path.join(app, 'web/index.html')).href);
+    const ready = () => page.waitForFunction(() => !busy && /Ready|No saved data|visible nights|imported|loaded|deleted|added|saved/i.test(document.getElementById('status').textContent));
+    await ready();
+    await page.locator('#folder').setInputFiles(write(path.join(work, 'sd'), sdFiles()));
+    await page.waitForFunction(() => !busy && /visible nights|paused/.test(document.getElementById('status').textContent));
+    await page.evaluate(key => openNight(key), NIGHT);
+    await page.locator('#polarFolder').setInputFiles(write(path.join(work, 'band'), bandFiles()));
+    await page.waitForFunction(() => !busy && /imported|failed|loaded/.test(document.getElementById('polarStatus').textContent));
+    for (const marker of markers().slice(0, 3)) {
+      await page.evaluate(time => editMarker(time), marker.time);
+      await page.fill('#markerTitle', marker.title);
+      await page.fill('#markerNote', marker.note);
+      await page.locator('#markerMedia').setInputFiles(marker.media.map(a => ({name: a.name, mimeType: a.type, buffer: a.data})));
+      await page.click('#markerForm button[type=submit]');
+      await page.locator('#markerDialog').waitFor({state: 'hidden'});
+    }
+    for (const key of [DELETED, SUMMARY_ONLY]) {
+      await page.evaluate(key => askDeleteNight(key), key);
+      await page.click('#deleteNightConfirm');
+      await page.locator('#deleteNightDialog').waitFor({state: 'hidden'});
+    }
+    const file = await exported(page, path.join(work, 'pap-backup.json'));
+    if (errors.length) throw Error(errors.join('\n'));
+    return file;
+  } finally {
+    await context.close();
     fs.rmSync(app, {recursive: true, force: true});
   }
 }
@@ -120,4 +171,4 @@ function folderFiles(root) {
     .map(file => ({path: 'shared/' + path.relative(root, file).split(path.sep).join('/'), data: fs.readFileSync(file)}));
 }
 
-module.exports = {publishV1, folderFiles, sdFiles, bandFiles, T0, NOON, NIGHT, SUMMARY_ONLY, DELETED, AFTER};
+module.exports = {publishV1, backupBrowserV1, folderFiles, sdFiles, bandFiles, T0, NOON, NIGHT, SUMMARY_ONLY, DELETED, AFTER};

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Riquadro della migrazione dalla v1: cartella sincronizzata, anteprima, conferma. Solo su un archivio vuoto (ADR 0008).
+// Riquadro della migrazione dalla v1: cartella sincronizzata o file di backup, anteprima, conferma. Solo su un archivio vuoto (ADR 0008).
 import {button} from './keys.js';
 
 const $=id=>document.getElementById(id);
@@ -9,9 +9,10 @@ const drop=()=>indexedDB.deleteDatabase('sleep-guardian-migrazione');
 const PHASES={records:'Lettura dei dati della v1',blobs:'Controllo dei file',import:'Import della scheda',files:'Copia dei file',nights:'Preparazione delle notti',compare:'Confronto con la v1'};
 
 function lines(report){
- const {nights,originals,notes,attachments,polar,sensors,excluded,sleep,unconverted,differences,compared}=report;
+ const {unverified,nights,originals,notes,attachments,polar,sensors,excluded,sleep,unconverted,differences,compared}=report;
  const value=v=>v===null?'assente':v.toLocaleString('it-IT',{maximumFractionDigits:3});
  return [
+  ...(unverified?[['Questo backup del browser non ha un\'impronta: si controllano gli originali della scheda, non note e registrazioni. Verifica che non manchi niente.','warning']]:[]),
   [nights.length?`Notti: ${nights.length}, dal ${nights[0]} al ${nights.at(-1)}.`:'Notti: nessuna.'],
   [`File originali della scheda: ${originals}.`],
   [`Note: ${notes}, con ${attachments} allegati.`],
@@ -25,7 +26,7 @@ function lines(report){
 }
 
 export async function createMigratePanel({archive,busy,done,failed}){
- const panel=$('migrate'),input=$('migrate-folder');
+ const panel=$('migrate'),inputs=[$('migrate-folder'),$('migrate-backup')];
  let worker=null,release=null;
  const say=text=>$('migrate-status').textContent=text;
  const actions=(...list)=>$('migrate-actions').replaceChildren(...list);
@@ -36,7 +37,7 @@ export async function createMigratePanel({archive,busy,done,failed}){
    return new Promise(free=>resolve(free));
   });
  });
- const end=()=>{worker?.terminate();worker=null;drop();release?.();release=null;input.disabled=false;input.value='';actions();$('migrate-report').replaceChildren();};
+ const end=()=>{worker?.terminate();worker=null;drop();release?.();release=null;for(const input of inputs){input.disabled=false;input.value='';}actions();$('migrate-report').replaceChildren();};
  const leftover=await hold();
  if(leftover){drop();leftover();}
 
@@ -55,25 +56,27 @@ export async function createMigratePanel({archive,busy,done,failed}){
  const stop=text=>{end();say(text);failed(text);};
  const cancel=()=>stop('Annullato: niente è cambiato.');
 
- input.onchange=async()=>{
-  const files=[...input.files].map(file=>({path:file.webkitRelativePath||file.name,file}));
-  if(!files.length)return;
+ // source: {files} della cartella oppure {backup}.
+ async function preview(input,source){
   release=await hold();
   if(!release){input.value='';return say('La migrazione è già aperta in un\'altra scheda.');}
   // Prima il worker: il proprio riquadro non si disattiva, ha "Annulla".
   worker=new Worker(new URL('migrate-worker.js',import.meta.url),{type:'module'});
   busy();
-  input.disabled=true;
+  for(const other of inputs)other.disabled=true;
   actions(button('Annulla',cancel));
-  say('Lettura della cartella. Tieni aperta la pagina.');
+  say('Lettura dei dati della v1. Tieni aperta la pagina.');
   try{
    await archive.persist();
-   const report=await call({files});
-   say('Controlla l\'anteprima. Non è ancora cambiato niente; la cartella della v1 viene solo letta.');
+   const report=await call(source);
+   say('Controlla l\'anteprima. Non è ancora cambiato niente; i file della v1 vengono solo letti.');
    $('migrate-report').replaceChildren(...lines(report).map(([text,kind])=>{const li=document.createElement('li');li.textContent=text;li.className=kind??'';return li;}));
    actions(button('Conferma la migrazione',confirm),button('Annulla',cancel));
   }catch(e){stop(e.message);}
- };
+ }
+ const [folder,backup]=inputs;
+ folder.onchange=()=>folder.files.length&&preview(folder,{files:[...folder.files].map(file=>({path:file.webkitRelativePath||file.name,file}))});
+ backup.onchange=()=>backup.files.length&&preview(backup,{backup:backup.files[0]});
 
  async function confirm(){
   // Durante il passaggio "Annulla" chiede al worker di fermarsi: ciò che è già concluso resta, e lo si vede.
@@ -82,7 +85,7 @@ export async function createMigratePanel({archive,busy,done,failed}){
   try{
    await call({});
    end();say('');
-   await done('Migrazione completata. La cartella della v1 non è cambiata.');
+   await done('Migrazione completata. I dati della v1 non sono cambiati.');
   }catch(e){stop(e.code==='STOPPED'?'Annullato: niente è cambiato.':e.message);}
  }
 

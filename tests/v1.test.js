@@ -112,6 +112,10 @@ test('schema 1: record dal database, verificato con la sua impronta', async () =
   const found = await open(held);
   assert.equal(found.schema, 1);
   assert.deepEqual(found.records.markers, [RECORDS.markers.m1]);
+  // Un tipo di record sconosciuto ferma tutto, non si scarta.
+  const unknown = legacy([['ignoto', 'a', packed({id: 'a'})]]);
+  const extra = Buffer.from(JSON.stringify({id: ID, database: sha(unknown), blobs: []}));
+  await assert.rejects(open(new Map([...held, [`versions/${ID}.sqlite`, unknown], [`versions/${ID}.json`, extra]])), {code: 'DAMAGED', message: /ignoto/});
   held.set(`versions/${ID}.sqlite`, legacy([]));
   await assert.rejects(open(held), {code: 'DAMAGED'});
 });

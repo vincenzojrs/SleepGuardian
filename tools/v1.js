@@ -10,9 +10,9 @@ const path = require('node:path');
 const REF = 'ea99605f5708d1eabe0e0f9a19be01468c77bfd7';
 const root = path.resolve(__dirname, '..');
 
-function extractV1(paths = []) {
+function extractV1(paths = [], ref = REF) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sg-v1-'));
-  const tar = execFileSync('git', ['archive', REF, ...paths], {cwd: root, maxBuffer: 1 << 28});
+  const tar = execFileSync('git', ['archive', ref, ...paths], {cwd: root, maxBuffer: 1 << 28});
   execFileSync('tar', ['-x', '-C', dir], {input: tar});
   return dir;
 }

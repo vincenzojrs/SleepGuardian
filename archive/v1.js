@@ -4,8 +4,8 @@ import {hex,through} from '../engine/polar-blocks.js';
 import {readTable} from '../engine/sqlite.js';
 import {fail} from './archive.js';
 
-const STORES=['files','markers','external','tombstones','analysis','preferences'];
-const damaged=what=>fail('DAMAGED',`Un file della cartella della v1 è alterato o incompleto (${what}): non si migra niente.`);
+export const STORES=['files','markers','external','tombstones','analysis','preferences'];
+export const damaged=what=>fail('DAMAGED',`I dati della v1 sono alterati o incompleti (${what}): non si migra niente.`);
 const inflate=bytes=>through(bytes,new DecompressionStream('deflate'));
 
 // I riferimenti ai blob dentro un record. I vettori di soli numeri non ne contengono.
@@ -15,6 +15,43 @@ export function refs(value,found){
  else if(Array.isArray(value)){for(const item of value)if(item&&typeof item==='object')refs(item,found);}
  else for(const item of Object.values(value))refs(item,found);
  return found;
+}
+
+// Un record come la v1 lo salva: JSON compresso.
+export async function unpack(store,id,payload){
+ let record;
+ try{record=JSON.parse(new TextDecoder().decode(await inflate(payload)));}catch{throw damaged(`${store}/${id}`);}
+ if(!STORES.includes(store)||record?.id!==id)throw damaged(`${store}/${id}`);
+ // I campioni già interpretati non servono alla migrazione e pesano più di tutto il resto.
+ delete record.parsed;
+ return record;
+}
+
+// Il contenuto di un riferimento della v1: un file, più pezzi, oppure pezzi compressi (ECG, schema 3).
+// load(chiave) -> i byte già verificati con la loro impronta.
+export function attachments(load){
+ const valid=key=>typeof key==='string'&&/^[0-9a-f]{64}$/.test(key);
+ const checked=key=>{if(!valid(key))throw damaged('riferimento a un allegato');return load(key);};
+ async function parts(ref){
+  if(!ref)throw damaged('allegato mancante');
+  if(ref.__deflateChunks){
+   const found=[];
+   for(const chunk of ref.__deflateChunks){
+    const bytes=await inflate(await checked(chunk.__ref)).catch(()=>{throw damaged(chunk.__ref);});
+    if(bytes.byteLength!==chunk.size||await hex(bytes)!==chunk.sha256)throw damaged(chunk.__ref);
+    found.push(bytes);
+   }
+   if(ref.source_sha256&&await hex(await new Blob(found).arrayBuffer())!==ref.source_sha256)throw damaged('ECG ricomposto');
+   return found;
+  }
+  if(ref.__blobChunks){
+   const found=[];
+   for(const chunk of ref.__blobChunks)found.push(...await parts(chunk));
+   return found;
+  }
+  return [await checked(ref.__ref)];
+ }
+ return async ref=>new Blob(await parts(ref),{type:ref.type??''});
 }
 
 // files: [{path, file}] della cartella scelta. -> {schema, records:{archivio:[record]}, blob(riferimento) -> Blob}
@@ -43,14 +80,8 @@ export async function readPublication(files,{onProgress}={}){
   throw fail('UNKNOWN_FORMAT','La cartella è di una versione della v1 che non conosco: non si migra niente.');
 
  const records=Object.fromEntries(STORES.map(store=>[store,[]]));
- const add=async(store,id,payload)=>{
-  let record;
-  try{record=json(new Uint8Array(await inflate(payload)),id);}catch{throw damaged(`${store}/${id}`);}
-  if(!STORES.includes(store)||record?.id!==id)throw damaged(`${store}/${id}`);
-  // I campioni già interpretati non servono alla migrazione e pesano più di tutto il resto.
-  delete record.parsed;
-  records[store].push(record);
- };
+ // unpack prima: rifiuta anche un tipo di record che non conosco.
+ const add=async(store,id,payload)=>{const record=await unpack(store,id,payload);records[store].push(record);};
  if(schema===1){
   const database=`versions/${latest.id}.sqlite`;
   let rows;
@@ -76,25 +107,5 @@ export async function readPublication(files,{onProgress}={}){
   await checked('blobs/'+key,key);
  }
 
- // Un riferimento della v1: un file, più pezzi, oppure pezzi compressi (ECG, schema 3).
- async function parts(ref){
-  if(ref.__deflateChunks){
-   const found=[];
-   for(const chunk of ref.__deflateChunks){
-    const bytes=await inflate(await checked('blobs/'+chunk.__ref,chunk.__ref)).catch(()=>{throw damaged(chunk.__ref);});
-    if(bytes.byteLength!==chunk.size||await hex(bytes)!==chunk.sha256)throw damaged(chunk.__ref);
-    found.push(bytes);
-   }
-   if(ref.source_sha256&&await hex(await new Blob(found).arrayBuffer())!==ref.source_sha256)throw damaged('ECG ricomposto');
-   return found;
-  }
-  if(ref.__blobChunks){
-   const found=[];
-   for(const chunk of ref.__blobChunks)found.push(...await parts(chunk));
-   return found;
-  }
-  if(!valid(ref.__ref,64))throw damaged('riferimento a un allegato');
-  return [await checked('blobs/'+ref.__ref,ref.__ref)];
- }
- return {schema,records,blob:async ref=>new Blob(await parts(ref),{type:ref.type??''})};
+ return {schema,records,blob:attachments(key=>checked('blobs/'+key,key))};
 }
