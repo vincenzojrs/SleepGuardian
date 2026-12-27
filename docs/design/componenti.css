@@ -1,4 +1,4 @@
-/* Azzurro polvere: componenti in solo CSS. Usa le variabili di tokens.css. */
+/* Grigi e azzurro: componenti in solo CSS. Usa le variabili di tokens.css. */
 
 .ap{font:400 16px/1.45 "Plus Jakarta Sans",Arial,sans-serif;color:var(--testo);background:var(--fondo)}
 .ap *,.ap{box-sizing:border-box}

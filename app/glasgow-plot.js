@@ -11,18 +11,18 @@ const share=(bin,key)=>key==='overall'?bin.overall/9:bin[key];
 function map(ctx,{view:{bins},width,css,top}){
  // Bordi sui pixel dello schermo: altrimenti due colonne vicine si coprono in parte e nascono strisce che non esistono.
  const dpr=devicePixelRatio||1,x=i=>Math.round((LEFT+i*width/bins.length)*dpr)/dpr;
- const violet=css.getPropertyValue('--glasgow'),paper=css.getPropertyValue('--paper');
+ const full=css.getPropertyValue('--glasgow'),paper=css.getPropertyValue('--paper');
  ctx.textAlign='left';
  ROWS.forEach(([key,label],row)=>{
   const y=top+row*ROW;
   ctx.fillStyle=css.color;ctx.fillText(label,LEFT,y+10);
-  ctx.fillStyle=css.getPropertyValue('--selected');ctx.fillRect(LEFT,y+13,width,12);
+  ctx.fillStyle=css.getPropertyValue('--empty');ctx.fillRect(LEFT,y+13,width,12);
   bins.forEach((bin,i)=>{
    if(!bin.count)return;
-   // Zero si distingue dal vuoto: un viola appena visibile sul bianco.
+   // Zero si distingue dal vuoto: una tinta appena visibile.
    const strip=[x(i),y+13,x(i+1)-x(i),12];
    ctx.fillStyle=paper;ctx.fillRect(...strip);
-   ctx.globalAlpha=.08+.92*share(bin,key);ctx.fillStyle=violet;ctx.fillRect(...strip);ctx.globalAlpha=1;
+   ctx.globalAlpha=.08+.92*share(bin,key);ctx.fillStyle=full;ctx.fillRect(...strip);ctx.globalAlpha=1;
   });
  });
 }
@@ -66,7 +66,7 @@ export function createGlasgowPlot({choice,onChoice,...handlers}){
  }));
  // Che cosa si sta guardando, o perché non si vede.
  const explain=({bins,note})=>note??(!bins.some(b=>b.count)?'Nessuna inspirazione inizia in questo intervallo.'
-  :choice.mode==='map'?'Più scuro: più respiri con quel difetto. Grigio: nessuna inspirazione.'
+  :choice.mode==='map'?'Più intenso: più respiri con quel difetto. Grigio: nessuna inspirazione.'
   :choice.series.length?'Ogni punto è la media dei respiri vicini. Totale a sinistra (0-9), componenti a destra (0-1).':'Scegli almeno una curva.');
  hint.className='hint';hint.role='status';kind.className='hint';kind.append('Grafico ',select);element.append(kind,list,hint,plot.element);
  return {

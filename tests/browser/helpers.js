@@ -9,7 +9,7 @@ const {startServer, PICKER} = require('../server-helpers.js');
 
 const ROOT = path.resolve(__dirname, '../..');
 const ORIGIN = 'http://localhost:8766';
-const TYPES = {'.js': 'text/javascript', '.html': 'text/html', '.css': 'text/css'};
+const TYPES = {'.js': 'text/javascript', '.html': 'text/html', '.css': 'text/css', '.woff2': 'font/woff2'};
 
 async function newContext(browser, options) {
   const context = await browser.newContext(options);

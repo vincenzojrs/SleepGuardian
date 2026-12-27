@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Barre per notte. Il canvas è largo quanto l'area visibile: a scorrere è il contenitore.
-const HEIGHT=300,TOP=16,BASE=262,LABEL=78;
+const HEIGHT=300,TOP=16,BASE=262,LABEL=92;
 
 // host: elemento che scorre. onHover(key|null) e onSelect(key|null).
 export function createChart({host,onHover,onSelect}){
@@ -42,7 +42,7 @@ export function createChart({host,onHover,onSelect}){
     ctx.fillRect(x(i)+group/2+(n-series.length/2)*bar,Math.min(zero,y(values[i])),bar,Math.max(2,Math.abs(zero-y(values[i]))));
    }
   });
-  ctx.fillStyle=css.color;ctx.font='11px system-ui';ctx.textAlign='center';
+  ctx.fillStyle=css.color;ctx.font='14px '+css.fontFamily;ctx.textAlign='center';
   const step=Math.ceil(LABEL/group);
   for(let i=first;i<last;i++)if(i%step===0)ctx.fillText(keys[i],Math.max(LABEL/2-left,Math.min(keys.length*group-left-LABEL/2,x(i)+group/2)),BASE+22);
  }

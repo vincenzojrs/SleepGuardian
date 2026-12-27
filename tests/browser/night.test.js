@@ -112,7 +112,8 @@ const curve = (page, signal, fraction, color = '--curve') => plot(page, signal).
   const [r, g, b] = getComputedStyle(probe).color.match(/\d+/g).map(Number);
   probe.remove();
   const {data} = canvas.getContext('2d').getImageData(x, 0, 1, canvas.height), found = [];
-  for (let y = 0; y < canvas.height; y++) if (Math.abs(data[4 * y] - r) + Math.abs(data[4 * y + 1] - g) + Math.abs(data[4 * y + 2] - b) < 60) found.push(y / dpr);
+  // Solo l'area del grafico: sotto ci sono gli orari, grigi come le curve.
+  for (let y = 0; y <= canvas.height - 30 * dpr; y++) if (Math.abs(data[4 * y] - r) + Math.abs(data[4 * y + 1] - g) + Math.abs(data[4 * y + 2] - b) < 60) found.push(y / dpr);
   return found.length ? [Math.round(found[0]), Math.round(found.at(-1))] : null;
 }, [fraction, color]);
 const near = (actual, expected, what) => assert.ok(actual && actual.every((v, i) => Math.abs(v - expected[i]) <= 2), `${what}: ${actual} invece di ${expected}`);
@@ -302,7 +303,7 @@ both('cambiando notte i grafici si svuotano e la risposta di prima non entra', a
 
 both('segnali scelti e riordinati si ritrovano alla riapertura', async (page, env) => {
   // Il trascinamento di prova vuole i due grafici nello schermo insieme.
-  await page.setViewportSize({width: 1200, height: 1500});
+  await page.setViewportSize({width: 1200, height: 1800});
   await openNight(page, '2026-12-20');
   // Trascinando la maniglia: la limitazione di flusso prende il posto del flusso.
   await page.locator('.signal[data-signal="FlowLim.2s"] .handle').dragTo(page.locator('.signal[data-signal="Flow.40ms"]'));
@@ -752,9 +753,9 @@ const cell = (page, row, fraction) => plot(page, 'glasgow').evaluate((host, [row
   const canvas = host.querySelector('canvas'), dpr = devicePixelRatio;
   return [...canvas.getContext('2d').getImageData(Math.round((60 + fraction * (host.clientWidth - 72)) * dpr), Math.round((10 + row * 26 + 19) * dpr), 1, 1).data].slice(0, 3);
 }, [row, fraction]);
-const EMPTY = [230, 238, 242];
+const EMPTY = [212, 212, 212];
 const glasgowHint = page => page.locator('.signal[data-signal="glasgow"] [role=status]').textContent();
-const mapped = page => page.waitForFunction(() => /^Più scuro/.test(document.querySelector('.signal[data-signal="glasgow"] [role=status]')?.textContent));
+const mapped = page => page.waitForFunction(() => /^Più intenso/.test(document.querySelector('.signal[data-signal="glasgow"] [role=status]')?.textContent));
 
 both('la mappa Glasgow: componenti colorate, pausa vuota, stesso intervallo e cursore dei segnali', async page => {
   await glasgowDone(page);
@@ -763,7 +764,7 @@ both('la mappa Glasgow: componenti colorate, pausa vuota, stesso intervallo e cu
   // Prima ora: respiri a cima piatta. Poi una pausa, e un secondo tratto senza quel difetto. In ordine: totale, Skew, Spike, Flat Top.
   assert.equal(await text(page, 'range'), '22:00:00 - 23:05:00');
   const [flat, spike] = [await cell(page, 3, 0.03), await cell(page, 2, 0.03)];
-  assert.ok(flat[1] < 80, `Flat Top pieno: ${flat}`);
+  assert.ok(flat[1] < 110, `Flat Top pieno: ${flat}`);
   assert.ok(spike[1] > 235 && spike[1] < 250, `Spike a zero: ${spike}`);
   assert.deepEqual(await cell(page, 3, 0.5), EMPTY);
   assert.ok((await cell(page, 3, 0.96))[1] > 235, 'nel secondo tratto Flat Top è a zero');
@@ -892,7 +893,7 @@ test('la mappa di uno zoom o di una notte di prima non entra in quella scelta do
     assert.equal(await page.evaluate(() => window.draws), draws);
     await page.evaluate(() => { window.hold = null; window.held.shift()(); });
     await mapped(page);
-    assert.ok((await cell(page, 3, 0.5))[1] < 80);
+    assert.ok((await cell(page, 3, 0.5))[1] < 110);
   }, {files: [brp(20), brp(21, 1)]});
 });
 
@@ -905,7 +906,7 @@ test('a densità 1,25 una notte uniforme ha una striscia di un colore solo', () 
     const {data} = canvas.getContext('2d').getImageData(from, Math.round((10 + 3 * 26 + 19) * d), to - from, 1);
     return [...new Set(Array.from({length: to - from}, (_, i) => data.slice(4 * i, 4 * i + 3).join()))];
   });
-  assert.deepEqual(colors, ['105,56,170']);
+  assert.deepEqual(colors, ['71,105,138']);
 }, {files: [brp(21, 1)], scale: 1.25}));
 
 test('a 390 px la pagina della notte non scorre di lato', () => withNights('browser', async page => {
@@ -958,7 +959,7 @@ test('la mappa si riempie da sola quando arriva il calcolo della notte', async (
     assert.equal(await glasgowHint(page), 'Glasgow in calcolo.');
     await page.evaluate(() => { window.hold = false; window.held.splice(0).forEach(run => run()); });
     await mapped(page);
-    assert.ok((await cell(page, 3, 0.5))[1] < 80);
+    assert.ok((await cell(page, 3, 0.5))[1] < 110);
     await page.waitForFunction(() => !document.getElementById('glasgow-breaths').hidden);
   } finally { await env.close(); }
 });
@@ -1029,7 +1030,8 @@ both('la fascia si collega dalla pagina, si vede nella notte e si nasconde', asy
   assert.match(await page.locator('#polar-list li').textContent(), /^22:00:00 - 22:09:00 · fuso Europe\/Rome · .*FC media 60 bpm · RMSSD media 32 ms · in comune con il ventilatore circa 0 h 09 min Correggi l\'orario Nascondi$/);
   // Notte intera: l'ECG non si legge e lo dice, il battito c'è.
   assert.ok(await curve(page, 'polar:hr', 0.02));
-  assert.equal(await curve(page, 'polar:ecg', 0.02), null);
+  // Appena prima dell'avviso scritto nel grafico, che è grigio come la curva.
+  assert.equal(await curve(page, 'polar:ecg', 0.005), null);
   assert.match((await hover(page, 'polar:hr', 0.02))['polar:ecg'], /ingrandisci per leggere$/);
   await page.locator('#span').selectOption('120');
   await settle(page);
@@ -1068,7 +1070,8 @@ test('un originale della fascia perso si dice nel suo grafico, gli altri restano
     await page.locator('#span').selectOption('120');
     await settle(page);
     assert.ok(await curve(page, 'Press.2s', 0.5));
-    assert.equal(await curve(page, 'polar:ecg', 0.2), null);
+    // Lontano dall'avviso scritto a sinistra nel grafico, che è grigio come la curva.
+    assert.equal(await curve(page, 'polar:ecg', 0.8), null);
     // Il cursore degli altri segnali funziona ancora.
     const shown = await hover(page, 'Press.2s', 0.5);
     assert.match(shown['Press.2s'], /IPAP 6 cmH2O/);
@@ -1193,4 +1196,45 @@ test('senza "Salva con nome" oltre due milioni di righe non si scarica', () => w
   const sensor = page.locator('.signal[data-signal="sensor:mV:EMG massetere"]');
   await sensor.getByRole('button', {name: 'CSV del segnale intero: EMG massetere'}).click();
   await sensor.locator('.export [role=status]').filter({hasText: 'Chrome o Edge'}).waitFor();
+}));
+
+test('le etichette lunghe dell\'asse restano dentro il grafico, segno compreso', () => withNights('browser', async page => {
+  const cut = await page.evaluate(async () => {
+    const {createPlot} = await import('/app/plot.js'), found = [], fill = CanvasRenderingContext2D.prototype.fillText;
+    CanvasRenderingContext2D.prototype.fillText = function (text, x, y, max) {
+      // A destra di x il testo si stringe fino a max: senza, esce a sinistra.
+      if (this.textAlign === 'right' && Math.min(this.measureText(text).width, max ?? Infinity) > x) found.push(text);
+      return fill.apply(this, arguments);
+    };
+    const plot = createPlot({});
+    document.body.append(plot.element);
+    plot.show({start: 0, end: 1000, events: [], notes: [], window: {lo: -1100, hi: 900.5, segments: []}});
+    CanvasRenderingContext2D.prototype.fillText = fill;
+    plot.element.remove();
+    return found;
+  });
+  assert.deepEqual(cut, []);
+}));
+
+// Aspetta un pixel del canvas nel colore che ha ora l'elemento indicato.
+const painted = (page, canvas, probe, property) => page.waitForFunction(([canvas, probe, property]) => {
+  const c = document.querySelector(canvas), [r, g, b] = getComputedStyle(document.querySelector(probe))[property].match(/\d+/g).map(Number);
+  const {data} = c.getContext('2d').getImageData(0, 0, c.width, c.height);
+  for (let i = 0; i < data.length; i += 4) if (data[i] === r && data[i + 1] === g && data[i + 2] === b && data[i + 3] === 255) return true;
+  return false;
+}, [canvas, probe, property], {timeout: 5000});
+
+test('al cambio di tema i grafici della notte e dell\'andamento si ridisegnano', () => withNights('browser', async page => {
+  await openNight(page, '2026-12-20');
+  await page.evaluate(() => {
+    const probe = document.createElement('i');
+    probe.id = 'curve-colour';
+    probe.style.color = 'var(--curve)';
+    document.body.append(probe);
+  });
+  await page.emulateMedia({colorScheme: 'dark'});
+  await painted(page, '.signal[data-signal="Flow.40ms"] canvas', '#curve-colour', 'color');
+  await page.locator('#night-close').click();
+  await page.locator('#chart canvas').scrollIntoViewIfNeeded();
+  await painted(page, '#chart canvas', '#metrics input:checked + .swatch', 'backgroundColor');
 }));

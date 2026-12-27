@@ -86,7 +86,7 @@ test('Host, Origin e intestazione estranei sono rifiutati senza scrivere', () =>
 }));
 
 test('si servono solo i file dell\'app, con intestazioni di sicurezza', () => withServer(async server => {
-  for (const url of ['/app/', '/app/app.js', '/app/style.css', '/archive/archive.js', '/engine/edf.js']) {
+  for (const url of ['/app/', '/app/app.js', '/app/style.css', '/app/tokens.css', '/app/fonts/PlusJakartaSans.woff2', '/archive/archive.js', '/engine/edf.js']) {
     const response = await call(server, 'GET', url);
     assert.equal(response.status, 200, url);
     assert.match(response.headers['content-security-policy'], /default-src 'self'/);

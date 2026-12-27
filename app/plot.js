@@ -12,7 +12,7 @@ function curves(ctx,{view:{window,overlay},xOf,width,css,top,base}){
  const pad=lo===hi?1:(hi-lo)*.08,min=lo-pad,max=hi+pad,y=v=>base-(v-min)/(max-min)*(base-top);
  if(lo!==null){
   ctx.textAlign='right';
-  for(let i=0;i<5;i++){const v=min+(max-min)*i/4;ctx.fillStyle=css.color;ctx.fillText(number(v),LEFT-6,y(v)+4);ctx.fillStyle=css.getPropertyValue('--line');ctx.fillRect(LEFT,y(v),width,1);}
+  for(let i=0;i<5;i++){const v=min+(max-min)*i/4;ctx.fillStyle=css.color;ctx.fillText(number(v),LEFT-6,y(v)+4,LEFT-6);ctx.fillStyle=css.getPropertyValue('--line');ctx.fillRect(LEFT,y(v),width,1);}
  }
  ctx.beginPath();ctx.rect(LEFT,top,width,base-top);ctx.clip();
  const curve=({extremes,segments},color)=>{
@@ -70,10 +70,10 @@ export function createPlot({onZoom,onPan,onCursor,onNote,height=180,paint=curves
   view=shown;
   const {start,end,events}=view,dpr=devicePixelRatio||1,w=element.clientWidth,css=getComputedStyle(element);
   canvas.width=Math.round(w*dpr);canvas.height=Math.round(height*dpr);
-  ctx.setTransform(dpr,0,0,dpr,0,0);ctx.font='11px system-ui';ctx.fillStyle=css.color;
+  ctx.setTransform(dpr,0,0,dpr,0,0);ctx.font='14px '+css.fontFamily;ctx.fillStyle=css.color;
   ctx.textAlign='center';
   const hours=width()<400?2:4;
-  for(let i=0;i<=hours;i++)ctx.fillText(clock(start+(end-start)*i/hours,end-start<10000),Math.min(w-34,LEFT+width()*i/hours),base+18);
+  for(let i=0;i<=hours;i++)ctx.fillText(clock(start+(end-start)*i/hours,end-start<10000),Math.min(w-40,LEFT+width()*i/hours),base+18);
   ctx.save();paint(ctx,{view,xOf,width:width(),css,top:TOP,base});ctx.restore();
   // Sopra la curva: il flusso di una notte intera le coprirebbe.
   ctx.strokeStyle=css.getPropertyValue('--event');ctx.setLineDash([4,4]);ctx.beginPath();
