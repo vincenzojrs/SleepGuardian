@@ -68,6 +68,10 @@ def check_encryption():
                  'Attivalo in Impostazioni di Sistema > Privacy e sicurezza > FileVault e riavvia.')
 
 
+def overlaps(a, b):
+    return a == b or b in a.parents or a in b.parents
+
+
 class Store:
     def __init__(self, folder):
         self.folder, database = folder, folder / 'archive.sqlite'
@@ -120,10 +124,14 @@ class Store:
             db.execute('CREATE TABLE IF NOT EXISTS folder_revisions (name TEXT PRIMARY KEY, parents TEXT NOT NULL)')
             # Le versioni incomplete che l'utente ha lasciato da parte.
             db.execute('CREATE TABLE IF NOT EXISTS folder_aside (name TEXT PRIMARY KEY)')
+            # La cartella del backup ricordata e il suo stato (ADR 0012). Il codice precedente la ignora: stessa versione.
+            db.execute('CREATE TABLE IF NOT EXISTS backup (id INTEGER PRIMARY KEY CHECK (id = 1), folder TEXT, state TEXT NOT NULL)')
+            db.execute("INSERT OR IGNORE INTO backup VALUES (1, NULL, '{}')")
             db.execute(f'PRAGMA user_version = {SCHEMA}')
-        # La cartella scelta nella finestra, finché non è collegata; quella del backup fino alla chiusura.
+            remembered = db.execute('SELECT folder FROM backup').fetchone()[0]
+        # La cartella scelta nella finestra, finché non è collegata; quella del backup si ricorda.
         self.candidate = None
-        self.backup = None
+        self.backup = remembered and Path(remembered)
         self.remove_temporary()
         # Resti di un salvataggio interrotto prima della nota.
         with self.transaction() as db:
@@ -446,7 +454,7 @@ class Store:
             raise Refused(409, 'BAD_FOLDER', 'La finestra di scelta non si è aperta: ' + found.stderr.strip())
         chosen = Path(found.stdout.rstrip('\n')).resolve()
         for other in (self.folder, *apart):
-            if chosen == other or other in chosen.parents or chosen in other.parents or not chosen.is_dir():
+            if overlaps(chosen, other) or not chosen.is_dir():
                 raise Refused(409, 'BAD_FOLDER', 'Scegli una cartella diversa da quella dei dati e da quella sincronizzata, '
                               'che non le contenga e non ci stia dentro.')
         return chosen
@@ -468,6 +476,56 @@ class Store:
             return {'folder': None}
         self.backup = chosen
         return self.backup_info()
+
+    def recall_backup(self):
+        """Torna alla cartella ricordata, se ce n'è una."""
+        folder = self.backup_state()['folder']
+        if folder:
+            self.backup = Path(folder)
+
+    def backup_state(self):
+        with self.transaction() as db:
+            folder, state = db.execute('SELECT folder, state FROM backup').fetchone()
+        return {'folder': folder, 'state': json.loads(state)}
+
+    def save_backup_state(self, state):
+        if not isinstance(state, dict):
+            raise ValueError('Stato non valido.')
+        with self.transaction() as db:
+            db.execute('UPDATE backup SET state = ?', (json.dumps(state, allow_nan=False),))
+
+    def backup_list(self):
+        root = self.root('backup')
+
+        # iterdir, non glob: un elenco che non si legge è un errore, mai un elenco vuoto.
+        def entries(folder):
+            if folder.is_symlink():
+                raise Refused(409, 'UNSAFE', 'Nel backup c\'è un collegamento simbolico: non si tocca niente.')
+            return sorted(folder.iterdir())
+        revisions = []
+        for path in entries(root / 'revisions'):
+            if FORMAT.fullmatch('revisions/' + path.name):
+                if path.is_symlink():
+                    raise Refused(409, 'UNSAFE', 'Nel backup c\'è un collegamento simbolico: non si tocca niente.')
+                revisions.append({'name': path.name, 'size': path.stat().st_size})
+        blocks = [{'name': path.name, 'size': path.stat().st_size}
+                  for folder in entries(root / 'blocks') if folder.is_dir()
+                  for path in entries(folder)
+                  if not path.is_symlink() and FORMAT.fullmatch(f'blocks/{folder.name}/{path.name}')]
+        return {'revisions': revisions, 'blocks': blocks}
+
+    def backup_remove(self, name, shown):
+        # Intestazione e puntatore non si tolgono mai.
+        if not name.startswith(('blocks/', 'revisions/')):
+            raise ValueError('File che non si toglie.')
+        path = self.folder_path(name, 'backup')
+        # Si controlla sul percorso già composto: una scelta arrivata dopo non lo sposta.
+        if not shown or Path(shown) not in path.parents:
+            raise Refused(409, 'CONFLICT', 'La cartella del backup è cambiata dopo l\'anteprima.')
+        try:
+            path.unlink()
+        except FileNotFoundError:
+            pass
 
     def backup_info(self):
         folder = self.root('backup')
@@ -510,6 +568,11 @@ class Store:
         if not folder or not folder.is_dir():
             what = 'del backup non è scelta' if kind == 'backup' else 'sincronizzata non è collegata'
             raise Refused(409, 'NO_FOLDER', f'La cartella {what} o non si raggiunge.')
+        if kind == 'backup':
+            # Ricordata da giorni: si ricontrolla a ogni uso.
+            synced = self.publication()['folder']
+            if folder.resolve() != folder or any(overlaps(folder, other) for other in (self.folder, *([Path(synced)] if synced else []))):
+                raise Refused(409, 'BAD_FOLDER', 'La cartella del backup non è più adatta: scegline un\'altra.')
         return folder
 
     def folder_path(self, name, kind=None):
@@ -528,8 +591,10 @@ class Store:
             raise Refused(404, 'MISSING', 'Nella cartella manca un file: ' + name)
         return path.read_bytes()
 
-    def folder_write(self, name, body, kind=None):
+    def folder_write(self, name, body, kind=None, expected=None):
         path = self.folder_path(name, kind)
+        if expected and Path(expected) not in path.parents:
+            raise Refused(409, 'CONFLICT', 'La cartella del backup è cambiata nel frattempo: ricomincia.')
         path.parent.mkdir(parents=True, exist_ok=True)
         # Il file compare intero o non compare: il cloud non ne vede uno a metà con il suo nome.
         temporary = tempfile.NamedTemporaryFile(dir=path.parent, prefix='.tmp-', delete=False)
@@ -545,6 +610,10 @@ class Store:
         finally:
             if os.path.exists(temporary.name):
                 os.unlink(temporary.name)
+        # Il puntatore si scrive per ultimo: solo una copia arrivata in fondo fa ricordare la cartella.
+        if kind == 'backup' and name == 'latest':
+            with self.transaction() as db:
+                db.execute('UPDATE backup SET folder = ?', (str(path.parent),))
         if not kind and name.startswith('blocks/'):
             with self.transaction() as db:
                 db.execute('INSERT OR REPLACE INTO folder_blocks VALUES (?, ?)', (path.name, size))
@@ -785,7 +854,21 @@ class Handler(BaseHTTPRequestHandler):
         if command == 'GET' and path == '/api/backup/file':
             return self.reply(200, self.store.folder_read(query['path'], 'backup'), 'application/octet-stream')
         if command == 'PUT' and path == '/api/backup/file':
-            self.store.folder_write(query['path'], self.body(), 'backup')
+            self.store.folder_write(query['path'], self.body(), 'backup', query.get('folder'))
+            return self.json({})
+        if command == 'DELETE' and path == '/api/backup/file':
+            self.store.backup_remove(query['path'], query.get('folder'))
+            return self.json({})
+        if command == 'POST' and path == '/api/backup/recall':
+            self.request_json()
+            self.store.recall_backup()
+            return self.json({})
+        if command == 'GET' and path == '/api/backup/list':
+            return self.json(self.store.backup_list())
+        if command == 'GET' and path == '/api/backup/state':
+            return self.json(self.store.backup_state())
+        if command == 'POST' and path == '/api/backup/state':
+            self.store.save_backup_state(self.request_json())
             return self.json({})
         if command == 'GET' and path == '/api/folder/list':
             return self.json(self.store.folder_list())

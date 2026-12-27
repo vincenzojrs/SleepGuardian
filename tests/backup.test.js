@@ -43,7 +43,17 @@ function disk() {
       writes.push(path);
       files.set(path, Buffer.from(bytes));
     },
-    empty: async () => !files.size};
+    empty: async () => !files.size,
+    removed: [],
+    list: async () => {
+      const found = prefix => [...files].filter(([path]) => path.startsWith(prefix)).map(([path, bytes]) => ({name: path.split('/').at(-1), size: bytes.length}));
+      return {revisions: found('revisions/'), blocks: found('blocks/')};
+    },
+    async remove(path) {
+      if (self.removed.length >= self.failAt) throw Error('interrotto');
+      self.removed.push(path);
+      files.delete(path);
+    }};
   return self;
 }
 const blocks = io => [...io.files.keys()].filter(p => p.startsWith('blocks/'));
@@ -170,4 +180,183 @@ test('un blocco o una versione che il disco non riesce a leggere non ferma i bac
   // Un errore sul puntatore resta un errore.
   bad.add('latest');
   await assert.rejects(backup(data, keys, io), code('SERVER'));
+});
+
+test('un blocco scritto ma guastato dal disco non dà un backup valido', async () => {
+  const data = source(), keys = await S.createKeys(), io = disk(), write = io.write;
+  io.write = async (path, bytes) => write(path, path.startsWith('blocks/') && io.writes.length === 1 ? bytes.subarray(0, -1) : bytes);
+  await assert.rejects(backup(data, keys, io), code('DAMAGED'));
+});
+
+test('il backup dice quando è stata fatta la copia', async () => {
+  const data = source(), keys = await S.createKeys(), io = disk();
+  const {name, created} = await backup(data, keys, io);
+  assert.equal(created, (await P.publishedBackend(io, keys.master, name)).manifest.created);
+});
+
+// Una copia al giorno dato, con un allegato suo per poter distinguere i blocchi.
+async function monthly(t, data, keys, io, dates) {
+  t.mock.timers.enable({apis: ['Date']});
+  const made = [];
+  for (const date of dates) {
+    t.mock.timers.setTime(date.getTime());
+    data.notes[0].text = 'del ' + date.toISOString();
+    data.original = randomBytes(1000);
+    data.rows[0] = {...data.rows[0], size: 1000, sha256: sha(data.original)};
+    made.push((await backup(data, keys, io)).name);
+  }
+  t.mock.timers.reset();
+  return made;
+}
+const DATES = [new Date(2026, 0, 3), new Date(2026, 0, 20), new Date(2026, 1, 5)];
+const clean = async (io, keys, preview) => B.cleanup(await B.folderTarget(io, keys), keys, preview ?? await B.cleanupPreview(await B.folderTarget(io, keys), keys));
+
+async function whole(io, keys, name) {
+  const found = await B.verify(io, keys.master, {name});
+  assert.equal(found.name, name);
+}
+
+test('l\'anteprima dice cosa resta e cosa si toglie, senza toccare niente', async t => {
+  const data = source(), keys = await S.createKeys(), io = disk();
+  const [old, middle, last] = await monthly(t, data, keys, io, DATES);
+  const files = io.files.size;
+  const preview = await B.cleanupPreview(await B.folderTarget(io, keys), keys);
+  assert.deepEqual([preview.keep.map(v => v.name), preview.remove.map(v => v.name)], [[last, middle], [old]]);
+  assert.ok(preview.blocks.length > 0 && preview.bytes > 0);
+  assert.deepEqual([io.files.size, io.removed], [files, []]);
+});
+
+test('dopo la pulizia ogni versione rimasta si recupera, e i blocchi condivisi restano', async t => {
+  const data = source(), keys = await S.createKeys(), io = disk();
+  const [old, middle, last] = await monthly(t, data, keys, io, DATES);
+  // Il resto di un backup interrotto.
+  const seal = await S.openSeal(keys.header, keys.master), orphan = await seal.seal(S.BLOCK, randomBytes(100));
+  io.files.set(`blocks/${orphan.name.slice(0, 2)}/${orphan.name}`, orphan.data);
+  await clean(io, keys);
+  assert.deepEqual(io.removed[0], 'revisions/' + old);
+  assert.ok(io.removed.includes(`blocks/${orphan.name.slice(0, 2)}/${orphan.name}`));
+  assert.ok(!io.removed.includes('latest') && !io.removed.includes('archive.json'));
+  await whole(io, keys, middle);
+  await whole(io, keys, last);
+  const again = await B.cleanupPreview(await B.folderTarget(io, keys), keys);
+  assert.deepEqual([again.remove, again.blocks], [[], []]);
+});
+
+test('interrotta dopo una qualsiasi cancellazione, le versioni rimaste sono integre e poi si finisce', async t => {
+  const data = source(), keys = await S.createKeys(), io = disk();
+  const [, middle, last] = await monthly(t, data, keys, io, DATES);
+  for (let step = 0; step < 4; step++) {
+    const copy = disk();
+    for (const [path, bytes] of io.files) copy.files.set(path, bytes);
+    copy.failAt = step;
+    await assert.rejects(clean(copy, keys), /interrotto/);
+    await whole(copy, keys, middle);
+    await whole(copy, keys, last);
+    copy.failAt = Infinity;
+    await clean(copy, keys);
+    assert.deepEqual((await B.cleanupPreview(await B.folderTarget(copy, keys), keys)).blocks, []);
+  }
+});
+
+test('una versione incompleta non si tocca, e i suoi blocchi nemmeno', async t => {
+  const data = source(), keys = await S.createKeys(), io = disk();
+  const [old] = await monthly(t, data, keys, io, DATES);
+  const version = await P.publishedBackend(io, keys.master, old);
+  const [chunk] = (await version.table('sources'))[0].chunks;
+  io.files.delete(`blocks/${chunk.slice(0, 2)}/${chunk}`);
+  const preview = await B.cleanupPreview(await B.folderTarget(io, keys), keys);
+  assert.deepEqual(preview.remove, []);
+  assert.equal(preview.keep.find(v => v.name === old).whole, false);
+  await clean(io, keys, preview);
+  assert.ok(io.files.has('revisions/' + old));
+});
+
+test('un manifesto illeggibile ferma la pulizia', async t => {
+  const data = source(), keys = await S.createKeys(), io = disk();
+  const [, middle] = await monthly(t, data, keys, io, DATES);
+  io.files.set('revisions/' + middle, io.files.get('revisions/' + middle).subarray(0, -1));
+  await assert.rejects(clean(io, keys), code('UNSAFE'));
+  assert.deepEqual(io.removed, []);
+});
+
+test('un backup fatto dopo l\'anteprima ferma la conferma', async t => {
+  const data = source(), keys = await S.createKeys(), io = disk();
+  await monthly(t, data, keys, io, DATES);
+  const preview = await B.cleanupPreview(await B.folderTarget(io, keys), keys);
+  data.notes[0].text = 'ancora';
+  await backup(data, keys, io);
+  await assert.rejects(clean(io, keys, preview), code('CONFLICT'));
+  assert.deepEqual(io.removed, []);
+});
+
+test('se l\'ultima versione non è tra quelle elencate non si toglie niente', async t => {
+  const data = source(), keys = await S.createKeys(), io = disk();
+  const made = await monthly(t, data, keys, io, DATES);
+  for (const gone of [[made[2]], made]) {
+    const copy = disk();
+    for (const [path, bytes] of io.files) copy.files.set(path, bytes);
+    for (const name of gone) copy.files.delete('revisions/' + name);
+    await assert.rejects(clean(copy, keys), code('UNSAFE'));
+    assert.deepEqual(copy.removed, []);
+  }
+});
+
+test('la pulizia non toglie l\'unica copia con un file che le conservate hanno perso', async t => {
+  const data = source(), keys = await S.createKeys(), io = disk();
+  t.mock.timers.enable({apis: ['Date'], now: new Date(2026, 0, 3).getTime()});
+  const first = (await backup(data, keys, io)).name;
+  // Senza puntatore i blocchi non si riusano, e l'originale sul Mac non si legge più.
+  io.files.delete('latest');
+  data.backend.load = async () => { throw Error('perso'); };
+  t.mock.timers.setTime(new Date(2026, 0, 20).getTime());
+  const second = await backup(data, keys, io);
+  t.mock.timers.reset();
+  assert.equal(second.missing.length, 1);
+  const preview = await B.cleanupPreview(await B.folderTarget(io, keys), keys);
+  assert.deepEqual([preview.remove, preview.keep.map(v => [v.name, !!v.only])], [[], [[second.name, false], [first, true]]]);
+  await clean(io, keys, preview);
+  await whole(io, keys, first);
+});
+
+test('anche la copia salvata per un file può averne perso un altro: resta chi lo ha', async t => {
+  const data = source(), keys = await S.createKeys(), io = disk();
+  t.mock.timers.enable({apis: ['Date']});
+  const at = async day => {
+    t.mock.timers.setTime(new Date(2026, 0, day).getTime());
+    // Senza puntatore i blocchi già scritti non si riusano.
+    io.files.delete('latest');
+    return (await backup(data, keys, io)).name;
+  };
+  const all = await at(1);
+  data.backend.media = async () => { throw Error('perso'); };
+  const noPhoto = await at(2);
+  data.backend.load = async () => { throw Error('perso'); };
+  data.notes = [];
+  const last = await at(3);
+  t.mock.timers.reset();
+  const preview = await B.cleanupPreview(await B.folderTarget(io, keys), keys);
+  assert.deepEqual([preview.remove, preview.keep.map(v => v.name)], [[], [last, noPhoto, all]]);
+});
+
+test('la cartella di un altro archivio non si pulisce', async () => {
+  const data = source(), keys = await S.createKeys(), other = await S.createKeys(), io = disk();
+  await backup(data, keys, io);
+  await assert.rejects(B.cleanupPreview(await B.folderTarget(io, other), other), code('OTHER_ARCHIVE'));
+});
+
+test('la prova di recupero rilegge ogni file e scopre quello guasto', async () => {
+  const data = source(), keys = await S.createKeys(), io = disk(), seen = [];
+  const {name, created} = await backup(data, keys, io);
+  const found = await B.verify(io, keys.master, {onProgress: p => seen.push(p)});
+  assert.deepEqual([found.name, found.created, found.files, seen.length], [name, created, 2, 2]);
+  const chunk = (await (await P.publishedBackend(io, keys.master, name)).table('sources'))[0].chunks[0];
+  const path = `blocks/${chunk.slice(0, 2)}/${chunk}`, bytes = Buffer.from(io.files.get(path));
+  bytes[bytes.length - 1] ^= 1;
+  io.files.set(path, bytes);
+  await assert.rejects(B.verify(io, keys.master), code('DAMAGED'));
+  io.files.delete(path);
+  await assert.rejects(B.verify(io, keys.master), code('MISSING'));
+  const stop = new AbortController();
+  stop.abort();
+  await assert.rejects(B.verify(io, keys.master, {signal: stop.signal}), e => e.name === 'AbortError');
 });

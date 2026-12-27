@@ -153,6 +153,8 @@ export async function openArchive(name='sleep-guardian'){
   discard,restore,
   keys:async()=>(await read('meta','get','keys'))?.header??null,
   setKeys:header=>write('meta',s=>s.put({id:'keys',header})),
+  backupState:async()=>(await read('meta','get','backup'))?.state??{},
+  saveBackupState:state=>write('meta',s=>s.put({id:'backup',state})),
   glasgow:()=>read('glasgow','getAll'),
   // Solo sulla revisione da cui è partito il calcolo.
   async saveGlasgow(expected,row){

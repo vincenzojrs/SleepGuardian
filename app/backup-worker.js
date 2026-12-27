@@ -32,21 +32,25 @@ async function zipped(create){
  return {...found,file:await handle.getFile()};
 }
 
-onmessage=async({data:{cancel,action,header,files,name,zip,folder}})=>{
+onmessage=async({data:{cancel,action,header,files,name,zip,folder,remembered,test,shown}})=>{
  if(cancel)return controller.abort();
  controller=new AbortController();
  const options={signal:controller.signal,onProgress:progress=>postMessage({progress})};
  try{
   const archive=await openArchive();
   const source=files&&await openSource(files);
-  if(source)header=JSON.parse(new TextDecoder().decode(await source.read('archive.json')));
+  // Per il controllo vale la chiave di questo archivio, non quella che il file dichiara.
+  if(source&&action!=='verify')header=JSON.parse(new TextDecoder().decode(await source.read('archive.json')));
   const master=await loadKey(header.id);
   if(!master)throw Object.assign(Error('Serve la chiave di recupero.'),{code:'LOCKED'});
   let result;
   if(action==='create'){
-   const keys={header,master},create=sink=>archive.backup.create(keys,sink,{...options,folder});
+   const keys={header,master},create=sink=>archive.backup.create(keys,sink,{...options,folder,remembered});
    result=zip?await zipped(create):await create();
-  }else if(action==='versions')result={versions:await archive.backup.versions(master,source)};
+  }else if(action==='verify')result=await archive.backup.verify(master,source,{...options,test});
+  else if(action==='preview')result=await archive.backup.cleanupPreview({header,master},options);
+  else if(action==='cleanup')result=await archive.backup.cleanup({header,master},shown,options);
+  else if(action==='versions')result={versions:await archive.backup.versions(master,source)};
   else{await archive.backup.restore(header,master,source,name,options);result={};}
   postMessage({result});
  }catch({name:kind,code,message}){
