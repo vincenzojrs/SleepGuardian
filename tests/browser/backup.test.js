@@ -492,3 +492,118 @@ test('una cartella cambiata mentre si copia: il backup non risulta riuscito', as
     assert.equal(code, 'CONFLICT');
   } finally { await env.close(); }
 });
+
+// ---- Scadenze, pulizia e prova (ADR 0012) ----
+
+// Riporta indietro di mesi le date dello stato, come se il tempo fosse passato.
+const age = (page, months) => page.evaluate(async months => {
+  const found = await (await (window.portable ? import('/archive/open.js') : import('/archive/browser.js'))).openArchive();
+  const state = await found.backend.backupState(), back = iso => { const d = new Date(iso); d.setMonth(d.getMonth() - months); return d.toISOString(); };
+  for (const name of ['valid', 'since', 'tested']) if (state[name]) state[name] = back(state[name]);
+  await found.backend.saveBackupState(state);
+}, months);
+const reminder = m => m.page.locator('#backup-reminder');
+const ready = async m => {
+  await m.page.reload();
+  await m.page.locator('#folder:enabled').waitFor();
+  await m.page.evaluate(async () => { window.archive = await (await import('/archive/open.js')).openArchive(); });
+};
+
+test('sul Mac: avviso dopo un mese, un clic sulla cartella ricordata, disco staccato', async () => {
+  const a = await mac();
+  try {
+    await a.page.evaluate(() => { window.portable = true; });
+    await seed(a.page);
+    await a.page.addInitScript(() => { window.portable = true; });
+    await ready(a);
+    await says(a, '#backup-reminder', 'Non c\'è ancora un backup valido');
+    const target = a.choose();
+    await press(a, 'Fai il backup ora');
+    await press(a, 'Avvia il backup');
+    const key = await confirmKey(a);
+    await says(a, '#backup-status', 'Backup completato');
+    await reminder(a).waitFor({state: 'hidden'});
+
+    await age(a.page, 2);
+    await ready(a);
+    await says(a, '#backup-reminder', 'Ultimo backup valido');
+    // Staccato il disco, al suo posto resta una cartella vuota: non ci si scrive.
+    fs.renameSync(target, target + '-via');
+    await press(a, 'Fai il backup ora');
+    await says(a, '#backup-status', 'Collega il disco');
+    fs.mkdirSync(target);
+    await press(a, 'Riprova');
+    await says(a, '#backup-status', 'non c\'è il backup di questo archivio');
+    assert.deepEqual(files(target), []);
+    await says(a, '#backup-reminder', 'non riuscito');
+    fs.rmSync(target, {recursive: true});
+    fs.renameSync(target + '-via', target);
+    await press(a, 'Chiudi');
+    await press(a, 'Fai il backup ora');
+    await says(a, '#backup-status', 'Backup completato');
+    await reminder(a).waitFor({state: 'hidden'});
+
+    // La pulizia: anteprima, poi conferma. Le due versioni sono dello stesso mese.
+    await press(a, 'Chiudi');
+    await press(a, 'Pulisci il backup');
+    await says(a, '#backup-status', 'toglie 1 versione');
+    assert.equal(fs.readdirSync(path.join(target, 'revisions')).length, 2);
+    await press(a, 'Togli');
+    await says(a, '#backup-status', 'Pulizia completata');
+    assert.equal(fs.readdirSync(path.join(target, 'revisions')).length, 1);
+
+    // La prova di recupero vuole la chiave riscritta.
+    await press(a, 'Chiudi');
+    await press(a, 'Prova il recupero');
+    await a.page.locator('#backup-key').fill('non è una chiave');
+    await press(a, 'Apri');
+    await says(a, '#backup-status', /chiave/i);
+    await a.page.locator('#backup-key').fill(key);
+    await press(a, 'Apri');
+    await says(a, '#backup-status', 'Prova di recupero riuscita');
+    await press(a, 'Chiudi');
+    await says(a, '#backup-status', 'Ultima prova di recupero');
+
+    const b = await mac();
+    try { await bring(b, '#backup-folder', target, key); } finally { await b.close(); }
+    assert.deepEqual(a.errors, []);
+  } finally { await a.close(); }
+});
+
+test('nel browser lo ZIP vale solo dopo che è stato riletto', async () => {
+  const a = await web();
+  try {
+    await seed(a.page);
+    await ready(a);
+    const revision = () => a.page.evaluate(() => window.archive.getRevision());
+    const before = await revision();
+    await press(a, 'Fai il backup ora');
+    const download = a.page.waitForEvent('download');
+    const key = await confirmKey(a);
+    const file = path.join(tempDir(), 'backup.zip'), broken = path.join(tempDir(), 'rotto.zip');
+    await (await download).saveAs(file);
+    await says(a, '#backup-status', 'Backup completato');
+    await says(a, '#backup-reminder', 'non conta ancora');
+    await press(a, 'Chiudi');
+    fs.writeFileSync(broken, fs.readFileSync(file).subarray(0, -1000));
+    await a.page.locator('#backup-check').setInputFiles(broken);
+    await says(a, '#backup-status', /ZIP|file|backup/);
+    await says(a, '#backup-reminder', 'non conta ancora');
+    await press(a, 'Chiudi');
+    await a.page.locator('#backup-check').setInputFiles(file);
+    await says(a, '#status', 'Backup controllato');
+    await reminder(a).waitFor({state: 'hidden'});
+
+    // Tre mesi dopo: la prova con lo ZIP scelto a mano.
+    await age(a.page, 4);
+    await ready(a);
+    await says(a, '#backup-reminder', 'provare il recupero');
+    await press(a, 'Prova il recupero');
+    await a.page.locator('#backup-key').fill(key);
+    await press(a, 'Apri');
+    await a.page.locator('#backup-test').setInputFiles(file);
+    await says(a, '#backup-status', 'Prova di recupero riuscita');
+    assert.equal(await revision(), before);
+    assert.deepEqual(a.errors, []);
+  } finally { await a.close(); }
+});

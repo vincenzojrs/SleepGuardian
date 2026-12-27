@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Riquadro del backup: una copia cifrata a parte, e il ripristino in un archivio vuoto (ADR 0007).
 import {openSource} from '../archive/backup.js';
+import {due,plusMonths} from '../archive/schedule.js';
 import {loadKey} from '../archive/keys.js';
 import {askKey,newKey,button} from './keys.js';
 
@@ -9,6 +10,16 @@ const when=iso=>new Date(iso).toLocaleString('it-IT',{dateStyle:'medium',timeSty
 const size=bytes=>`${Math.max(1,Math.ceil(bytes/1e6)).toLocaleString('it-IT')} MB`;
 const element=(name,text)=>{const found=document.createElement(name);found.textContent=text;return found;};
 const nightsText=n=>n===1?'1 notte':`${n} notti`;
+const versionsText=n=>n===1?'1 versione':`${n} versioni`;
+const day=time=>new Date(time).toLocaleDateString('it-IT',{dateStyle:'medium'});
+const OUTCOMES={error:'non riuscito',stopped:'annullato',interrupted:'interrotto'};
+// Cosa dire dell'ultimo backup (ADR 0012).
+function lastText({valid,last}){
+ const found=valid?`Ultimo backup valido: ${when(valid)}.`:'Non c\'è ancora un backup valido.';
+ const failed=OUTCOMES[last?.outcome];
+ return found+(failed?` Ultimo tentativo del ${when(last.at)} ${failed}${last.message?': '+last.message:'.'}`:'')
+  +(last?.outcome==='unverified'?' L\'ultimo file ZIP non conta ancora: seleziona il file scaricato per controllarlo.':'');
+}
 // Il file provvisorio dello ZIP (app/backup-worker.js).
 // Si toglie solo se nessuna scheda ne sta mostrando il collegamento.
 const ZIP_LOCK='sleep-guardian:zip';
@@ -46,22 +57,54 @@ export async function createBackupPanel({archive,busy,done,failed}){
  const room=(needed,available)=>`Spazio richiesto: al massimo ${size(needed)}. Libero: ${size(available)}.`
   +(needed>available?' Potrebbe non bastare.':'');
 
+ // Un campo per scegliere lo ZIP, o la cartella.
+ function pick(id,text,folder,chosen){
+  const input=document.createElement('input');input.type='file';input.id=id;
+  if(folder){input.webkitdirectory=true;input.multiple=true;}else input.accept='.zip';
+  const label=element('label',text+' ');label.append(input);
+  input.onchange=()=>chosen([...input.files].map(file=>({path:file.webkitRelativePath||file.name,file})));
+  return label;
+ }
+
  async function render(){
   if(worker)return;
   release();clear();form=false;
-  let data;
-  try{data=await archive.getRevision()>0;}catch(e){return say(e.message);}
-  say(data?'Il ripristino vale solo per un archivio vuoto: per provarlo usa un altro profilo del browser, o sul Mac un\'altra cartella dati (--data-dir).'
-   :'Archivio vuoto: puoi ripristinare un backup.');
-  if(data)return actions(button('Crea backup',start));
-  const pick=(text,folder)=>{
-   const input=document.createElement('input');input.type='file';input.id=folder?'backup-folder':'backup-zip';
-   if(folder){input.webkitdirectory=true;input.multiple=true;}else input.accept='.zip';
-   const label=element('label',text+' ');label.append(input);
-   input.onchange=()=>open([...input.files].map(file=>({path:file.webkitRelativePath||file.name,file})));
-   return label;
-  };
-  actions(pick('Ripristina da un file ZIP',false),pick('oppure da una cartella',true));
+  remind();
+  let data,found,header;
+  try{
+   data=await archive.getRevision()>0;
+   if(data)[found,header]=await Promise.all([archive.backup.state(),archive.backup.header()]);
+  }catch(e){return say(e.message);}
+  if(!data){
+   say('Archivio vuoto: puoi ripristinare un backup.');
+   return actions(pick('backup-zip','Ripristina da un file ZIP',false,open),pick('backup-folder','oppure da una cartella',true,open));
+  }
+  const {valid,tested,since,folder,last}=found;
+  say([lastText(found),
+   valid&&!due(valid,Date.now(),1)&&`Il prossimo entro il ${day(plusMonths(Date.parse(valid),1))}.`,
+   tested&&`Ultima prova di recupero: ${day(tested)}.`,
+   toFolder&&folder&&`Cartella: ${folder}.`,
+   'Il ripristino vale solo per un archivio vuoto: per provarlo usa un altro profilo del browser, o sul Mac un\'altra cartella dati (--data-dir).'
+  ].filter(Boolean).join(' '));
+  actions(button('Crea backup',()=>start()),
+   last?.outcome==='unverified'&&pick('backup-check','Controlla il file scaricato',false,check),
+   toFolder&&folder&&header&&button('Pulisci il backup',()=>withDeviceKey(preview)),
+   header&&(valid||tested||since)&&button('Prova il recupero',prove));
+ }
+
+ // L'avviso in cima alla pagina: backup scaduto, o prova di recupero da fare.
+ async function remind(){
+  let found=null;
+  try{if(await archive.getRevision()>0)found=await archive.backup.state();}catch{}
+  const late=found&&due(found.valid,Date.now(),1);
+  // Mai provato: i tre mesi partono dal primo backup valido.
+  const untested=found?.valid&&due(found.tested??found.since,Date.now(),3);
+  const box=$('backup-reminder');
+  box.hidden=!late&&!untested;
+  const text=[late&&lastText(found),untested&&'È ora di provare il recupero: usa "Prova il recupero" nel riquadro Backup.'].filter(Boolean).join(' ');
+  const line=box.querySelector('p');
+  if(line.textContent!==text)line.textContent=text;
+  box.querySelector('button').hidden=!late;
  }
 
  // Un lavoro nel worker, con "Annulla".
@@ -90,10 +133,21 @@ export async function createBackupPanel({archive,busy,done,failed}){
   failed(text);form=true;say(text);actions(button('Chiudi',render));
  }
 
- async function start(){
+ // remembered: un clic solo, sulla cartella di sempre.
+ async function start(remembered){
   form=true;
   try{
    let available;
+   if(remembered&&toFolder){
+    const {folder}=await archive.backup.state();
+    if(!folder)return start();
+    target=folder;
+    try{await archive.backup.info();}
+    catch(e){clear();say(e.code==='NO_FOLDER'?'Collega il disco del backup, poi riprova.':e.message);return actions(button('Riprova',()=>start(true)),button('Scegli un\'altra cartella',()=>start()),back());}
+    clear();say('Backup nella cartella di sempre.');
+    return withKey(true);
+   }
+   if(remembered)return withKey();
    if(toFolder){
     say('Scegli la cartella del backup nella finestra del Mac.');
     const chosen=await archive.backup.choose();
@@ -106,24 +160,90 @@ export async function createBackupPanel({archive,busy,done,failed}){
    }
    clear();
    say(`${toFolder?'Backup nella cartella scelta.':'Backup in un file ZIP da scaricare.'} ${room(await archive.backup.estimate(),available)}`);
-   actions(button('Avvia il backup',withKey),back());
+   actions(button('Avvia il backup',()=>withKey()),back());
   }catch(e){form=true;say(e.message);actions(button('Chiudi',render));}
  }
 
  // La chiave dell'archivio: quella che c'è, da riscrivere se manca su questo dispositivo, o una nuova.
- async function withKey(){
+ async function withKey(remembered){
   const header=await archive.backup.header();
   if(!header)return newKey({say,actions,prefix:'backup',cancel:back(),async confirmed(created){await archive.backup.connect(created);await create(created);}});
-  if(await loadKey(header.id))return create(header);
-  askKey({say,actions,prefix:'backup',header,cancel:back(),opened:()=>create(header)});
+  if(await loadKey(header.id))return create(header,remembered);
+  askKey({say,actions,prefix:'backup',header,cancel:back(),opened:()=>create(header,remembered)});
  }
 
- async function create(header){
+ // Un'azione sul backup che c'è: con la chiave del dispositivo, o riscritta.
+ async function withDeviceKey(then){
+  form=true;
+  try{
+   const header=await archive.backup.header();
+   if(await loadKey(header.id))return await then(header);
+   clear();askKey({say,actions,prefix:'backup',header,cancel:back(),opened:()=>then(header)});
+  }catch(e){stopped(e);}
+ }
+
+ async function check(files){
+  if(files.length)await withDeviceKey(async header=>{
+   try{
+    await call({action:'verify',header,files},'Controllo del backup.');
+    form=false;await done('Backup controllato: è valido.');await render();
+   }catch(e){stopped(e);}
+  });
+ }
+
+ // La prova di recupero: la chiave si riscrive anche se il dispositivo la conosce.
+ async function prove(){
+  form=true;
+  try{
+   const header=await archive.backup.header();
+   const run=async files=>{
+    try{
+     const {files:count}=await call({action:'verify',header,files,test:true},'Prova di recupero.');
+     await done('Prova di recupero riuscita.');
+     form=true;say(`Prova di recupero riuscita: la chiave apre il backup e i suoi file (${count}) sono integri.`);actions(button('Chiudi',render));
+    }catch(e){stopped(e);}
+   };
+   clear();
+   askKey({say,actions,prefix:'backup',header,cancel:back(),opened:()=>{
+    if(toFolder)return run();
+    say('Scegli il file ZIP del backup.');actions(pick('backup-test','File ZIP',false,files=>files.length&&run(files)),back());
+   }});
+  }catch(e){stopped(e);}
+ }
+
+ // La pulizia: prima si mostra cosa si toglie, poi si conferma.
+ async function preview(header,note=''){
+  try{
+   const found=await call({action:'preview',header},'Lettura del backup.');
+   await done('');
+   form=true;
+   if(!found.remove.length&&!found.blocks.length){say(note+'Non c\'è niente da togliere.');return actions(button('Chiudi',render));}
+   say(`${note}La pulizia tiene ${versionsText(found.keep.length)} e toglie ${versionsText(found.remove.length)} e ${found.blocks.length} file non usati: libera ${size(found.bytes)}. Ciò che si toglie non torna.`);
+   $('backup-versions').replaceChildren(
+    ...found.keep.map(v=>element('li',`Resta: ${when(v.created)}${v.whole?'':', incompleta: non conta tra le 12 e non si tocca'}.`)),
+    ...found.remove.map(v=>element('li',`Si toglie: ${when(v.created)}.`)));
+   actions(button('Togli',()=>clean(header,found)),back());
+  }catch(e){stopped(e);}
+ }
+
+ async function clean(header,shown){
+  try{
+   const {removed,bytes}=await call({action:'cleanup',header,shown},'Pulizia in corso.');
+   await done('Pulizia completata.');
+   form=true;say(`Pulizia completata: tolte ${versionsText(removed)}, liberati ${size(bytes)}.`);actions(button('Chiudi',render));
+  }catch(e){
+   if(e.code==='CONFLICT'){await done('');return preview(header,e.message+' ');}
+   stopped(e);
+  }
+ }
+
+ async function create(header,remembered){
   try{
    await release();
    if(!toFolder&&!await takeZip())throw Error('C\'è già un file ZIP pronto in un\'altra scheda: chiudilo lì e riprova.');
-   const found=await call({action:'create',header,zip:!toFolder,folder:target},'Backup in corso.');
-   const text=`Backup completato: ${nightsText(found.nights)}.`;
+   const found=await call({action:'create',header,zip:!toFolder,folder:target,remembered},'Backup in corso.');
+   const text=`Backup completato: ${nightsText(found.nights)}.`
+    +(toFolder?'':' Conta come valido dopo il controllo: scarica il file, premi "Chiudi" e selezionalo.');
    await done(text);
    form=true;say(text);
    $('backup-missing').replaceChildren(...found.missing.map(m=>element('li',`Perso e non nel backup: ${m.path}. ${m.message}`)));
@@ -132,7 +252,8 @@ export async function createBackupPanel({archive,busy,done,failed}){
     link.href=URL.createObjectURL(found.file);link.download=`sleep-guardian-backup-${new Date().toISOString().slice(0,10)}.zip`;
     actions(link,button('Chiudi',render));link.click();
    }else actions(button('Chiudi',render));
-  }catch(e){stopped(e);}
+   remind();
+  }catch(e){stopped(e);remind();}
  }
 
  // Il ripristino: prima la chiave, poi le versioni tra cui scegliere.
@@ -172,10 +293,14 @@ export async function createBackupPanel({archive,busy,done,failed}){
   }catch(e){stopped(e);}
  }
 
+ $('backup-reminder').querySelector('button').onclick=()=>start(true);
+ // La pagina può restare aperta per giorni.
+ setInterval(remind,60000);
+ document.addEventListener('visibilitychange',remind);
  await render();
  return {
-  resume(){if(!form)render();},
+  resume(){if(!form)render();else remind();},
   // Durante il proprio lavoro il riquadro resta attivo: c'è "Annulla".
-  disabled(value){panel.disabled=value&&!worker;}
+  disabled(value){panel.disabled=value&&!worker;$('backup-reminder').querySelector('button').disabled=value;}
  };
 }
