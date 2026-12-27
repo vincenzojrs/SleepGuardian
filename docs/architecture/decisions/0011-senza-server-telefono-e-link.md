@@ -20,7 +20,8 @@ La 2.0 prevedeva un server in UE per consultare e annotare da telefono e tablet 
 - La 2.0 ha due archivi: browser e portatile. La cartella sincronizzata e i backup cifrati restano.
 - Si condivide un file, PDF o HTML, che il proprietario invia con i propri mezzi.
 - Escono dalla 2.0 SG-33, SG-34, SG-35, SG-36 e SG-40. Gli ID non si riusano.
-- Il codice di SG-33 unito con la PR #106 si annulla con un revert.
+- Il codice di SG-33 unito con la PR #106 si annulla con un revert. Con il codice esce l'ADR 0010 (accesso al server), che si legge al commit `1ae6871`; il numero non si riusa.
+- Di 0003 resta valida la regola del backup indipendente: mensile, 12 copie, avviso dopo un mese.
 
 ## Motivazione
 
