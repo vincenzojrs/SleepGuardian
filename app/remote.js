@@ -83,7 +83,7 @@ async function refresh(){
  const master=await loadKey(header.id);
  if(stale())return;
  if(master)await show(master);
- else askKey({say,actions,prefix:'remote',header,opened:master=>{say('');return show(master);},cancel:''});
+ else askKey({say,actions,prefix:'remote',header,opened:master=>{say('');actions();return show(master);},cancel:''});
 }
 
 const run=task=>async()=>{try{await task();}catch(e){say(e.message);}};

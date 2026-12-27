@@ -411,3 +411,22 @@ test('il messaggio di una revoca fallita resta quando l\'aggiornamento finisce d
     await page.context().close();
   }
 });
+
+test('premere Apri due volte durante lo sblocco non lascia un errore falso', async () => {
+  await cloud.restart({SETUP_CODE: SETUP_CODE = newCode()});
+  const {recovery} = await seed((name, bytes) => cloud.r2put(name, bytes));
+  const page = await enter('Impaziente');
+  try {
+    const reading = await hold(page, '**/api/archive/blocks/**');
+    await unlockWith(page, recovery);
+    await reading.waiting;
+    const again = page.locator('#actions button:text("Apri")');
+    if (await again.count()) await again.click();
+    reading.release();
+    await page.waitForSelector('#nights li');
+    await page.waitForTimeout(500);
+    assert.equal(await page.locator('#status').textContent(), '');
+  } finally {
+    await page.context().close();
+  }
+});
