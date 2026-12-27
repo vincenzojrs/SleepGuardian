@@ -2,7 +2,7 @@
 
 Un'identità visiva calma e chiara per app personali che mostrano dati. È comune a SleepGuardian e PolarPAP e si può usare uguale in altre app.
 
-**Stato: scelto dal proprietario il 27 dicembre 2026** ([ADR 0012](../architecture/decisions/0012-grigi-e-azzurro.md)), al posto di "Azzurro polvere". Le pagine attuali dell'app usano già colori, carattere e comandi; la disposizione delle schermate è ancora da fare (SG-43). Le parti non ancora decise sono in "Da decidere": non inventarle, chiedi.
+**Stato: scelto dal proprietario il 27 dicembre 2026** ([ADR 0013](../architecture/decisions/0013-grigi-e-azzurro.md)), al posto di "Azzurro polvere". Le pagine attuali dell'app usano già colori, carattere e comandi; la disposizione delle schermate è ancora da fare (SG-43). Le parti non ancora decise sono in "Da decidere": non inventarle, chiedi.
 
 ## Come usarlo (per Claude)
 

@@ -1,4 +1,4 @@
-# 0012. Stile "Grigi e azzurro", comune a SleepGuardian e PolarPAP
+# 0013. Stile "Grigi e azzurro", comune a SleepGuardian e PolarPAP
 
 **Stato:** approvata
 **Sostituisce:** [0009](0009-direzione-visiva.md)
