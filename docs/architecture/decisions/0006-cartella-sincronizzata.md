@@ -62,7 +62,7 @@ I manifesti sono immutabili e hanno nomi diversi: il cloud non li sovrascrive, q
 - Con il cloud in ritardo si può modificare una versione superata: diventa una divergenza, non una perdita.
 - Le note scritte solo nella versione scartata non passano in quella scelta. L'app le elenca prima della scelta; la versione resta nella cartella.
 - L'archivio locale passa allo schema 10 e il codice precedente non lo apre.
-- I manifesti si accumulano fino alla pulizia (SG-37). Ogni Mac ricorda i precedenti già letti, per non riaprirli.
+- I manifesti si accumulano fino alla pulizia, da decidere in un ticket a parte (SG-37 pulisce solo il backup, [0012](0012-scadenze-conservazione-e-pulizia.md)). Ogni Mac ricorda i precedenti già letti, per non riaprirli.
 - La cartella sincronizzata c'è solo con il server locale sul Mac, non in Docker né nel solo browser.
 
 ## Test

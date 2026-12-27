@@ -31,7 +31,7 @@ Un solo formato si scrive e si collauda una volta. Chi ha il Mac paga solo le di
 - Il backup su cartella è più lento man mano che cresce: rilegge ciò che c'è.
 - Le versioni di una cartella condividono i blocchi: una sola cartella resta una sola copia.
 - Lo ZIP richiede spazio temporaneo pari alla copia nel browser.
-- Scadenze, conservazione di 12 copie e pulizia restano a SG-37.
+- Scadenze, conservazione di 12 copie e pulizia: [0012](0012-scadenze-conservazione-e-pulizia.md).
 
 ## Test
 
