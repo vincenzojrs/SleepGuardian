@@ -37,7 +37,7 @@ async function withPage(name, run, night = sample()) {
       archive.close();
     }, [env.module, encode(night)]);
     await page.goto(env.origin + '/app/');
-    await page.locator('#folder:enabled').waitFor();
+    await page.locator('#folder:enabled').waitFor({state: 'attached'});
     // I file scelti restano sul disco: la pagina li rilegge a ogni modifica.
     let count = 0;
     const choose = async files => {

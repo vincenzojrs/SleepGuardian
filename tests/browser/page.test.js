@@ -39,6 +39,7 @@ const spy = () => {
 };
 
 const latest = page => page.locator('#latest h2').textContent();
+const go = (page, view) => page.locator(`nav a[href="#${view}"]`).click();
 const rows = page => page.locator('#nights tbody tr').evaluateAll(list => list.map(tr => [...tr.cells].map(c => c.textContent)));
 
 for (const name of Object.keys(BACKENDS)) test(`${name}: import dalla cartella, poi riapertura dal solo catalogo`, async () => {
@@ -50,6 +51,7 @@ for (const name of Object.keys(BACKENDS)) test(`${name}: import dalla cartella, 
     page.on('pageerror', error => errors.push(error.message));
     await page.goto(env.origin + '/app/');
     await page.locator('#folder:enabled').setInputFiles(card);
+    await go(page, 'notti');
     await page.locator('#nights tbody tr').first().waitFor();
     const first = await rows(page);
     assert.deepEqual(first.map(r => r[0]), ['2026-12-20', '2026-12-19']);
@@ -86,10 +88,11 @@ for (const name of Object.keys(BACKENDS)) test(`${name}: import dalla cartella, 
     page.on('request', request => requests.push(request.method() + ' ' + new URL(request.url()).pathname));
     page.on('pageerror', error => errors.push(error.message));
     await page.goto(env.origin + '/app/');
+    await go(page, 'notti');
     await page.locator('#nights tbody tr').first().waitFor();
     assert.deepEqual(await rows(page), grown);
     // I riquadri si leggono dopo la tabella: si guarda a pagina pronta.
-    await page.locator('#folder:enabled').waitFor();
+    await page.locator('#folder:enabled').waitFor({state: 'attached'});
     const reads = await page.evaluate(() => window.reads);
     assert.equal(reads.blobs, 0);
     assert.equal(reads.workers, 0);
@@ -120,6 +123,7 @@ for (const name of Object.keys(BACKENDS)) test(`${name}: escludere una notte dal
     const status = pattern => page.waitForFunction(source => new RegExp(source).test(document.getElementById('status').textContent), pattern.source);
     const pick = async () => { await page.locator('#folder:enabled').setInputFiles(card); await status(/Importate/); };
     const openLast = async () => {
+      await go(page, 'recap');
       await page.locator('#chart').focus();
       await page.keyboard.press('End');
       await page.locator('#open-night').click();
@@ -129,6 +133,7 @@ for (const name of Object.keys(BACKENDS)) test(`${name}: escludere una notte dal
     await pick();
     const first = await rows(page), both = 'Ultime 2 notti in archivio, dal 2026-12-19 al 2026-12-20';
     assert.equal(await latest(page), both);
+    await go(page, 'impostazioni');
     assert.equal(await page.locator('#excluded').isVisible(), false);
 
     await openLast();
@@ -145,8 +150,13 @@ for (const name of Object.keys(BACKENDS)) test(`${name}: escludere una notte dal
     assert.equal(await latest(page), 'Ultima notte in archivio, 2026-12-19');
     assert.equal(await page.locator('#excluded legend').textContent(), 'Notti escluse (1)');
     assert.equal(await page.evaluate(() => document.activeElement.textContent), 'Ripristina');
+    // La notte si è chiusa anche nella sua vista.
+    await go(page, 'notti');
+    assert.equal(await page.locator('#night').isVisible(), false);
+    assert.equal(await page.locator('#nights').isVisible(), true);
 
     await page.reload();
+    await go(page, 'impostazioni');
     await page.locator('#excluded:visible').waitFor();
     await pick();
     assert.deepEqual(await rows(page), first.slice(1));
@@ -154,8 +164,11 @@ for (const name of Object.keys(BACKENDS)) test(`${name}: escludere una notte dal
     await openLast();
     await page.locator('#night-exclude').click();
     await status(/Notte del 2026-12-19 esclusa/);
+    await go(page, 'notti');
     assert.equal(await page.locator('#nights').isVisible(), false);
+    await go(page, 'recap');
     assert.equal(await page.locator('#latest').isVisible(), false);
+    await go(page, 'impostazioni');
     assert.equal(await page.locator('#excluded legend').textContent(), 'Notti escluse (2)');
 
     await page.getByRole('button', {name: 'Ripristina la notte del 2026-12-20'}).click();
@@ -202,3 +215,244 @@ for (const name of Object.keys(BACKENDS)) test(`${name}: escludere una notte dal
     assert.deepEqual(errors, []);
   } finally { await env.close(); }
 });
+
+const VIEWS = ['recap', 'notti', 'note', 'impostazioni'];
+const current = page => page.locator('nav [aria-current="page"]').evaluateAll(list => list.map(a => a.getAttribute('href').slice(1)));
+const shown = page => page.locator('.view').evaluateAll(list => list.filter(e => !e.hidden).map(e => e.id));
+const at = async (page, view) => {
+  assert.deepEqual(await current(page), [view]);
+  assert.deepEqual(await shown(page), ['view-' + view]);
+};
+const choose = async (page, button, files) => {
+  const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.locator(button).click()]);
+  await chooser.setFiles(files);
+};
+const onApp = async run => {
+  const env = await BACKENDS.browser(browser);
+  try {
+    const page = await env.context.newPage();
+    const errors = [];
+    page.on('pageerror', error => errors.push(error.message));
+    await page.goto(env.origin + '/app/');
+    await page.locator('#welcome:visible').waitFor();
+    await run(page, env);
+    assert.deepEqual(errors, []);
+  } finally { await env.close(); }
+};
+const imported = async page => {
+  await choose(page, '#welcome-import', card);
+  await page.waitForFunction(() => /Importate 2 notti nuove/.test(document.getElementById('status').textContent));
+  await page.locator('#import:enabled').waitFor();
+};
+
+test('le quattro viste si raggiungono da tastiera e la attiva ha aria-current', () => onApp(async page => {
+  await imported(page);
+  await at(page, 'recap');
+  await page.locator('nav a[href="#recap"]').focus();
+  for (const view of VIEWS.slice(1)) {
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('Enter');
+    await at(page, view);
+    if (view === 'note') assert.equal((await page.locator('#view-note').innerText()).trim(), 'Le note si leggono e si scrivono in ogni notte.');
+  }
+
+  // Il menu "Aggiungi altri dati": da tastiera, Esc lo chiude e il fuoco torna al pulsante.
+  await page.locator('#add').focus();
+  await page.keyboard.press('Enter');
+  assert.equal(await page.locator('#add-menu button:visible').count(), 4);
+  await page.keyboard.press('Escape');
+  assert.equal(await page.locator('#add-menu').isVisible(), false);
+  assert.equal(await page.evaluate(() => document.activeElement.id), 'add');
+  for (const input of ['polar-files', 'polar-folder', 'sensor-files', 'sensor-folder']) {
+    await page.locator('#add').click();
+    const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.locator(`[data-file="${input}"]`).click()]);
+    assert.equal(await chooser.element().getAttribute('id'), input);
+    assert.equal(await page.locator('#add-menu').isVisible(), false);
+  }
+}));
+
+test('il tasto indietro e la ricarica tengono la vista e il grafico; la notte aperta resta in Notti', () => onApp(async page => {
+  await imported(page);
+  // Il grafico ricompare disegnato e sulla stessa notte.
+  const picture = () => page.evaluate(async () => {
+    for (let i = 0; i < 5; i++) await new Promise(requestAnimationFrame);
+    const canvas = document.querySelector('#chart canvas');
+    return [canvas.width, canvas.toDataURL()];
+  });
+  await page.waitForFunction(() => document.getElementById('glasgow-status').textContent === '');
+  await page.locator('#chart').focus();
+  await page.keyboard.press('End');
+  const before = await picture();
+  await page.locator('nav a[href="#notti"]').click();
+  await page.emulateMedia({colorScheme: 'dark'});
+  await page.emulateMedia({colorScheme: 'light'});
+  await page.setViewportSize({width: 1000, height: 700});
+  await page.setViewportSize({width: 1280, height: 720});
+  await page.locator('nav a[href="#note"]').click();
+  await page.goBack();
+  await at(page, 'notti');
+  await page.goBack();
+  await at(page, 'recap');
+  assert.deepEqual(await picture(), before);
+
+  // La notte aperta sta in Notti, al posto della tabella; altrove frecce ed Esc non la muovono.
+  await page.locator('#open-night').click();
+  await at(page, 'notti');
+  await page.locator('#night .signal .plot').first().waitFor();
+  assert.equal(await page.locator('#nights-list').isVisible(), false);
+  await page.locator('#span').selectOption('600');
+  await page.locator('#later').click();
+  const range = await page.locator('#range').textContent();
+  await page.locator('nav a[href="#note"]').click();
+  for (const key of ['ArrowRight', 'ArrowLeft', 'ArrowLeft', 'Escape']) await page.keyboard.press(key);
+  await page.locator('nav a[href="#notti"]').click();
+  assert.equal(await page.locator('#night').isVisible(), true);
+  assert.equal(await page.locator('#range').textContent(), range);
+  await page.locator('#night-close').click();
+  await at(page, 'recap');
+  assert.equal(await page.evaluate(() => document.activeElement.id), 'open-night');
+  await page.locator('nav a[href="#notti"]').click();
+  assert.equal(await page.locator('#nights-list').isVisible(), true);
+
+  await page.locator('nav a[href="#impostazioni"]').click();
+  await page.reload();
+  await page.locator('#import:enabled').waitFor();
+  await at(page, 'impostazioni');
+  await page.locator('nav a[href="#recap"]').click();
+  await page.locator('#chart canvas').waitFor();
+  assert.notEqual((await picture())[0], 0);
+}));
+
+test('archivio vuoto: la schermata di partenza, poi il Recap', () => onApp(async page => {
+  for (const view of ['recap', 'notti', 'note']) {
+    await page.locator(`nav a[href="#${view}"]`).click();
+    assert.equal(await page.locator('#welcome h2').textContent(), 'Comincia dai dati del ventilatore');
+    assert.deepEqual(await shown(page), []);
+    assert.equal(await page.locator('#import').isVisible(), false);
+    assert.equal(await page.locator('#add').isDisabled(), true);
+  }
+  await imported(page);
+  await at(page, 'recap');
+  assert.equal(await page.locator('#welcome').isVisible(), false);
+  assert.equal(await page.locator('#import').isVisible(), true);
+  assert.equal(await page.locator('#add').isEnabled(), true);
+  assert.equal(await page.locator('#latest').isVisible(), true);
+  assert.equal(await page.evaluate(() => document.activeElement.id), 'import');
+}));
+
+test('backup, sincronizzazione, migrazione e notti escluse stanno in Impostazioni', () => onApp(async page => {
+  await page.locator('nav a[href="#impostazioni"]').click();
+  await at(page, 'impostazioni');
+  assert.equal(await page.locator('#welcome').isVisible(), false);
+  for (const id of ['sync', 'migrate', 'backup-zip']) assert.equal(await page.locator('#' + id).isVisible(), true, id);
+  await page.locator('nav a[href="#recap"]').click();
+  await imported(page);
+  await page.locator('nav a[href="#impostazioni"]').click();
+  assert.equal(await page.getByRole('button', {name: 'Crea backup'}).isVisible(), true);
+
+  // L'avviso sta nel Recap, il backup che avvia si vede in Impostazioni.
+  await page.locator('nav a[href="#recap"]').click();
+  await page.locator('#backup-reminder button').click();
+  await at(page, 'impostazioni');
+  await page.locator('#backup-recovery:visible').waitFor();
+
+  // Tutte le notti escluse: non è un archivio vuoto, e si dice dove ripristinarle.
+  page.on('dialog', dialog => dialog.accept());
+  for (const left of [1, 0]) {
+    await page.locator('nav a[href="#recap"]').click();
+    await page.locator('#chart').focus();
+    await page.keyboard.press('End');
+    await page.locator('#open-night').click();
+    await page.locator('#night-exclude:enabled').click();
+    await page.waitForFunction(n => document.querySelectorAll('#nights tbody tr').length === n && !document.getElementById('excluded').disabled, left);
+    await at(page, 'impostazioni');
+    assert.equal(await page.evaluate(() => document.activeElement.textContent), 'Ripristina');
+  }
+  await page.locator('nav a[href="#recap"]').click();
+  assert.equal(await page.locator('#welcome').isVisible(), false);
+  assert.equal(await page.locator('#all-excluded').isVisible(), true);
+  await page.locator('nav a[href="#impostazioni"]').click();
+  for (const key of ['2026-12-20', '2026-12-19']) {
+    await page.getByRole('button', {name: 'Ripristina la notte del ' + key}).click();
+    await page.waitForFunction(k => new RegExp(`Notte del ${k} ripristinata`).test(document.getElementById('status').textContent), key);
+  }
+  await at(page, 'impostazioni');
+  assert.equal(await page.evaluate(() => document.activeElement.id), 'import');
+}));
+
+test('l\'esito di un import si legge anche lanciandolo da un\'altra vista', () => onApp(async page => {
+  await imported(page);
+  await page.locator('nav a[href="#note"]').click();
+  await choose(page, '#import', card);
+  await page.locator('#status:visible').filter({hasText: 'Importate 0 notti nuove'}).waitFor();
+  assert.equal(await page.locator('#errors').isVisible(), true);
+  await at(page, 'note');
+}));
+
+test('le anteprime Polar e sensore hanno l\'aspetto delle altre schede', () => onApp(async page => {
+  const look = id => page.locator('#' + id).evaluate(e => {
+    const {backgroundColor, borderRadius, boxShadow, paddingLeft} = getComputedStyle(e);
+    return {backgroundColor, borderRadius, boxShadow, paddingLeft};
+  });
+  const card = await look('backup');
+  for (const id of ['polar-preview', 'sensor-preview']) assert.deepEqual(await look(id), card, id);
+}));
+
+test('il doppio clic su "Fai il backup ora" non preme nulla in Impostazioni, e il fuoco va al riquadro Backup', async () => {
+  // Il server sul Mac: in Impostazioni c'è "Scegli la cartella", che il secondo clic potrebbe premere.
+  const env = await BACKENDS.portatile(browser);
+  try {
+    const page = await env.context.newPage();
+    await page.goto(env.origin + '/app/');
+    await choose(page, '#welcome-import', card);
+    await page.locator('#import:enabled').waitFor();
+    // Un tentativo fallito con un messaggio lungo: l'avviso va su più righe e il pulsante scende.
+    await page.evaluate(async () => {
+      const found = await (await import('/archive/open.js')).openArchive();
+      await found.backend.saveBackupState({last: {at: new Date().toISOString(), outcome: 'error', message: 'Il disco non risponde. '.repeat(12)}});
+    });
+    await page.reload();
+    await page.locator('#backup-reminder:visible').filter({hasText: 'non riuscito'}).waitFor();
+    await page.evaluate(() => {
+      window.clicks = [];
+      document.addEventListener('click', e => window.clicks.push(e.detail));
+    });
+    await page.locator('#backup-reminder button').dblclick();
+    await at(page, 'impostazioni');
+    assert.deepEqual(await page.evaluate(() => window.clicks), [1]);
+    assert.equal(await page.evaluate(() => document.activeElement.id), 'backup');
+    assert.ok(await page.locator('#backup').evaluate(e => { const {top} = e.getBoundingClientRect(); return top >= 0 && top < innerHeight; }));
+    // Un clic dopo vale di nuovo.
+    await page.locator('nav a[href="#recap"]').click();
+    assert.deepEqual(await page.evaluate(() => window.clicks), [1, 1]);
+  } finally { await env.close(); }
+});
+
+test('un primo import non riuscito lascia il fuoco sul pulsante della schermata di partenza', () => onApp(async page => {
+  const junk = fs.mkdtempSync(path.join(os.tmpdir(), 'sg-no-'));
+  try {
+    fs.writeFileSync(path.join(junk, 'appunti.txt'), 'niente');
+    await choose(page, '#welcome-import', junk);
+    await page.waitForFunction(() => { const s = document.getElementById('status').textContent; return s && !s.startsWith('Import in corso'); });
+    await page.locator('#welcome-import:enabled').waitFor();
+    assert.equal(await page.locator('#welcome').isVisible(), true);
+    assert.equal(await page.evaluate(() => document.activeElement.id), 'welcome-import');
+  } finally { fs.rmSync(junk, {recursive: true, force: true}); }
+}));
+
+test('escludendo una notte, chi intanto ha cambiato vista ci resta', () => onApp(async page => {
+  await imported(page);
+  page.on('dialog', dialog => dialog.accept());
+  await page.locator('#chart').focus();
+  await page.keyboard.press('End');
+  await page.locator('#open-night').click();
+  await page.locator('#night-exclude:enabled').waitFor();
+  // Il cambio di vista arriva mentre l'esclusione è ancora in corso.
+  await page.evaluate(() => {
+    document.getElementById('night-exclude').click();
+    document.querySelector('nav a[href="#note"]').click();
+  });
+  await page.waitForFunction(() => /esclusa/.test(document.getElementById('status').textContent));
+  await page.locator('#import:enabled').waitFor();
+  await at(page, 'note');
+}));

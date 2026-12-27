@@ -251,7 +251,7 @@ test('dalla pagina: un file di backup dà l\'anteprima, uno troncato si spiega',
   try {
     const page = await env.context.newPage(), folder = tempDir(), cut = path.join(folder, 'troncato.json');
     fs.writeFileSync(cut, fs.readFileSync(browserBackup).subarray(0, 5000));
-    await page.goto(env.origin + '/app/index.html');
+    await page.goto(env.origin + '/app/index.html#impostazioni');
     await page.locator('#migrate').waitFor();
     await page.locator('#migrate-backup').setInputFiles(cut);
     await page.locator('#migrate-status', {hasText: 'alterati o incompleti'}).waitFor();
@@ -272,7 +272,7 @@ for (const [name, backend] of Object.entries(BACKENDS)) {
     try {
       const page = await env.context.newPage(), errors = [];
       page.on('pageerror', error => errors.push(error.message));
-      await page.goto(env.origin + '/app/index.html');
+      await page.goto(env.origin + '/app/index.html#impostazioni');
       const panel = page.locator('#migrate'), confirm = page.getByRole('button', {name: 'Conferma la migrazione'});
       const scratch = () => page.evaluate(async () => (await indexedDB.databases()).filter(d => d.name === 'sleep-guardian-migrazione').length);
       await panel.waitFor();
@@ -292,7 +292,10 @@ for (const [name, backend] of Object.entries(BACKENDS)) {
       assert.equal(await scratch(), 0, 'l\'archivio di prova non resta');
 
       await page.reload();
+      await page.locator('nav a[href="#notti"]').click();
       await page.locator('#nights tbody tr').first().waitFor();
+      // Il riquadro si guarda nella sua vista: da un'altra sarebbe nascosto comunque.
+      await page.locator('nav a[href="#impostazioni"]').click();
       assert.equal(await panel.isHidden(), true);
       assert.deepEqual(errors, []);
     } finally {
@@ -306,7 +309,7 @@ test('dalla pagina: una cartella che non è della v1 si spiega e non cambia nien
   try {
     const page = await env.context.newPage(), folder = tempDir();
     fs.writeFileSync(path.join(folder, 'altro.txt'), 'sintetico');
-    await page.goto(env.origin + '/app/index.html');
+    await page.goto(env.origin + '/app/index.html#impostazioni');
     // Il riquadro si vede quando ascolta la scelta della cartella.
     await page.locator('#migrate').waitFor();
     await page.locator('#migrate-folder').setInputFiles(folder);

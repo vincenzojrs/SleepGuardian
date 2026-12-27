@@ -44,7 +44,7 @@ const both = (title, run) => { for (const name of Object.keys(BACKENDS)) test(`$
 
 async function open(page, env) {
   await page.goto(env.origin + '/app/');
-  await page.locator('#folder:enabled').waitFor();
+  await page.locator('#folder:enabled').waitFor({state: 'attached'});
   await page.locator('#chart').press('End');
   await page.locator('#open-night').click();
   await page.locator('.signal .plot').first().waitFor();

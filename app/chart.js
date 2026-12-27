@@ -21,6 +21,8 @@ export function createChart({host,onHover,onSelect}){
   changed=false;
  }
  function draw(){
+  // In una vista nascosta non c'è larghezza: si disegna quando ricompare.
+  if(!host.clientWidth)return;
   stale=false;
   if(!keys.length)return;
   if(changed||width!==host.clientWidth)layout();
@@ -63,7 +65,8 @@ export function createChart({host,onHover,onSelect}){
   else if((next+1)*group>host.scrollLeft+width)host.scrollLeft=(next+1)*group-width;
   select(keys[next]);
  };
- new ResizeObserver(()=>{if(host.clientWidth!==width)request();}).observe(host);
+ // Nascosto e poi mostrato, il contenitore perde lo scorrimento: la larghezza cambiata lo rimette.
+ new ResizeObserver(()=>{if(host.clientWidth!==width){changed=true;request();}}).observe(host);
  addEventListener('resize',request);
  new IntersectionObserver(entries=>{visible=entries.at(-1).isIntersecting;if(visible&&stale)request();}).observe(host);
 
