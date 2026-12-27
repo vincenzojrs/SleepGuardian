@@ -424,26 +424,75 @@ export function createArchive(backend){
   describe:(master,name)=>synced.describe(backend,master,name),
   ...Object.fromEntries(['status','sync','republish','load','resolve'].map(name=>[name,(...args)=>writing(()=>synced[name](backend,...args))]))
  };
- // Il backup indipendente (ADR 0007). sink: dove scrivere lo ZIP; senza, la cartella scelta con choose.
+ // Il backup indipendente (ADR 0007 e 0012). sink: dove scrivere lo ZIP; senza, la cartella scelta con choose.
+ // Lo stato è di un archivio: quello di un altro non si mostra. La cartella ricordata sì.
+ const stateOf=async id=>{const state=await backend.backupState();return !state.archive||state.archive===id?state:{folder:state.folder};};
+ const record=async(id,patch)=>{
+  const old=await stateOf(id),next={...old,...patch,archive:id};
+  // Un backup più vecchio, riletto dopo, non fa tornare indietro l'ultimo valido.
+  if(patch.valid){next.valid=old.valid>patch.valid?old.valid:patch.valid;next.since=old.since<patch.valid?old.since:patch.valid;}
+  await backend.saveBackupState(next);
+ };
+ const ours=async(read,header)=>{
+  let found;
+  try{found=JSON.parse(new TextDecoder().decode(await read('archive.json')));}catch(e){if(e.code)throw e;}
+  return !!found&&!!header&&found.id===header.id&&found.key===header.key;
+ };
+ const target=keys=>backups.folderTarget(backend.backup,keys);
  const backup={
   header:backend.keys,
   connect:header=>writing(()=>backend.setKeys(header)),
   choose:backend.backup&&(()=>writing(backend.backup.choose)),info:backend.backup?.info,
   estimate:()=>backups.estimate(backend),
+  async state(){
+   const state=await stateOf((await backend.keys())?.id);
+   // Rimasto "in corso" senza nessuno che lo porti avanti: si è interrotto.
+   if(state.last?.outcome==='running'&&!(await navigator.locks.query()).held.some(l=>l.name===backend.lock))
+    return {...state,last:{...state.last,outcome:'interrupted'}};
+   return state;
+  },
   // folder: quella mostrata all'utente. Un'altra scheda può averne scelta un'altra.
-  create:(keys,sink,{folder,...options}={})=>writing(async()=>{
+  // remembered: la cartella non è stata appena scelta, deve già contenere questo backup.
+  create:(keys,sink,{folder,remembered,...options}={})=>writing(async()=>{
+   const id=keys.header.id,at=new Date().toISOString();
    // Anche alla fine: una finestra di scelta rimasta aperta risponde senza il lucchetto.
    const same=async()=>{if(folder&&(await backend.backup.info()).folder!==folder)throw fail('CONFLICT','La cartella del backup è cambiata nel frattempo: ricomincia.');};
-   await same();
-   if(!sink){
-    const found=await backups.createBackup(backend,keys,await backups.folderTarget(backend.backup,keys),options);
+   await record(id,{last:{at,outcome:'running'}});
+   try{
     await same();
+    // Un disco staccato può lasciare al suo posto una cartella vuota: lì non si scrive.
+    if(remembered&&!await ours(backend.backup.read,keys.header))
+     throw fail('NO_FOLDER','Nella cartella ricordata non c\'è il backup di questo archivio: collega il disco, o scegli un\'altra cartella.');
+    let found;
+    if(!sink){
+     // Cartella cambiata durante la copia: la rilettura fallirebbe per quel motivo, ed è quello da dire.
+     found=await backups.createBackup(backend,keys,await target(keys),options).catch(async e=>{await same();throw e;});
+     await same();
+     await record(id,{valid:found.created,last:{at,outcome:'ok'}});
+    }else{
+     const writer=zipWriter(sink);
+     found=await backups.createBackup(backend,keys,backups.zipTarget(writer),options);
+     await writer.finish();
+     // Scaricato non vuol dire arrivato intero: vale dopo verify.
+     await record(id,{last:{at,outcome:'unverified'}});
+    }
     return found;
+   }catch(e){
+    await record(id,{last:{at,outcome:e.name==='AbortError'?'stopped':'error',message:e.message}}).catch(()=>{});
+    throw e;
    }
-   const writer=zipWriter(sink),found=await backups.createBackup(backend,keys,backups.zipTarget(writer),options);
-   await writer.finish();
+  }),
+  // Rilegge ogni file di un backup: source è lo ZIP, senza è la cartella ricordata. test: la prova trimestrale.
+  verify:(master,source,{test,...options}={})=>writing(async()=>{
+   const header=await backend.keys(),from=source??backend.backup;
+   if(!await ours(from.read,header))throw fail('OTHER_ARCHIVE','Non è un backup di questo archivio.');
+   const found=await backups.verify(from,master,options),{last}=await stateOf(header.id);
+   await record(header.id,{valid:found.created,...(test&&{tested:new Date().toISOString()}),
+    ...(last?.outcome==='unverified'&&found.created>=last.at&&{last:{at:last.at,outcome:'ok'}})});
    return found;
   }),
+  cleanupPreview:(keys,options)=>writing(async()=>backups.cleanupPreview(await target(keys),keys,options)),
+  cleanup:(keys,shown,options)=>writing(async()=>backups.cleanup(await target(keys),keys,shown,options)),
   versions:(master,source)=>backups.versions(source,master),
   restore:(header,master,source,name,options)=>writing(()=>backups.restore(backend,{header,master},source,name,options))
  };

@@ -37,8 +37,13 @@ export function openPortable({dataDir,docker}){
     catch(e){if(e.code==='MISSING')return null;throw e;}
    },
    write:(path,bytes)=>api('PUT','/api/backup/file?'+new URLSearchParams({path}),bytes),
-   empty:async()=>(await json('GET','/api/backup')).empty
+   empty:async()=>(await json('GET','/api/backup')).empty,
+   list:()=>json('GET','/api/backup/list'),
+   remove:path=>api('DELETE','/api/backup/file?'+new URLSearchParams({path}))
   },
+  // Lo stato del backup, con la cartella ricordata dal server (ADR 0012).
+  backupState:async()=>{const {folder,state}=await json('GET','/api/backup/state');return {...state,folder};},
+  saveBackupState:({folder,...state})=>json('POST','/api/backup/state',state),
   restore:{
    media:(sha256,blob)=>api('PUT',`/api/media/${sha256}`,blob),
    adopt:(operation,request)=>json('POST',`/api/import/${operation}/adopt`,request)

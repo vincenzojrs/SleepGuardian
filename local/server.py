@@ -68,6 +68,10 @@ def check_encryption():
                  'Attivalo in Impostazioni di Sistema > Privacy e sicurezza > FileVault e riavvia.')
 
 
+def overlaps(a, b):
+    return a == b or b in a.parents or a in b.parents
+
+
 class Store:
     def __init__(self, folder):
         self.folder, database = folder, folder / 'archive.sqlite'
@@ -120,10 +124,14 @@ class Store:
             db.execute('CREATE TABLE IF NOT EXISTS folder_revisions (name TEXT PRIMARY KEY, parents TEXT NOT NULL)')
             # Le versioni incomplete che l'utente ha lasciato da parte.
             db.execute('CREATE TABLE IF NOT EXISTS folder_aside (name TEXT PRIMARY KEY)')
+            # La cartella del backup ricordata e il suo stato (ADR 0012). Il codice precedente la ignora: stessa versione.
+            db.execute('CREATE TABLE IF NOT EXISTS backup (id INTEGER PRIMARY KEY CHECK (id = 1), folder TEXT, state TEXT NOT NULL)')
+            db.execute("INSERT OR IGNORE INTO backup VALUES (1, NULL, '{}')")
             db.execute(f'PRAGMA user_version = {SCHEMA}')
-        # La cartella scelta nella finestra, finché non è collegata; quella del backup fino alla chiusura.
+            remembered = db.execute('SELECT folder FROM backup').fetchone()[0]
+        # La cartella scelta nella finestra, finché non è collegata; quella del backup si ricorda.
         self.candidate = None
-        self.backup = None
+        self.backup = remembered and Path(remembered)
         self.remove_temporary()
         # Resti di un salvataggio interrotto prima della nota.
         with self.transaction() as db:
@@ -446,7 +454,7 @@ class Store:
             raise Refused(409, 'BAD_FOLDER', 'La finestra di scelta non si è aperta: ' + found.stderr.strip())
         chosen = Path(found.stdout.rstrip('\n')).resolve()
         for other in (self.folder, *apart):
-            if chosen == other or other in chosen.parents or chosen in other.parents or not chosen.is_dir():
+            if overlaps(chosen, other) or not chosen.is_dir():
                 raise Refused(409, 'BAD_FOLDER', 'Scegli una cartella diversa da quella dei dati e da quella sincronizzata, '
                               'che non le contenga e non ci stia dentro.')
         return chosen
@@ -467,7 +475,38 @@ class Store:
         if not chosen:
             return {'folder': None}
         self.backup = chosen
+        with self.transaction() as db:
+            db.execute('UPDATE backup SET folder = ?', (str(chosen),))
         return self.backup_info()
+
+    def backup_state(self):
+        with self.transaction() as db:
+            folder, state = db.execute('SELECT folder, state FROM backup').fetchone()
+        return {'folder': folder, 'state': json.loads(state)}
+
+    def save_backup_state(self, state):
+        if not isinstance(state, dict):
+            raise ValueError('Stato non valido.')
+        with self.transaction() as db:
+            db.execute('UPDATE backup SET state = ?', (json.dumps(state, allow_nan=False),))
+
+    def backup_list(self):
+        root = self.root('backup')
+
+        def found(pattern, prefix):
+            return [{'name': p.name, 'size': p.stat().st_size} for p in sorted(root.glob(pattern))
+                    if not p.is_symlink() and FORMAT.fullmatch(prefix(p))]
+        return {'revisions': found('revisions/*', lambda p: 'revisions/' + p.name),
+                'blocks': found('blocks/*/*', lambda p: f'blocks/{p.parent.name}/{p.name}')}
+
+    def backup_remove(self, name):
+        # Intestazione e puntatore non si tolgono mai.
+        if not name.startswith(('blocks/', 'revisions/')):
+            raise ValueError('File che non si toglie.')
+        try:
+            self.folder_path(name, 'backup').unlink()
+        except FileNotFoundError:
+            pass
 
     def backup_info(self):
         folder = self.root('backup')
@@ -510,6 +549,11 @@ class Store:
         if not folder or not folder.is_dir():
             what = 'del backup non è scelta' if kind == 'backup' else 'sincronizzata non è collegata'
             raise Refused(409, 'NO_FOLDER', f'La cartella {what} o non si raggiunge.')
+        if kind == 'backup':
+            # Ricordata da giorni: si ricontrolla a ogni uso.
+            synced = self.publication()['folder']
+            if folder.resolve() != folder or any(overlaps(folder, other) for other in (self.folder, *([Path(synced)] if synced else []))):
+                raise Refused(409, 'BAD_FOLDER', 'La cartella del backup non è più adatta: scegline un\'altra.')
         return folder
 
     def folder_path(self, name, kind=None):
@@ -786,6 +830,16 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(200, self.store.folder_read(query['path'], 'backup'), 'application/octet-stream')
         if command == 'PUT' and path == '/api/backup/file':
             self.store.folder_write(query['path'], self.body(), 'backup')
+            return self.json({})
+        if command == 'DELETE' and path == '/api/backup/file':
+            self.store.backup_remove(query['path'])
+            return self.json({})
+        if command == 'GET' and path == '/api/backup/list':
+            return self.json(self.store.backup_list())
+        if command == 'GET' and path == '/api/backup/state':
+            return self.json(self.store.backup_state())
+        if command == 'POST' and path == '/api/backup/state':
+            self.store.save_backup_state(self.request_json())
             return self.json({})
         if command == 'GET' and path == '/api/folder/list':
             return self.json(self.store.folder_list())

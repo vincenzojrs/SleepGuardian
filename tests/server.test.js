@@ -900,3 +900,52 @@ test('in un archivio vuoto nessun allegato conta come già presente', () => with
   // Il prossimo inizio lo toglie: chi carica deve rimandarlo.
   assert.deepEqual((await call(server, 'GET', '/api/folder/have')).json.media, []);
 }));
+
+const backupState = async server => (await call(server, 'GET', '/api/backup/state')).json;
+
+test('la cartella del backup e il suo stato restano dopo un riavvio', () => withFolder(async (server, {folder, pick, data, options}) => {
+  assert.deepEqual(await backupState(server), {folder: null, state: {}});
+  const target = fs.realpathSync(tempDir());
+  fs.writeFileSync(pick, target);
+  await chooseBackup(server);
+  const state = {archive: 'a', valid: '2026-12-01T10:00:00.000Z'};
+  assert.equal((await call(server, 'POST', '/api/backup/state', {body: state})).status, 200);
+  await server.stop('SIGKILL');
+  await withServer(async again => {
+    assert.deepEqual(await backupState(again), {folder: target, state});
+    assert.equal((await call(again, 'PUT', backupFile(BLOCK), {body: DATA})).status, 200);
+    // Disco staccato: nessuna scrittura, e la cartella resta ricordata.
+    fs.renameSync(target, target + '-via');
+    assert.equal((await call(again, 'PUT', backupFile('latest'), {body: DATA})).json.code, 'NO_FOLDER');
+    assert.equal((await backupState(again)).folder, target);
+    // Al suo posto un collegamento, o poi la cartella sincronizzata: non si usa.
+    fs.symlinkSync(folder, target);
+    assert.equal((await call(again, 'PUT', backupFile('latest'), {body: DATA})).json.code, 'BAD_FOLDER');
+    fs.unlinkSync(target);
+    fs.renameSync(target + '-via', target);
+    fs.writeFileSync(pick, target);
+    await link(again);
+    assert.equal((await call(again, 'GET', backupFile('latest'))).json.code, 'BAD_FOLDER');
+  }, options);
+}));
+
+test('nel backup si elencano e si tolgono solo blocchi e manifesti', () => withFolder(async (server, {pick}) => {
+  const target = fs.realpathSync(tempDir()), outside = tempDir();
+  fs.writeFileSync(pick, target);
+  await chooseBackup(server);
+  const revision = 'revisions/' + 'a'.repeat(64);
+  for (const name of [BLOCK, revision, 'latest', 'archive.json']) await call(server, 'PUT', backupFile(name), {body: DATA});
+  fs.writeFileSync(path.join(target, 'foto.jpg'), 'x');
+  assert.deepEqual((await call(server, 'GET', '/api/backup/list')).json,
+    {revisions: [{name: 'a'.repeat(64), size: DATA.length}], blocks: [{name: path.basename(BLOCK), size: DATA.length}]});
+  for (const name of ['latest', 'archive.json', 'foto.jpg', '../fuori'])
+    assert.equal((await call(server, 'DELETE', backupFile(name))).status, 400, name);
+  for (const name of [BLOCK, revision]) assert.equal((await call(server, 'DELETE', backupFile(name))).status, 200);
+  assert.equal((await call(server, 'DELETE', backupFile(BLOCK))).status, 200);
+  assert.deepEqual(fs.readdirSync(target).filter(n => !['blocks', 'revisions'].includes(n)).sort(), ['archive.json', 'foto.jpg', 'latest']);
+  fs.writeFileSync(path.join(outside, 'a'.repeat(64)), 'x');
+  fs.rmSync(path.join(target, 'revisions'), {recursive: true});
+  fs.symlinkSync(outside, path.join(target, 'revisions'));
+  assert.equal((await call(server, 'DELETE', backupFile(revision))).status, 400);
+  assert.ok(fs.existsSync(path.join(outside, 'a'.repeat(64))));
+}));
