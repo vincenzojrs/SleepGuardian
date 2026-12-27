@@ -475,9 +475,13 @@ class Store:
         if not chosen:
             return {'folder': None}
         self.backup = chosen
-        with self.transaction() as db:
-            db.execute('UPDATE backup SET folder = ?', (str(chosen),))
         return self.backup_info()
+
+    def recall_backup(self):
+        """Torna alla cartella ricordata, se ce n'è una."""
+        folder = self.backup_state()['folder']
+        if folder:
+            self.backup = Path(folder)
 
     def backup_state(self):
         with self.transaction() as db:
@@ -493,18 +497,33 @@ class Store:
     def backup_list(self):
         root = self.root('backup')
 
-        def found(pattern, prefix):
-            return [{'name': p.name, 'size': p.stat().st_size} for p in sorted(root.glob(pattern))
-                    if not p.is_symlink() and FORMAT.fullmatch(prefix(p))]
-        return {'revisions': found('revisions/*', lambda p: 'revisions/' + p.name),
-                'blocks': found('blocks/*/*', lambda p: f'blocks/{p.parent.name}/{p.name}')}
+        # iterdir, non glob: un elenco che non si legge è un errore, mai un elenco vuoto.
+        def entries(folder):
+            if folder.is_symlink():
+                raise Refused(409, 'UNSAFE', 'Nel backup c\'è un collegamento simbolico: non si tocca niente.')
+            return sorted(folder.iterdir())
+        revisions = []
+        for path in entries(root / 'revisions'):
+            if FORMAT.fullmatch('revisions/' + path.name):
+                if path.is_symlink():
+                    raise Refused(409, 'UNSAFE', 'Nel backup c\'è un collegamento simbolico: non si tocca niente.')
+                revisions.append({'name': path.name, 'size': path.stat().st_size})
+        blocks = [{'name': path.name, 'size': path.stat().st_size}
+                  for folder in entries(root / 'blocks') if folder.is_dir()
+                  for path in entries(folder)
+                  if not path.is_symlink() and FORMAT.fullmatch(f'blocks/{folder.name}/{path.name}')]
+        return {'revisions': revisions, 'blocks': blocks}
 
-    def backup_remove(self, name):
+    def backup_remove(self, name, shown):
         # Intestazione e puntatore non si tolgono mai.
         if not name.startswith(('blocks/', 'revisions/')):
             raise ValueError('File che non si toglie.')
+        path = self.folder_path(name, 'backup')
+        # Si controlla sul percorso già composto: una scelta arrivata dopo non lo sposta.
+        if not shown or Path(shown) not in path.parents:
+            raise Refused(409, 'CONFLICT', 'La cartella del backup è cambiata dopo l\'anteprima.')
         try:
-            self.folder_path(name, 'backup').unlink()
+            path.unlink()
         except FileNotFoundError:
             pass
 
@@ -589,6 +608,10 @@ class Store:
         finally:
             if os.path.exists(temporary.name):
                 os.unlink(temporary.name)
+        # Il puntatore si scrive per ultimo: solo una copia arrivata in fondo fa ricordare la cartella.
+        if kind == 'backup' and name == 'latest':
+            with self.transaction() as db:
+                db.execute('UPDATE backup SET folder = ?', (str(path.parent),))
         if not kind and name.startswith('blocks/'):
             with self.transaction() as db:
                 db.execute('INSERT OR REPLACE INTO folder_blocks VALUES (?, ?)', (path.name, size))
@@ -832,7 +855,11 @@ class Handler(BaseHTTPRequestHandler):
             self.store.folder_write(query['path'], self.body(), 'backup')
             return self.json({})
         if command == 'DELETE' and path == '/api/backup/file':
-            self.store.backup_remove(query['path'])
+            self.store.backup_remove(query['path'], query.get('folder'))
+            return self.json({})
+        if command == 'POST' and path == '/api/backup/recall':
+            self.request_json()
+            self.store.recall_backup()
             return self.json({})
         if command == 'GET' and path == '/api/backup/list':
             return self.json(self.store.backup_list())

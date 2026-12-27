@@ -289,6 +289,18 @@ test('un backup fatto dopo l\'anteprima ferma la conferma', async t => {
   assert.deepEqual(io.removed, []);
 });
 
+test('se l\'ultima versione non è tra quelle elencate non si toglie niente', async t => {
+  const data = source(), keys = await S.createKeys(), io = disk();
+  const made = await monthly(t, data, keys, io, DATES);
+  for (const gone of [[made[2]], made]) {
+    const copy = disk();
+    for (const [path, bytes] of io.files) copy.files.set(path, bytes);
+    for (const name of gone) copy.files.delete('revisions/' + name);
+    await assert.rejects(clean(copy, keys), code('UNSAFE'));
+    assert.deepEqual(copy.removed, []);
+  }
+});
+
 test('la cartella di un altro archivio non si pulisce', async () => {
   const data = source(), keys = await S.createKeys(), other = await S.createKeys(), io = disk();
   await backup(data, keys, io);

@@ -430,7 +430,8 @@ export function createArchive(backend){
  const record=async(id,patch)=>{
   const old=await stateOf(id),next={...old,...patch,archive:id};
   // Un backup più vecchio, riletto dopo, non fa tornare indietro l'ultimo valido.
-  if(patch.valid){next.valid=old.valid>patch.valid?old.valid:patch.valid;next.since=old.since<patch.valid?old.since:patch.valid;}
+  // Una data nel futuro viene da un orologio sbagliato: non si conserva.
+  if(patch.valid){next.valid=old.valid>patch.valid&&Date.parse(old.valid)<=Date.now()?old.valid:patch.valid;next.since=old.since<patch.valid?old.since:patch.valid;}
   await backend.saveBackupState(next);
  };
  const ours=async(read,header)=>{
@@ -439,10 +440,13 @@ export function createArchive(backend){
   return !!found&&!!header&&found.id===header.id&&found.key===header.key;
  };
  const target=keys=>backups.folderTarget(backend.backup,keys);
+ // Una cartella scelta e poi lasciata perdere non prende il posto di quella ricordata.
+ const recall=()=>backend.backup.recall();
  const backup={
   header:backend.keys,
   connect:header=>writing(()=>backend.setKeys(header)),
   choose:backend.backup&&(()=>writing(backend.backup.choose)),info:backend.backup?.info,
+  recall:backend.backup&&(()=>writing(recall)),
   estimate:()=>backups.estimate(backend),
   async state(){
    const state=await stateOf((await backend.keys())?.id);
@@ -459,6 +463,7 @@ export function createArchive(backend){
    const same=async()=>{if(folder&&(await backend.backup.info()).folder!==folder)throw fail('CONFLICT','La cartella del backup è cambiata nel frattempo: ricomincia.');};
    await record(id,{last:{at,outcome:'running'}});
    try{
+    if(remembered&&!sink)await recall();
     await same();
     // Un disco staccato può lasciare al suo posto una cartella vuota: lì non si scrive.
     if(remembered&&!await ours(backend.backup.read,keys.header))
@@ -478,21 +483,33 @@ export function createArchive(backend){
     }
     return found;
    }catch(e){
-    await record(id,{last:{at,outcome:e.name==='AbortError'?'stopped':'error',message:e.message}}).catch(()=>{});
+    const stopped=e.name==='AbortError';
+    await record(id,{last:{at,outcome:stopped?'stopped':'error',...(!stopped&&{message:e.message})}}).catch(()=>{});
     throw e;
    }
   }),
   // Rilegge ogni file di un backup: source è lo ZIP, senza è la cartella ricordata. test: la prova trimestrale.
   verify:(master,source,{test,...options}={})=>writing(async()=>{
    const header=await backend.keys(),from=source??backend.backup;
+   if(!source)await recall();
    if(!await ours(from.read,header))throw fail('OTHER_ARCHIVE','Non è un backup di questo archivio.');
    const found=await backups.verify(from,master,options),{last}=await stateOf(header.id);
    await record(header.id,{valid:found.created,...(test&&{tested:new Date().toISOString()}),
     ...(last?.outcome==='unverified'&&found.created>=last.at&&{last:{at:last.at,outcome:'ok'}})});
    return found;
   }),
-  cleanupPreview:(keys,options)=>writing(async()=>backups.cleanupPreview(await target(keys),keys,options)),
-  cleanup:(keys,shown,options)=>writing(async()=>backups.cleanup(await target(keys),keys,shown,options)),
+  cleanupPreview:(keys,options)=>writing(async()=>{
+   await recall();
+   const {folder}=await backend.backup.info();
+   return {...await backups.cleanupPreview(await target(keys),keys,options),folder};
+  }),
+  // Si toglie solo nella cartella mostrata: il server rifiuta se intanto ne è stata scelta un'altra.
+  cleanup:(keys,shown,options)=>writing(async()=>{
+   await recall();
+   if((await backend.backup.info()).folder!==shown.folder)throw fail('CONFLICT','La cartella del backup è cambiata dopo l\'anteprima.');
+   const found=await target(keys);
+   return backups.cleanup({...found,remove:path=>found.remove(path,shown.folder)},keys,shown,options);
+  }),
   versions:(master,source)=>backups.versions(source,master),
   restore:(header,master,source,name,options)=>writing(()=>backups.restore(backend,{header,master},source,name,options))
  };

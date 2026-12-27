@@ -909,6 +909,16 @@ test('la cartella del backup e il suo stato restano dopo un riavvio', () => with
   fs.writeFileSync(pick, target);
   await chooseBackup(server);
   const state = {archive: 'a', valid: '2026-12-01T10:00:00.000Z'};
+  // Si ricorda solo una cartella in cui un backup è arrivato in fondo.
+  assert.equal((await backupState(server)).folder, null);
+  await call(server, 'PUT', backupFile('latest'), {body: DATA});
+  // Sceglierne un'altra e lasciar perdere non fa dimenticare quella buona.
+  fs.writeFileSync(pick, tempDir());
+  await chooseBackup(server);
+  assert.equal((await backupState(server)).folder, target);
+  assert.equal((await call(server, 'POST', '/api/backup/recall', {body: {}})).status, 200);
+  assert.equal((await call(server, 'GET', '/api/backup')).json.folder, target);
+  fs.writeFileSync(pick, target);
   assert.equal((await call(server, 'POST', '/api/backup/state', {body: state})).status, 200);
   await server.stop('SIGKILL');
   await withServer(async again => {
@@ -940,12 +950,27 @@ test('nel backup si elencano e si tolgono solo blocchi e manifesti', () => withF
     {revisions: [{name: 'a'.repeat(64), size: DATA.length}], blocks: [{name: path.basename(BLOCK), size: DATA.length}]});
   for (const name of ['latest', 'archive.json', 'foto.jpg', '../fuori'])
     assert.equal((await call(server, 'DELETE', backupFile(name))).status, 400, name);
-  for (const name of [BLOCK, revision]) assert.equal((await call(server, 'DELETE', backupFile(name))).status, 200);
-  assert.equal((await call(server, 'DELETE', backupFile(BLOCK))).status, 200);
+  const from = name => backupFile(name) + '&folder=' + encodeURIComponent(target);
+  // La cartella dell'anteprima non è più quella scelta: non si toglie.
+  assert.equal((await call(server, 'DELETE', backupFile(BLOCK) + '&folder=/altrove')).json.code, 'CONFLICT');
+  for (const name of [BLOCK, revision]) assert.equal((await call(server, 'DELETE', from(name))).status, 200);
+  assert.equal((await call(server, 'DELETE', from(BLOCK))).status, 200);
+  // Un elenco che non si legge è un errore, mai un elenco vuoto.
+  const listed = async () => (await call(server, 'GET', '/api/backup/list')).status;
+  const kept = path.join(target, 'revisions');
+  fs.chmodSync(kept, 0);
+  assert.notEqual(await listed(), 200);
+  fs.chmodSync(kept, 0o755);
+  fs.symlinkSync(path.join(target, 'latest'), path.join(kept, 'b'.repeat(64)));
+  assert.notEqual(await listed(), 200);
+  fs.unlinkSync(path.join(kept, 'b'.repeat(64)));
+  fs.renameSync(kept, kept + '-via');
+  assert.notEqual(await listed(), 200);
+  fs.renameSync(kept + '-via', kept);
   assert.deepEqual(fs.readdirSync(target).filter(n => !['blocks', 'revisions'].includes(n)).sort(), ['archive.json', 'foto.jpg', 'latest']);
   fs.writeFileSync(path.join(outside, 'a'.repeat(64)), 'x');
   fs.rmSync(path.join(target, 'revisions'), {recursive: true});
   fs.symlinkSync(outside, path.join(target, 'revisions'));
-  assert.equal((await call(server, 'DELETE', backupFile(revision))).status, 400);
+  assert.equal((await call(server, 'DELETE', from(revision))).status, 400);
   assert.ok(fs.existsSync(path.join(outside, 'a'.repeat(64))));
 }));

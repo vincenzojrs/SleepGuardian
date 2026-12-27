@@ -87,7 +87,7 @@ export async function createBackupPanel({archive,busy,done,failed}){
    'Il ripristino vale solo per un archivio vuoto: per provarlo usa un altro profilo del browser, o sul Mac un\'altra cartella dati (--data-dir).'
   ].filter(Boolean).join(' '));
   actions(button('Crea backup',()=>start()),
-   last?.outcome==='unverified'&&pick('backup-check','Controlla il file scaricato',false,check),
+   !toFolder&&header&&pick('backup-check','Controlla il file scaricato',false,check),
    toFolder&&folder&&header&&button('Pulisci il backup',()=>withDeviceKey(preview)),
    header&&(valid||tested||since)&&button('Prova il recupero',prove));
  }
@@ -142,6 +142,7 @@ export async function createBackupPanel({archive,busy,done,failed}){
     const {folder}=await archive.backup.state();
     if(!folder)return start();
     target=folder;
+    await archive.backup.recall();
     try{await archive.backup.info();}
     catch(e){clear();say(e.code==='NO_FOLDER'?'Collega il disco del backup, poi riprova.':e.message);return actions(button('Riprova',()=>start(true)),button('Scegli un\'altra cartella',()=>start()),back());}
     clear();say('Backup nella cartella di sempre.');
@@ -293,7 +294,11 @@ export async function createBackupPanel({archive,busy,done,failed}){
   }catch(e){stopped(e);}
  }
 
- $('backup-reminder').querySelector('button').onclick=()=>start(true);
+ // Un doppio clic non avvia due backup.
+ $('backup-reminder').querySelector('button').onclick=async({target:pressed})=>{
+  pressed.disabled=true;
+  try{await start(true);}finally{if(!worker)pressed.disabled=false;}
+ };
  // La pagina può restare aperta per giorni.
  setInterval(remind,60000);
  document.addEventListener('visibilitychange',remind);

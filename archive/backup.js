@@ -145,6 +145,10 @@ export async function cleanupPreview(target,{header,master},{signal}={}){
  if(!other||other.id!==header.id||other.key!==header.key)
   throw fail('OTHER_ARCHIVE','Qui non c\'è il backup di questo archivio: non viene toccato niente.');
  const {revisions,blocks}=await target.list();
+ // Il puntatore dice che cosa ci deve essere: se manca, l'elenco non è completo e tutto sembrerebbe inutilizzato.
+ const latest=text(await target.read('latest')??new Uint8Array()).trim();
+ if(!revisions.some(r=>r.name===latest))
+  throw fail('UNSAFE','Nel backup manca l\'ultima versione, o il suo elenco non si legge: non si toglie niente.');
  const versions=[];
  for(const {name,size} of revisions){
   signal?.throwIfAborted();
@@ -161,7 +165,6 @@ export async function cleanupPreview(target,{header,master},{signal}={}){
   }
   versions.push({name,size,used,whole,created:version.manifest.created});
  }
- const latest=text(await target.read('latest')??new Uint8Array()).trim();
  const kept=retained(versions,latest);
  const used=new Set(versions.filter(v=>kept.has(v.name)).flatMap(v=>v.used));
  const unused=blocks.filter(b=>!used.has(b.name));

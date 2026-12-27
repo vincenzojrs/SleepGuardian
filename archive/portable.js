@@ -31,6 +31,7 @@ export function openPortable({dataDir,docker}){
   // La cartella del backup, scelta ogni volta.
   backup:{
    choose:()=>json('POST','/api/backup/choose',{}),
+   recall:()=>json('POST','/api/backup/recall',{}),
    info:()=>json('GET','/api/backup'),
    read:async path=>{
     try{return new Uint8Array(await (await api('GET','/api/backup/file?'+new URLSearchParams({path}))).arrayBuffer());}
@@ -39,7 +40,7 @@ export function openPortable({dataDir,docker}){
    write:(path,bytes)=>api('PUT','/api/backup/file?'+new URLSearchParams({path}),bytes),
    empty:async()=>(await json('GET','/api/backup')).empty,
    list:()=>json('GET','/api/backup/list'),
-   remove:path=>api('DELETE','/api/backup/file?'+new URLSearchParams({path}))
+   remove:(path,folder)=>api('DELETE','/api/backup/file?'+new URLSearchParams({path,folder}))
   },
   // Lo stato del backup, con la cartella ricordata dal server (ADR 0012).
   backupState:async()=>{const {folder,state}=await json('GET','/api/backup/state');return {...state,folder};},

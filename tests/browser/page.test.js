@@ -88,12 +88,14 @@ for (const name of Object.keys(BACKENDS)) test(`${name}: import dalla cartella, 
     await page.goto(env.origin + '/app/');
     await page.locator('#nights tbody tr').first().waitFor();
     assert.deepEqual(await rows(page), grown);
+    // I riquadri si leggono dopo la tabella: si guarda a pagina pronta.
+    await page.locator('#folder:enabled').waitFor();
     const reads = await page.evaluate(() => window.reads);
     assert.equal(reads.blobs, 0);
     assert.equal(reads.workers, 0);
     // Oltre ai file dell'app, solo stato, catalogo e risultati salvati: nessun originale.
     assert.deepEqual([...new Set(requests.filter(r => r.includes('/api/')))].sort(),
-      name === 'browser' ? ['GET /api/status'] : ['GET /api/catalog', 'GET /api/excluded', 'GET /api/folder', 'GET /api/glasgow', 'GET /api/polar', 'GET /api/status']);
+      name === 'browser' ? ['GET /api/status'] : ['GET /api/backup/state', 'GET /api/catalog', 'GET /api/excluded', 'GET /api/folder', 'GET /api/glasgow', 'GET /api/polar', 'GET /api/status']);
     assert.ok(requests.every(r => r.startsWith('GET ')));
     if (name === 'browser') {
       assert.ok(reads.stores.includes('catalog'));
