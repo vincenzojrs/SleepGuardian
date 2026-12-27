@@ -30,6 +30,7 @@ async function startCloud(env = {}) {
     async stop() { await server(); remove(); },
     // Come il proprietario che cambia il segreto: stessi dati, variabili nuove.
     async restart(env) { await server(); await start(env); },
+    async sql(command) { await wranglerAsync(['d1', 'execute', 'DB', '--local', '--persist-to', dir, '--command', command]); },
     async r2put(name, bytes) {
       const file = path.join(dir, 'upload');
       fs.writeFileSync(file, bytes);

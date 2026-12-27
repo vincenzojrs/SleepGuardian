@@ -10,14 +10,16 @@ const actions=(...elements)=>$('actions').replaceChildren(...elements);
 const item=text=>{const found=document.createElement('li');found.textContent=text;return found;};
 
 // Senza sessione (scaduta o revocata) non resta a schermo nulla di ciò che si era letto.
+let visit=0;
 function signedOut(message=''){
+ visit++;
  actions();$('nights').replaceChildren();$('devices').replaceChildren();
  $('inside').hidden=true;$('login').hidden=false;
  say(message);
 }
 
 async function request(path,options){
- const response=await fetch(path,options);
+ const response=await fetch(path,options).catch(()=>{throw Error('Il server non risponde: riprova.');});
  if(response.status===401){
   signedOut('L\'accesso è scaduto o è stato revocato.');
   throw Error($('status').textContent);
@@ -36,9 +38,12 @@ const source={async read(path){
  return new Uint8Array(await response.arrayBuffer());
 }};
 
+// Ogni uscita cambia visit: una lettura partita prima non scrive più nella pagina.
 async function show(master){
+ const started=visit;
  const archive=await openPublished(source,master);
  const nights=await archive.listNights();
+ if(started!==visit)return;
  $('nights').replaceChildren(...nights.map(night=>item(night.key)));
  actions();say('');
 }
@@ -55,12 +60,19 @@ function row(device){
 }
 
 async function refresh(){
+ const started=visit;
  $('login').hidden=true;$('inside').hidden=false;
- $('devices').replaceChildren(...(await (await request('/api/devices')).json()).map(row));
+ const response=await request('/api/devices');
+ if(!response.ok)throw Error('Il server non risponde: riprova.');
+ const devices=await response.json();
+ if(started!==visit)return;
+ $('devices').replaceChildren(...devices.map(row));
  const found=await source.read('archive.json');
+ if(started!==visit)return;
  if(!found){say('Sul server non c\'è ancora una copia cifrata.');return;}
  const header=JSON.parse(new TextDecoder().decode(found));
  const master=await loadKey(header.id);
+ if(started!==visit)return;
  if(master)await show(master);
  else askKey({say,actions,prefix:'remote',header,opened:show,cancel:''});
 }
@@ -86,6 +98,7 @@ $('refresh').onclick=run(refresh);
 
 // All'apertura: con una sessione valida si entra senza chiedere di nuovo la passkey.
 run(async()=>{
- if((await fetch('/api/devices')).ok)await refresh();
- else signedOut();
+ const response=await fetch('/api/devices').catch(()=>null);
+ if(response?.ok)await refresh();
+ else signedOut(response?.status===401?'':'Il server non risponde: riprova.');
 })();

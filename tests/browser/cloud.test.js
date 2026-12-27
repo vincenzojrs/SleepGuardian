@@ -224,3 +224,59 @@ test('non si revoca senza sessione, né un dispositivo che non c\'è', async () 
     await page.context().close();
   }
 });
+
+test('una sfida scaduta è rifiutata', async () => {
+  await cloud.restart({SETUP_CODE: SETUP_CODE = newCode()});
+  const page = await device();
+  try {
+    assert.equal((await register(page, 'Lento')).status, 200);
+    const response = await asserted(page, (await post(page, '/api/login/options', {})).body);
+    await cloud.sql('UPDATE challenges SET expires=1');
+    assert.equal((await post(page, '/api/login/verify', {response})).status, 403);
+  } finally {
+    await page.context().close();
+  }
+});
+
+test('una lettura ancora in corso non riscrive la pagina di chi è uscito', async () => {
+  await cloud.restart({SETUP_CODE: SETUP_CODE = newCode()});
+  const {recovery} = await seed((name, bytes) => cloud.r2put(name, bytes));
+  const page = await enter('Lontano');
+  try {
+    await unlockWith(page, recovery);
+    await page.waitForSelector('#nights li');
+    for (const held of ['**/api/archive/blocks/**', '**/api/devices']) {
+      let release, arrived;
+      const waiting = new Promise(resolve => { arrived = resolve; }), gate = new Promise(resolve => { release = resolve; });
+      // La risposta è quella data quando la sessione c'era ancora: arriva solo dopo l'uscita.
+      await page.route(held, async route => { const response = await route.fetch(); arrived(); await gate; await route.fulfill({response}); });
+      await page.click('#refresh');
+      await waiting;
+      await page.click('#logout');
+      await page.waitForSelector('#login:not([hidden])');
+      release();
+      await page.waitForTimeout(1000);
+      assert.equal(await page.locator('#nights li, #devices li').count(), 0, held);
+      await page.unroute(held);
+      await page.click('#sign-in');
+      await page.waitForSelector('#nights li');
+    }
+  } finally {
+    await page.context().close();
+  }
+});
+
+test('se il server non risponde la pagina lo dice e lascia i comandi', async () => {
+  const page = await device();
+  try {
+    for (const answer of [route => route.abort(), route => route.fulfill({status: 500})]) {
+      await page.route('**/api/devices', answer);
+      await page.goto(cloud.url + '/');
+      await page.waitForSelector('#login:not([hidden])');
+      await page.waitForFunction(() => document.querySelector('#status').textContent === 'Il server non risponde: riprova.');
+      await page.unroute('**/api/devices');
+    }
+  } finally {
+    await page.context().close();
+  }
+});
