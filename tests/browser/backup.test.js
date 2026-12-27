@@ -690,3 +690,21 @@ test('un tentativo interrotto si dice, lo stato di un altro archivio no, un back
     await a.page.locator('#backup-check').waitFor();
   } finally { await a.close(); }
 });
+
+test('se il server non risponde subito dopo il clic restano i comandi per riprovare', async () => {
+  const a = await mac();
+  try {
+    await seed(a.page);
+    await a.reload();
+    a.choose();
+    await press(a, 'Crea backup');
+    await says(a, '#backup-status', 'Spazio richiesto');
+    await a.page.route('**/api/folder', route => route.abort());
+    await press(a, 'Avvia il backup');
+    await says(a, '#backup-status', 'non risponde');
+    await a.page.unroute('**/api/folder');
+    await press(a, 'Chiudi');
+    await press(a, 'Crea backup');
+    await says(a, '#backup-status', 'Spazio richiesto');
+  } finally { await a.close(); }
+});

@@ -172,10 +172,12 @@ export async function createBackupPanel({archive,busy,done,failed}){
  // La chiave dell'archivio: quella che c'è, da riscrivere se manca su questo dispositivo, o una nuova.
  async function withKey(remembered){
   clear();
-  const header=await archive.backup.header();
-  if(!header)return newKey({say,actions,prefix:'backup',cancel:back(),async confirmed(created){await archive.backup.connect(created);await create(created);}});
-  if(await loadKey(header.id))return create(header,remembered);
-  askKey({say,actions,prefix:'backup',header,cancel:back(),opened:()=>create(header,remembered)});
+  try{
+   const header=await archive.backup.header();
+   if(!header)return await newKey({say,actions,prefix:'backup',cancel:back(),async confirmed(created){await archive.backup.connect(created);await create(created);}});
+   if(await loadKey(header.id))return await create(header,remembered);
+   askKey({say,actions,prefix:'backup',header,cancel:back(),opened:()=>create(header,remembered)});
+  }catch(e){stopped(e);}
  }
 
  // Un'azione sul backup che c'è: con la chiave del dispositivo, o riscritta.
