@@ -10,7 +10,7 @@ const actions=(...elements)=>$('actions').replaceChildren(...elements);
 const item=text=>{const found=document.createElement('li');found.textContent=text;return found;};
 
 // Senza sessione (scaduta o revocata) non resta a schermo nulla di ciò che si era letto.
-let visit=0;
+let visit=0,reading=0;
 function signedOut(message=''){
  visit++;
  actions();$('nights').replaceChildren();$('devices').replaceChildren();
@@ -49,7 +49,7 @@ async function show(master){
  const nights=await archive.listNights();
  if(started!==visit)return;
  $('nights').replaceChildren(...nights.map(night=>item(night.key)));
- actions();say('');
+ actions();
 }
 
 const day=ms=>new Date(ms).toLocaleDateString('it-IT');
@@ -66,20 +66,24 @@ function row(device){
 async function refresh(){
  // La visita cambia solo entrando dalla pagina di accesso: un aggiornamento non scarta le azioni in corso.
  const started=$('login').hidden?visit:++visit;
+ // Conta solo l'ultimo aggiornamento: uno precedente, arrivato dopo, non riscrive nulla.
+ const mine=++reading,stale=()=>started!==visit||mine!==reading;
+ // Si pulisce qui e non alla fine: un errore arrivato intanto da un'altra azione resta a schermo.
+ say('');
  $('login').hidden=true;$('inside').hidden=false;
  const response=await request('/api/devices');
  if(!response.ok)throw Error('Il server non risponde: riprova.');
  const devices=await response.json();
- if(started!==visit)return;
+ if(stale())return;
  $('devices').replaceChildren(...devices.map(row));
  const found=await source.read('archive.json');
- if(started!==visit)return;
+ if(stale())return;
  if(!found){say('Sul server non c\'è ancora una copia cifrata.');return;}
  const header=JSON.parse(new TextDecoder().decode(found));
  const master=await loadKey(header.id);
- if(started!==visit)return;
+ if(stale())return;
  if(master)await show(master);
- else askKey({say,actions,prefix:'remote',header,opened:show,cancel:''});
+ else askKey({say,actions,prefix:'remote',header,opened:master=>{say('');return show(master);},cancel:''});
 }
 
 const run=task=>async()=>{try{await task();}catch(e){say(e.message);}};

@@ -349,3 +349,65 @@ test('aggiornare mentre una revoca è in corso non ne fa perdere l\'esito', asyn
     await page.context().close();
   }
 });
+
+// Trattiene la prima risposta a un indirizzo, presa subito dal server, finché non si chiama release().
+async function hold(page, url) {
+  let release, arrived, first = true;
+  const waiting = new Promise(resolve => { arrived = resolve; }), gate = new Promise(resolve => { release = resolve; });
+  await page.route(url, async route => {
+    if (!first) return route.continue();
+    first = false;
+    const response = await route.fetch();
+    arrived();
+    await gate;
+    await route.fulfill({response});
+  });
+  return {waiting, release};
+}
+
+test('un elenco vecchio dei dispositivi non copre quello nuovo', async () => {
+  await cloud.restart({SETUP_CODE: SETUP_CODE = newCode()});
+  const page = await enter('Ordine');
+  try {
+    await page.waitForSelector('#devices li');
+    await cloud.sql("INSERT INTO devices(id,public_key,counter,name,created) VALUES('smarrito',x'00',0,'Smarrito',1)");
+    await page.click('#refresh');
+    const row = page.locator('#devices li', {hasText: 'Smarrito'});
+    await row.waitFor();
+    page.on('dialog', dialog => dialog.accept());
+    const old = await hold(page, '**/api/devices');
+    await page.click('#refresh');
+    await old.waiting;
+    await row.locator('button').click();
+    await row.filter({hasText: 'revocato'}).waitFor();
+    old.release();
+    await page.waitForTimeout(1000);
+    assert.match(await row.textContent(), /revocato/);
+    assert.equal(await row.locator('button').count(), 0);
+  } finally {
+    await page.context().close();
+  }
+});
+
+test('il messaggio di una revoca fallita resta quando l\'aggiornamento finisce dopo', async () => {
+  await cloud.restart({SETUP_CODE: SETUP_CODE = newCode()});
+  const {recovery} = await seed((name, bytes) => cloud.r2put(name, bytes));
+  const page = await enter('Avviso');
+  try {
+    await unlockWith(page, recovery);
+    await page.waitForSelector('#nights li');
+    assert.equal(await page.locator('#status').textContent(), '');
+    page.on('dialog', dialog => dialog.accept());
+    await page.route('**/api/devices/*/revoke', route => route.fulfill({status: 500}));
+    const reading = await hold(page, '**/api/archive/blocks/**');
+    await page.click('#refresh');
+    await reading.waiting;
+    await page.locator('#devices li', {hasText: 'questo dispositivo'}).locator('button').click();
+    await page.waitForFunction(() => document.querySelector('#status').textContent !== '');
+    reading.release();
+    await page.waitForTimeout(1000);
+    assert.equal(await page.locator('#status').textContent(), 'Il server non risponde: riprova.');
+  } finally {
+    await page.context().close();
+  }
+});
