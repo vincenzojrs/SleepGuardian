@@ -1197,3 +1197,44 @@ test('senza "Salva con nome" oltre due milioni di righe non si scarica', () => w
   await sensor.getByRole('button', {name: 'CSV del segnale intero: EMG massetere'}).click();
   await sensor.locator('.export [role=status]').filter({hasText: 'Chrome o Edge'}).waitFor();
 }));
+
+test('le etichette lunghe dell\'asse restano dentro il grafico, segno compreso', () => withNights('browser', async page => {
+  const cut = await page.evaluate(async () => {
+    const {createPlot} = await import('/app/plot.js'), found = [], fill = CanvasRenderingContext2D.prototype.fillText;
+    CanvasRenderingContext2D.prototype.fillText = function (text, x, y, max) {
+      // A destra di x il testo si stringe fino a max: senza, esce a sinistra.
+      if (this.textAlign === 'right' && Math.min(this.measureText(text).width, max ?? Infinity) > x) found.push(text);
+      return fill.apply(this, arguments);
+    };
+    const plot = createPlot({});
+    document.body.append(plot.element);
+    plot.show({start: 0, end: 1000, events: [], notes: [], window: {lo: -1100, hi: 900.5, segments: []}});
+    CanvasRenderingContext2D.prototype.fillText = fill;
+    plot.element.remove();
+    return found;
+  });
+  assert.deepEqual(cut, []);
+}));
+
+// Aspetta un pixel del canvas nel colore che ha ora l'elemento indicato.
+const painted = (page, canvas, probe, property) => page.waitForFunction(([canvas, probe, property]) => {
+  const c = document.querySelector(canvas), [r, g, b] = getComputedStyle(document.querySelector(probe))[property].match(/\d+/g).map(Number);
+  const {data} = c.getContext('2d').getImageData(0, 0, c.width, c.height);
+  for (let i = 0; i < data.length; i += 4) if (data[i] === r && data[i + 1] === g && data[i + 2] === b && data[i + 3] === 255) return true;
+  return false;
+}, [canvas, probe, property], {timeout: 5000});
+
+test('al cambio di tema i grafici della notte e dell\'andamento si ridisegnano', () => withNights('browser', async page => {
+  await openNight(page, '2026-12-20');
+  await page.evaluate(() => {
+    const probe = document.createElement('i');
+    probe.id = 'curve-colour';
+    probe.style.color = 'var(--curve)';
+    document.body.append(probe);
+  });
+  await page.emulateMedia({colorScheme: 'dark'});
+  await painted(page, '.signal[data-signal="Flow.40ms"] canvas', '#curve-colour', 'color');
+  await page.locator('#night-close').click();
+  await page.locator('#chart canvas').scrollIntoViewIfNeeded();
+  await painted(page, '#chart canvas', '#metrics input:checked + .swatch', 'backgroundColor');
+}));

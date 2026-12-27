@@ -12,7 +12,7 @@ function curves(ctx,{view:{window,overlay},xOf,width,css,top,base}){
  const pad=lo===hi?1:(hi-lo)*.08,min=lo-pad,max=hi+pad,y=v=>base-(v-min)/(max-min)*(base-top);
  if(lo!==null){
   ctx.textAlign='right';
-  for(let i=0;i<5;i++){const v=min+(max-min)*i/4;ctx.fillStyle=css.color;ctx.fillText(number(v),LEFT-6,y(v)+4);ctx.fillStyle=css.getPropertyValue('--line');ctx.fillRect(LEFT,y(v),width,1);}
+  for(let i=0;i<5;i++){const v=min+(max-min)*i/4;ctx.fillStyle=css.color;ctx.fillText(number(v),LEFT-6,y(v)+4,LEFT-6);ctx.fillStyle=css.getPropertyValue('--line');ctx.fillRect(LEFT,y(v),width,1);}
  }
  ctx.beginPath();ctx.rect(LEFT,top,width,base-top);ctx.clip();
  const curve=({extremes,segments},color)=>{
