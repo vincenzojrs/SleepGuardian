@@ -79,11 +79,11 @@ Il comando conta a parte le differenze volute su fascia senza contatto, ora ripe
 
 Secondo tempo: si migra una copia dell'archivio della v1 portatile in un archivio 2.0 vuoto.
 
-1. **Contare nella v1**, mentre è aperta. La riga di stato dice quante notti ci sono. Il resto si conta con questo comando, che stampa solo numeri:
+1. **Contare nella v1**, mentre è aperta. Se la v1 è in sola lettura, premi "Proton Drive is synchronized · enable editing" e aspetta che finisca: solo così salva Glasgow e medie, e più avanti "Save and close" si può premere. La riga di stato dice quante notti ci sono. Il resto si conta con questo comando, che a schermo stampa solo numeri e scrive le date delle notti cancellate in `~/v1-notti-cancellate.txt`, da non condividere:
 
 ```sh
 python3 - <<'PY'
-import json, urllib.request
+import json, os, urllib.request
 def read(store):
     request = urllib.request.Request('http://127.0.0.1:8765/api/records/' + store, headers={'X-BPG-Local': '1'})
     return json.load(urllib.request.urlopen(request))
@@ -92,15 +92,20 @@ polar = sum(1 for r in external if r.get('polar'))
 print('Note:', len(notes), '- allegati:', sum(len(n.get('media') or []) for n in notes))
 print('Registrazioni Polar:', polar, '- altri canali:', len(external) - polar)
 print('Notti cancellate:', len(deleted))
+with open(os.path.expanduser('~/v1-notti-cancellate.txt'), 'w') as out:
+    out.writelines(sorted(r['id'] + '\n' for r in deleted))
 PY
 ```
 
-2. Nella v1 premi "Save and close" e aspetta che il cloud finisca. Fino al passo 6 non usare più la v1.
+2. Nella v1 premi "Save and close" e aspetta che il cloud finisca. Fino al passo 6 non usare più la v1. Non premere "Allow reimport" in "Manage deleted nights": un clic toglie il blocco senza chiedere conferma.
 3. Copia la cartella sincronizzata (quella con `latest.json`) in `~/copia-v1`. Poi calcola le impronte dell'originale, mettendo il suo percorso al posto di quello tra virgolette:
 
 ```sh
 (cd "percorso della cartella sincronizzata" && find . -type f ! -name .DS_Store -exec shasum -a 256 {} + | sort > ~/v1-prima.txt)
+wc -l < ~/v1-prima.txt
 ```
+
+Il numero deve essere maggiore di zero e il comando non deve mostrare errori: altrimenti i file non sono stati letti (per esempio non ancora scaricati dal cloud) e il controllo del passo 6 non vale.
 
 4. Chiudi il server della 2.0 e avviane uno con un archivio **vuoto**, poi apri `http://localhost:8766/app/` e scegli `~/copia-v1` come cartella sincronizzata della v1:
 
@@ -108,13 +113,14 @@ PY
 python3 local/server.py --data-dir ~/SleepGuardian-migrazione
 ```
 
-5. Leggi l'anteprima. Se tutto torna, "Conferma la migrazione".
+5. Leggi l'anteprima. Se tutto torna, "Conferma la migrazione"; se no, premi "Annulla" senza chiudere la scheda, altrimenti la copia temporanea resta nel browser.
 
 | Controllo nell'anteprima | Riuscito se |
 |---|---|
 | Notti, note, allegati, registrazioni Polar, altri canali | Stessi numeri del passo 1 |
-| Notti cancellate | Tante quante al passo 1, e sono quelle |
+| Notti cancellate | Le stesse di `~/v1-notti-cancellate.txt` |
 | "Non convertito" | Nessuna riga, o ogni riga spiegata |
+| "Notti confrontate con Glasgow e medie salvate dalla v1" | All'incirca le notti con segnali. Se sono poche, o compare "nessun confronto", la riga seguente non prova niente |
 | "Diverso dalla v1", o una notte che non c'è | Nessuna riga |
 
 Dopo la conferma l'anteprima non dice tutto: apri a mano tre note con allegato (titolo, testo, orario, file che si apre), la notte più vecchia, la più recente e una registrazione Polar con il suo scarto. Una notte cancellata non deve comparire.
@@ -126,4 +132,4 @@ Dopo la conferma l'anteprima non dice tutto: apri a mano tre note con allegato (
 diff ~/v1-prima.txt ~/v1-dopo.txt && echo "Nessun cambiamento"
 ```
 
-7. Riporta solo i conteggi e l'esito dei controlli. A prova finita puoi eliminare `~/copia-sd`, `~/copia-polar`, `~/copia-v1`, `~/SleepGuardian-parita`, `~/SleepGuardian-migrazione`, `~/v1-prima.txt`, `~/v1-dopo.txt` e il file del dettaglio: contengono dati sanitari. Il backup della v1 si conserva.
+7. Riporta solo i conteggi e l'esito dei controlli. A prova finita puoi eliminare `~/copia-sd`, `~/copia-polar`, `~/copia-v1`, `~/SleepGuardian-parita`, `~/SleepGuardian-migrazione`, `~/v1-prima.txt`, `~/v1-dopo.txt`, `~/v1-notti-cancellate.txt`, il file del dettaglio, i CSV esportati e il backup e l'archivio ripristinato della sezione 2: contengono dati sanitari. Il backup della v1 si conserva.
