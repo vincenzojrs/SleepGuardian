@@ -228,7 +228,7 @@ export async function createBackupPanel({archive,busy,done,failed}){
    if(!found.remove.length&&!found.blocks.length){say(note+'Non c\'è niente da togliere.');return actions(button('Chiudi',render));}
    say(`${note}La pulizia tiene ${versionsText(found.keep.length)} e toglie ${versionsText(found.remove.length)} e ${found.blocks.length} file non usati: libera ${size(found.bytes)}. Ciò che si toglie non torna.`);
    $('backup-versions').replaceChildren(
-    ...found.keep.map(v=>element('li',`Resta: ${when(v.created)}${v.whole?'':', incompleta: non conta tra le 12 e non si tocca'}.`)),
+    ...found.keep.map(v=>element('li',`Resta: ${when(v.created)}${v.only?', è la sola con un file che copie conservate hanno perso':v.whole?'':', incompleta: non conta tra le 12 e non si tocca'}.`)),
     ...found.remove.map(v=>element('li',`Si toglie: ${when(v.created)}.`)));
    actions(button('Togli',()=>clean(header,found)),back());
   }catch(e){stopped(e);}

@@ -49,7 +49,7 @@ Il backup va conservato fuori dal Mac, la chiave fuori dal backup. Le versioni d
 
 - **Promemoria.** Dopo un mese senza un backup valido la pagina lo dice e offre "Fai il backup ora", sulla cartella di sempre. Niente parte da solo, e ad app chiusa non avvisa. Nella cartella ricordata scrive solo se ci trova il backup di questo archivio: se il disco è staccato te lo dice.
 - **Valido.** Su cartella vale dopo che l'app ha riletto ciò che ha scritto. Uno ZIP scaricato vale solo dopo che lo riselezioni e l'app lo ha riletto.
-- **Pulisci il backup** (solo cartella). Tiene, per ognuno degli ultimi 12 mesi con un backup, la versione integra più recente, più l'ultima; non tocca quelle incomplete. Prima mostra cosa toglie e quanto spazio libera, e toglie solo se confermi: ciò che si toglie non torna. Gli ZIP scaricati li conservi e li togli tu (tienine 12).
+- **Pulisci il backup** (solo cartella). Tiene, per ognuno degli ultimi 12 mesi con un backup, la versione integra più recente, più l'ultima; non tocca quelle incomplete, né la copia che è la sola con un file perso da quelle più recenti. Prima mostra cosa toglie e quanto spazio libera, e toglie solo se confermi: ciò che si toglie non torna. Gli ZIP scaricati li conservi e li togli tu (tienine 12).
 - **Prova il recupero**, ogni tre mesi. Riscrivi la chiave e l'app rilegge ogni file dell'ultima versione, senza scrivere nell'archivio.
 
 Usa un solo browser per volta sullo stesso archivio del Mac: due browser diversi non si vedono, e la pulizia in uno può scontrarsi con un backup nell'altro.

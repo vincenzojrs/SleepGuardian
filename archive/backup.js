@@ -152,8 +152,8 @@ export async function cleanupPreview(target,{header,master},{signal}={}){
  const versions=[];
  for(const {name,size} of revisions){
   signal?.throwIfAborted();
-  let version,used;
-  try{({version,blocks:used}=await contents(target,master,name));}
+  let version,used,tables,media;
+  try{({version,tables,media,blocks:used}=await contents(target,master,name));}
   catch(e){
    if(!['MISSING','DAMAGED'].includes(e.code))throw e;
    throw fail('UNSAFE','Di una versione non si legge l\'elenco dei file: senza, non si può sapere cosa usa. Non si toglie niente.');
@@ -163,12 +163,22 @@ export async function cleanupPreview(target,{header,master},{signal}={}){
    signal?.throwIfAborted();
    if(!await target.has(blockPath(block))){whole=false;break;}
   }
-  versions.push({name,size,used,whole,created:version.manifest.created});
+  versions.push({name,size,used,whole,files:[...tables.sources,...media],created:version.manifest.created});
  }
- const kept=retained(versions,latest);
+ const kept=retained(versions,latest),recent=(a,b)=>a.created<b.created?1:-1;
+ // Un file che una copia conservata elenca ma non contiene più: la copia che lo ha ancora resta.
+ const holds=v=>v.files.filter(f=>f.chunks).map(f=>f.sha256),stay=versions.filter(v=>kept.has(v.name));
+ const safe=new Set(stay.filter(v=>v.whole).flatMap(holds)),only=new Set();
+ const lost=new Set(stay.flatMap(v=>v.files.map(f=>f.sha256)).filter(sha=>!safe.has(sha)));
+ for(const v of versions.filter(v=>!kept.has(v.name)).sort(recent)){
+  const found=holds(v).filter(sha=>lost.has(sha));
+  if(!found.length)continue;
+  kept.add(v.name);only.add(v.name);
+  for(const sha of found)lost.delete(sha);
+ }
  const used=new Set(versions.filter(v=>kept.has(v.name)).flatMap(v=>v.used));
  const unused=blocks.filter(b=>!used.has(b.name));
- const recent=(a,b)=>a.created<b.created?1:-1,row=({name,created,whole})=>({name,created,whole});
+ const row=({name,created,whole})=>({name,created,whole,...(only.has(name)&&{only:true})});
  const remove=versions.filter(v=>!kept.has(v.name)).sort(recent);
  return {keep:versions.filter(v=>kept.has(v.name)).sort(recent).map(row),remove:remove.map(row),
   blocks:unused.map(b=>b.name).sort(),bytes:[...unused,...remove].reduce((sum,f)=>sum+f.size,0)};

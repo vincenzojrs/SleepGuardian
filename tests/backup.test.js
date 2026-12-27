@@ -301,6 +301,23 @@ test('se l\'ultima versione non è tra quelle elencate non si toglie niente', as
   }
 });
 
+test('la pulizia non toglie l\'unica copia con un file che le conservate hanno perso', async t => {
+  const data = source(), keys = await S.createKeys(), io = disk();
+  t.mock.timers.enable({apis: ['Date'], now: new Date(2026, 0, 3).getTime()});
+  const first = (await backup(data, keys, io)).name;
+  // Senza puntatore i blocchi non si riusano, e l'originale sul Mac non si legge più.
+  io.files.delete('latest');
+  data.backend.load = async () => { throw Error('perso'); };
+  t.mock.timers.setTime(new Date(2026, 0, 20).getTime());
+  const second = await backup(data, keys, io);
+  t.mock.timers.reset();
+  assert.equal(second.missing.length, 1);
+  const preview = await B.cleanupPreview(await B.folderTarget(io, keys), keys);
+  assert.deepEqual([preview.remove, preview.keep.map(v => [v.name, !!v.only])], [[], [[second.name, false], [first, true]]]);
+  await clean(io, keys, preview);
+  await whole(io, keys, first);
+});
+
 test('la cartella di un altro archivio non si pulisce', async () => {
   const data = source(), keys = await S.createKeys(), other = await S.createKeys(), io = disk();
   await backup(data, keys, io);
