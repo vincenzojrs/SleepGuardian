@@ -21,6 +21,27 @@ Mostrano come i pezzi stanno insieme: ordine, spazi, colonne. Guardale prima di 
 
 Le altre schermate sono nel progetto Claude del proprietario: se ne serve una, chiedila.
 
+## Wireframe senza stile
+
+Le schermate per computer prima dell'identità visiva, del 26 dicembre 2026. Servono per struttura, contenuti e stati che non hanno ancora una schermata con lo stile. Non usarle per colori, forme e simboli: valgono le regole e le schermate di riferimento qui sopra, anche dove il contenuto è diverso. I dati sono inventati.
+
+| Schermata | Wireframe |
+|---|---|
+| Recap, vista grafico | [recap-grafico](wireframe/recap-grafico.png) |
+| Recap, vista calendario | [recap-calendario](wireframe/recap-calendario.png) |
+| Recap, scelta delle metriche | [recap-ingranaggio](wireframe/recap-ingranaggio.png) |
+| Notte intera | [notte](wireframe/notte.png) |
+| Due minuti attorno a un evento | [notte-evento](wireframe/notte-evento.png) |
+| Notte con dati parziali | [notte-dati-parziali](wireframe/notte-dati-parziali.png) |
+| Nota in scrittura | [notte-nota](wireframe/notte-nota.png) |
+| Spostare o togliere una curva | [notte-ordine-curve](wireframe/notte-ordine-curve.png) |
+| Notte con PAP, Polar e sensore | [notte-pap-polar-sensore](wireframe/notte-pap-polar-sensore.png) |
+| Media mobile della frequenza cardiaca | [notte-media-mobile](wireframe/notte-media-mobile.png) |
+| Archivio vuoto | [archivio-vuoto](wireframe/archivio-vuoto.png) |
+| Collegare più notti Polar | [import-polar](wireframe/import-polar.png) |
+| Collegare un sensore, CSV del logger | [import-sensore](wireframe/import-sensore.png) |
+| Sensore senza ora di inizio | [import-sensore-senza-ora](wireframe/import-sensore-senza-ora.png) |
+
 ## Colori dei dati
 
 | Dato | Token |
