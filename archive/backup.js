@@ -167,14 +167,14 @@ export async function cleanupPreview(target,{header,master},{signal}={}){
  }
  const kept=retained(versions,latest),recent=(a,b)=>a.created<b.created?1:-1;
  // Un file che una copia conservata elenca ma non contiene più: la copia che lo ha ancora resta.
- const holds=v=>v.files.filter(f=>f.chunks).map(f=>f.sha256),stay=versions.filter(v=>kept.has(v.name));
- const safe=new Set(stay.filter(v=>v.whole).flatMap(holds)),only=new Set();
- const lost=new Set(stay.flatMap(v=>v.files.map(f=>f.sha256)).filter(sha=>!safe.has(sha)));
- for(const v of versions.filter(v=>!kept.has(v.name)).sort(recent)){
-  const found=holds(v).filter(sha=>lost.has(sha));
-  if(!found.length)continue;
-  kept.add(v.name);only.add(v.name);
-  for(const sha of found)lost.delete(sha);
+ const holds=v=>v.files.filter(f=>f.chunks).map(f=>f.sha256),only=new Set();
+ // Si ripete: la copia appena trattenuta può a sua volta elencare un file che non contiene.
+ for(;;){
+  const stay=versions.filter(v=>kept.has(v.name)),safe=new Set(stay.filter(v=>v.whole).flatMap(holds));
+  const lost=new Set(stay.flatMap(v=>v.files.map(f=>f.sha256)).filter(sha=>!safe.has(sha)));
+  const found=versions.filter(v=>!kept.has(v.name)).sort(recent).find(v=>holds(v).some(sha=>lost.has(sha)));
+  if(!found)break;
+  kept.add(found.name);only.add(found.name);
  }
  const used=new Set(versions.filter(v=>kept.has(v.name)).flatMap(v=>v.used));
  const unused=blocks.filter(b=>!used.has(b.name));

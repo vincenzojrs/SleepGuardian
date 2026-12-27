@@ -318,6 +318,26 @@ test('la pulizia non toglie l\'unica copia con un file che le conservate hanno p
   await whole(io, keys, first);
 });
 
+test('anche la copia salvata per un file può averne perso un altro: resta chi lo ha', async t => {
+  const data = source(), keys = await S.createKeys(), io = disk();
+  t.mock.timers.enable({apis: ['Date']});
+  const at = async day => {
+    t.mock.timers.setTime(new Date(2026, 0, day).getTime());
+    // Senza puntatore i blocchi già scritti non si riusano.
+    io.files.delete('latest');
+    return (await backup(data, keys, io)).name;
+  };
+  const all = await at(1);
+  data.backend.media = async () => { throw Error('perso'); };
+  const noPhoto = await at(2);
+  data.backend.load = async () => { throw Error('perso'); };
+  data.notes = [];
+  const last = await at(3);
+  t.mock.timers.reset();
+  const preview = await B.cleanupPreview(await B.folderTarget(io, keys), keys);
+  assert.deepEqual([preview.remove, preview.keep.map(v => v.name)], [[], [last, noPhoto, all]]);
+});
+
 test('la cartella di un altro archivio non si pulisce', async () => {
   const data = source(), keys = await S.createKeys(), other = await S.createKeys(), io = disk();
   await backup(data, keys, io);
