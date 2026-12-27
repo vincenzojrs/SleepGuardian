@@ -105,7 +105,8 @@ async function main(){
  $('folder').onchange=async()=>{
   const files=[...$('folder').files].map(file=>({path:file.webkitRelativePath||file.name,file}));
   if(!files.length)return;
-  const first=views.empty();
+  // Con l'archivio vuoto, a fine import si va al Recap, se nel frattempo non si è cambiata vista.
+  const from=views.empty()&&views.current();
   busy();
   try{
    status('Import in corso: tieni aperta la pagina.');
@@ -116,7 +117,7 @@ async function main(){
    status(`Importate ${result.added} notti nuove e aggiornate ${result.updated}, da ${result.saved} file (${result.replaced} sostituiti). Già presenti ${result.present} file. Ignorati ${result.ignored} file estranei, ${result.empty} senza registrazioni, ${result.errors.length} esclusi.`
     +(result.excluded?` ${result.excluded} ${result.excluded===1?'resta esclusa':'restano escluse'}.`:'')
     +(persisted?'':' Il browser non garantisce di conservare i dati.'));
-   if(first&&!views.empty())views.go('recap');
+   if(from===views.current()&&!views.empty())views.go('recap');
   }catch(e){excluded(e.errors??[]);status(e.message);trend.resume();glasgow.resume();}
   finally{
    $('folder').value='';free();
