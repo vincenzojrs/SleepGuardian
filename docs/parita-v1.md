@@ -2,7 +2,7 @@
 
 In parole semplici: qui si controlla, sui dati veri e solo sul proprio computer, che la 2.0 dia gli stessi numeri della prima versione (v1). Piano: [SG-31](superpowers/plans/2026-12-26-sg-31-parita-v1.md).
 
-**I dati non escono dal computer.** A schermo compaiono solo conteggi, che si possono incollare in una issue o in chat. Il file del dettaglio contiene date e valori: non va condiviso, nemmeno con un agente.
+**I dati non escono dal computer.** In issue e in chat si riportano solo conteggi ed esiti. Il file del dettaglio (sezione 1) e l'anteprima della migrazione (sezione 4) contengono date, e l'anteprima anche i titoli delle note: non si condividono, non si incollano e non si fotografano, nemmeno per un agente.
 
 ## 1. Confrontare i numeri
 
@@ -13,7 +13,7 @@ Servono Node 22 e la repository con la sua cronologia (`git fetch --tags` se man
 3. Dalla radice della repository:
 
 ```sh
-node tools/private-compare.js --sd ~/copia-sd --polar ~/copia-polar --report ~/parita-dettaglio.txt
+caffeinate -dis node tools/private-compare.js --sd ~/copia-sd --polar ~/copia-polar --report ~/parita-dettaglio.txt
 ```
 
 `--polar` è facoltativo e si può ripetere: va bene una registrazione o una cartella che ne contiene molte. Gli ZIP Philips vanno prima estratti. La cartella deve contenere una sola copia della scheda. I dati si leggono soltanto.
@@ -59,7 +59,7 @@ Importa la copia della scheda e tieni le due versioni affiancate: v1 su `http://
 
 | In parole semplici | v1 | 2.0 | Proposta |
 |---|---|---|---|
-| Come si sceglie la scheda SD | Cartella, file EDF sciolti o ZIP Philips | Solo cartella; lo ZIP va prima estratto | Differenza voluta. Se Vincenzo usa file sciolti o ZIP, un piccolo ticket prima di chiudere la #48 |
+| Come si sceglie la scheda SD | Cartella, file EDF sciolti o ZIP Philips | Solo cartella; lo ZIP va prima estratto | Differenza voluta: Vincenzo ha confermato il 27/12/2026 di scegliere la cartella della scheda |
 | Minuti in comune tra Polar e ventilatore | Anche come barra nell'andamento | Solo dentro la notte e nell'anteprima | Differenza voluta |
 | Elenco delle notti all'apertura | Chiuso | Aperto | Decidere in SG-42 con la pagina iniziale |
 
@@ -77,4 +77,53 @@ Il comando conta a parte le differenze volute su fascia senza contatto, ora ripe
 
 ## 4. Note, media e notti tolte
 
-Secondo tempo, dopo la migrazione (SG-29): i passi sono nel piano.
+Secondo tempo: si migra una copia dell'archivio della v1 portatile in un archivio 2.0 vuoto.
+
+1. **Contare nella v1**, mentre è aperta. La riga di stato dice quante notti ci sono. Il resto si conta con questo comando, che stampa solo numeri:
+
+```sh
+python3 - <<'PY'
+import json, urllib.request
+def read(store):
+    request = urllib.request.Request('http://127.0.0.1:8765/api/records/' + store, headers={'X-BPG-Local': '1'})
+    return json.load(urllib.request.urlopen(request))
+notes, external, deleted = read('markers'), read('external'), read('tombstones')
+polar = sum(1 for r in external if r.get('polar'))
+print('Note:', len(notes), '- allegati:', sum(len(n.get('media') or []) for n in notes))
+print('Registrazioni Polar:', polar, '- altri canali:', len(external) - polar)
+print('Notti cancellate:', len(deleted))
+PY
+```
+
+2. Nella v1 premi "Save and close" e aspetta che il cloud finisca. Fino al passo 6 non usare più la v1.
+3. Copia la cartella sincronizzata (quella con `latest.json`) in `~/copia-v1`. Poi calcola le impronte dell'originale, mettendo il suo percorso al posto di quello tra virgolette:
+
+```sh
+(cd "percorso della cartella sincronizzata" && find . -type f ! -name .DS_Store -exec shasum -a 256 {} + | sort > ~/v1-prima.txt)
+```
+
+4. Chiudi il server della 2.0 e avviane uno con un archivio **vuoto**, poi apri `http://localhost:8766/app/` e scegli `~/copia-v1` come cartella sincronizzata della v1:
+
+```sh
+python3 local/server.py --data-dir ~/SleepGuardian-migrazione
+```
+
+5. Leggi l'anteprima. Se tutto torna, "Conferma la migrazione".
+
+| Controllo nell'anteprima | Riuscito se |
+|---|---|
+| Notti, note, allegati, registrazioni Polar, altri canali | Stessi numeri del passo 1 |
+| Notti cancellate | Tante quante al passo 1, e sono quelle |
+| "Non convertito" | Nessuna riga, o ogni riga spiegata |
+| "Diverso dalla v1", o una notte che non c'è | Nessuna riga |
+
+Dopo la conferma l'anteprima non dice tutto: apri a mano tre note con allegato (titolo, testo, orario, file che si apre), la notte più vecchia, la più recente e una registrazione Polar con il suo scarto. Una notte cancellata non deve comparire.
+
+6. Controlla che i file della v1 non siano cambiati, poi riapri la v1:
+
+```sh
+(cd "percorso della cartella sincronizzata" && find . -type f ! -name .DS_Store -exec shasum -a 256 {} + | sort > ~/v1-dopo.txt)
+diff ~/v1-prima.txt ~/v1-dopo.txt && echo "Nessun cambiamento"
+```
+
+7. Riporta solo i conteggi e l'esito dei controlli. A prova finita puoi eliminare `~/copia-sd`, `~/copia-polar`, `~/copia-v1`, `~/SleepGuardian-parita`, `~/SleepGuardian-migrazione`, `~/v1-prima.txt`, `~/v1-dopo.txt` e il file del dettaglio: contengono dati sanitari. Il backup della v1 si conserva.
