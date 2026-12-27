@@ -75,6 +75,20 @@ Se macOS blocca il doppio clic, esegui da Terminale `bash Avvia-SleepGuardian.co
 
 **Senza server locale**, per lo sviluppo, l'archivio resta nel browser: `python3 -m http.server 8766 --bind 127.0.0.1` dalla radice.
 
+## Provare il server in locale
+
+Il server ([ADR 0010](docs/architecture/decisions/0010-accesso-al-server.md)) è in costruzione: per ora gira solo sul computer, con dati sintetici, senza account Cloudflare. Dalla radice, dopo `npm ci`:
+
+```sh
+npm run cloud:build
+cd cloud
+npx wrangler d1 execute DB --local --file schema.sql
+node ../tools/cloud-seed.js
+npx wrangler dev --var SETUP_CODE:$(openssl rand -hex 24 | tee /dev/stderr)
+```
+
+Si apre `http://localhost:8787`: il codice monouso è quello stampato all'avvio, la chiave di recupero quella stampata da `cloud-seed.js`. Per un secondo dispositivo si riavvia con un codice nuovo. Dopo una modifica alla pagina si ripete `npm run cloud:build`.
+
 ## Confrontare con la v1
 
 Per controllare sui propri dati, senza farli uscire dal computer, che i numeri siano quelli della v1: [istruzioni](docs/parita-v1.md).
@@ -95,7 +109,7 @@ Il secondo comando confronta il motore nuovo con la v1 sugli stessi dati sinteti
 
 Dati sintetici di carico e misure sulla v1 (solo in locale, con `npm ci`): vedi il [rapporto](docs/benchmarks/2026-12-v1.md).
 
-`archive/` contiene i due archivi (browser e portatile; `reader.js` sceglie il lettore) e la copia cifrata (`seal.js` cifratura, `published.js` scrittura e lettura, `folder.js` versioni nella cartella sincronizzata, `v1.js`, `v1-backup.js` e `migrate.js` la migrazione dalla v1, `keys.js` chiavi del dispositivo), `local/` il server, `app/` la pagina (`chart.js` e `trend.js` per l'andamento, `latest.js` per le ultime 7 notti, `glasgow.js` per il calcolo in sottofondo, `polar.js` per l'import della fascia, `sensors.js` per quello degli altri sensori, `folder.js` per la cartella sincronizzata, `notes.js` per le note, `plot.js`, `night.js` e `settings.js` per la notte). `engine/` contiene il motore dati, in moduli ES: per ora i lettori ResMed, Philips (DreamStation 1 e 2), PolarPAP (cartella o ZIP) e dei sensori esterni, i blocchi compressi dell'ECG, la costruzione delle notti, il calcolo Glasgow, le statistiche, le medie mobili, i riepiloghi per notte e le finestre di segnale.
+`archive/` contiene i due archivi (browser e portatile; `reader.js` sceglie il lettore) e la copia cifrata (`seal.js` cifratura, `published.js` scrittura e lettura, `folder.js` versioni nella cartella sincronizzata, `v1.js`, `v1-backup.js` e `migrate.js` la migrazione dalla v1, `keys.js` chiavi del dispositivo), `local/` il server locale, `cloud/` quello di Cloudflare (`auth.js` passkey e revoca, `worker.js` lettura della copia cifrata), `app/` la pagina (`chart.js` e `trend.js` per l'andamento, `latest.js` per le ultime 7 notti, `glasgow.js` per il calcolo in sottofondo, `polar.js` per l'import della fascia, `sensors.js` per quello degli altri sensori, `folder.js` per la cartella sincronizzata, `notes.js` per le note, `plot.js`, `night.js` e `settings.js` per la notte). `engine/` contiene il motore dati, in moduli ES: per ora i lettori ResMed, Philips (DreamStation 1 e 2), PolarPAP (cartella o ZIP) e dei sensori esterni, i blocchi compressi dell'ECG, la costruzione delle notti, il calcolo Glasgow, le statistiche, le medie mobili, i riepiloghi per notte e le finestre di segnale.
 
 Nella repository entrano solo dati sintetici. L'esplorazione dei dati non è una diagnosi.
 

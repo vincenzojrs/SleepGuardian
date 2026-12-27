@@ -100,43 +100,43 @@ CREATE TABLE IF NOT EXISTS used_codes(hash TEXT PRIMARY KEY, used INTEGER NOT NU
 
 **Produce:** `startCloud(env) -> {url, stop(), r2put(percorso, byte)}` in `tests/browser/cloud-helpers.js`.
 
-- [ ] Prova `senza sessione non si legge`: `GET /api/archive/latest` e `GET /api/devices` rispondono 401; `GET /api/archive/../x` non risponde 200.
-- [ ] Vederla fallire: `node --test tests/browser/cloud.test.js`.
-- [ ] Dipendenze, `cloud/wrangler.jsonc`, `schema.sql`, `worker.js` minimo, `tools/cloud-build.js`, `.gitignore`, `THIRD_PARTY_NOTICES.md`.
-- [ ] Prova verde. Commit `feat: deny remote reads without a session (SG-33)`.
+- [x] Prova `senza sessione non si legge`: `GET /api/archive/latest` e `GET /api/devices` rispondono 401; `GET /api/archive/../x` non risponde 200.
+- [x] Vederla fallire: `node --test tests/browser/cloud.test.js`.
+- [x] Dipendenze, `cloud/wrangler.jsonc`, `schema.sql`, `worker.js` minimo, `tools/cloud-build.js`, `.gitignore`, `THIRD_PARTY_NOTICES.md`.
+- [x] Prova verde. Commit `feat: deny remote reads without a session (SG-33)`.
 
 ### 2. Passkey
 
 **Produce:** `handleAuth(request, env) -> Response` e `session(request, env) -> {deviceId} | null` in `cloud/auth.js`.
 
-- [ ] Prove con l'autenticatore virtuale: registrazione con codice giusto apre la sessione; codice sbagliato 403; codice riusato 403, anche con due richieste insieme; login dopo logout; stessa risposta di login inviata due volte rifiutata; `Origin` estraneo 403.
-- [ ] Vederle fallire, implementare con `@simplewebauthn/server`; nel browser `PublicKeyCredential.parseCreationOptionsFromJSON`, `parseRequestOptionsFromJSON` e `toJSON()`, senza libreria.
-- [ ] Prove verdi. Commit `feat: sign in with a passkey (SG-33)`.
+- [x] Prove con l'autenticatore virtuale: registrazione con codice giusto apre la sessione; codice sbagliato 403; codice riusato 403, anche con due richieste insieme; login dopo logout; stessa risposta di login inviata due volte rifiutata; `Origin` estraneo 403.
+- [x] Vederle fallire, implementare con `@simplewebauthn/server`; nel browser `PublicKeyCredential.parseCreationOptionsFromJSON`, `parseRequestOptionsFromJSON` e `toJSON()`, senza libreria.
+- [x] Prove verdi. Commit `feat: sign in with a passkey (SG-33)`.
 
 ### 3. Sbloccare il catalogo
 
 **Consuma:** `publishedBackend(source, master)` (`archive/published.js`), `askKey` (`app/keys.js`), `loadKey` (`archive/keys.js`).
 
-- [ ] Prova dalla pagina: entrare, scrivere la chiave di recupero, vedere le date della notte sintetica; chiave sbagliata dà il messaggio e nessuna data; dopo il ricaricamento la chiave non si richiede.
-- [ ] Prova: nessuna risposta del server contiene le date, i titoli delle note o la chiave.
-- [ ] Vederle fallire; `tools/cloud-seed.js`, lettura da R2 in `worker.js`, `app/remote.html` e `remote.js` con `source = {read: fetch di /api/archive/}`.
-- [ ] Prove verdi. Commit `feat: unlock the encrypted catalog from the server (SG-33)`.
+- [x] Prova dalla pagina: entrare, scrivere la chiave di recupero, vedere le date della notte sintetica; chiave sbagliata dà il messaggio e nessuna data; dopo il ricaricamento la chiave non si richiede.
+- [x] Prova: nessuna risposta del server contiene le date, i titoli delle note o la chiave.
+- [x] Vederle fallire; `tools/cloud-seed.js`, lettura da R2 in `worker.js`, `app/remote.html` e `remote.js` con `source = {read: fetch di /api/archive/}`.
+- [x] Prove verdi. Commit `feat: unlock the encrypted catalog from the server (SG-33)`.
 
 ### 4. Dispositivi e revoca
 
-- [ ] Prova con due dispositivi: B revoca A; la richiesta successiva di A riceve 401, la sua pagina toglie le notti; A non rientra con la stessa passkey; B continua a leggere. Un dispositivo può revocare se stesso.
-- [ ] Vederla fallire, implementare elenco e revoca (segna `revoked` e cancella le sessioni nella stessa `batch`).
-- [ ] Prove verdi. Commit `feat: revoke a device (SG-33)`.
+- [x] Prova con due dispositivi: B revoca A; la richiesta successiva di A riceve 401, la sua pagina toglie le notti; A non rientra con la stessa passkey; B continua a leggere. Un dispositivo può revocare se stesso.
+- [x] Vederla fallire, implementare elenco e revoca (segna `revoked` e cancella le sessioni nella stessa `batch`).
+- [x] Prove verdi. Commit `feat: revoke a device (SG-33)`.
 
 ### 5. Documenti e consegna
 
-- [ ] ADR 0010, README (come provare in locale), rischi: `POST /api/login/options` anonima scrive in D1 e può consumare il limite giornaliero.
-- [ ] `docs/superpowers/plans/` di questo ticket: passi del secondo tempo qui sotto, aggiornati se serve.
+- [x] ADR 0010, README (come provare in locale), rischi: `POST /api/login/options` anonima scrive in D1 e può consumare il limite giornaliero.
+- [x] `docs/superpowers/plans/` di questo ticket: passi del secondo tempo qui sotto, aggiornati se serve.
 - [ ] Comandi di `verify.yml`, `verification-before-completion`, PR con `Refs #50`, revisore indipendente con `ponytail-review`, massimo tre cicli. Il merge spetta a Vincenzo.
 
 ## Secondo tempo: Cloudflare (PR separata)
 
-Account, carta e comandi con spesa spettano a Vincenzo. Prima le verifiche del [registro dei rischi](../../architecture/rischi-server.md): contratto, giurisdizione `eu` di D1 (se non è accettata ci si ferma), carta per R2 e avvisi di spesa, limiti di CPU per le passkey, prezzi. Poi creazione di D1 e R2 con `--jurisdiction eu`, segreto `SETUP_CODE`, distribuzione, dati sintetici, prova da Mac e da un secondo dispositivo, revoca.
+Account, carta e comandi con spesa spettano a Vincenzo. Prima le verifiche del [registro dei rischi](../../architecture/rischi-server.md): contratto, giurisdizione `eu` di D1 (se non è accettata ci si ferma), carta per R2 e avvisi di spesa, limiti di CPU per le passkey, prezzi. Poi creazione di D1 e R2 con `--jurisdiction eu`, segreto `SETUP_CODE`, `RP_ID` e `ORIGIN` di `cloud/wrangler.jsonc` sull'indirizzo `workers.dev`, identificativo vero del database, distribuzione, dati sintetici (`node tools/cloud-seed.js --remote`), prova da Mac e da un secondo dispositivo, revoca.
 
 ## Limiti e ritorno
 

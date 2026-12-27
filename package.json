@@ -1,6 +1,9 @@
 {
   "private": true,
   "license": "GPL-3.0-or-later",
+  "scripts": {
+    "cloud:build": "node tools/cloud-build.js"
+  },
   "devDependencies": {
     "playwright": "1.66.1",
     "wrangler": "4.177.0"
