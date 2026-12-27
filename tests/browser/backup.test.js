@@ -490,6 +490,8 @@ test('una cartella cambiata mentre si copia: il backup non risulta riuscito', as
       } catch (e) { return e.code; }
     }, first);
     assert.equal(code, 'CONFLICT');
+    // Nella cartella arrivata a metà non finisce niente, e non è quella che si ricorda.
+    assert.deepEqual([fs.readdirSync(second), await page.evaluate(async () => (await window.archive.backup.state()).folder)], [[], null]);
   } finally { await env.close(); }
 });
 
@@ -541,18 +543,31 @@ test('sul Mac: avviso dopo un mese, un clic sulla cartella ricordata, disco stac
     // Staccato il disco, al suo posto resta una cartella vuota: non ci si scrive.
     fs.renameSync(target, target + '-via');
     await press(a, 'Fai il backup ora');
-    await says(a, '#backup-status', 'Collega il disco');
+    await says(a, '#backup-status', 'Collega il disco del backup');
     fs.mkdirSync(target);
     await press(a, 'Riprova');
+    await says(a, '#backup-status', 'non c\'è il backup di questo archivio');
+    // Un'altra scheda sta scrivendo: il clic lo dice invece di restare muto.
+    await a.page.evaluate(() => { navigator.locks.request('sleep-guardian:portable:import', () => new Promise(done => { window.release = done; })); });
+    await press(a, 'Chiudi');
+    await a.page.locator('#backup-reminder button').click();
+    await says(a, '#backup-status', 'Attendo');
+    await a.page.evaluate(() => window.release());
     await says(a, '#backup-status', 'non c\'è il backup di questo archivio');
     assert.deepEqual(files(target), []);
     await says(a, '#backup-reminder', 'non riuscito');
     fs.rmSync(target, {recursive: true});
-    fs.renameSync(target + '-via', target);
     await press(a, 'Chiudi');
-    await press(a, 'Fai il backup ora');
+    await a.page.locator('#backup-reminder button').click();
+    await says(a, '#backup-status', 'Collega il disco del backup');
+    fs.renameSync(target + '-via', target);
+    // Doppio clic su "Riprova", col disco tornato: un backup solo.
+    const versions = () => fs.readdirSync(path.join(target, 'revisions')).length, before = versions();
+    await a.page.getByRole('button', {name: 'Riprova'}).dblclick();
     await says(a, '#backup-status', 'Backup completato');
     await reminder(a).waitFor({state: 'hidden'});
+    await a.page.waitForTimeout(500);
+    assert.equal(versions(), before + 1);
 
     // La pulizia: anteprima, poi conferma. Le versioni sono dello stesso mese.
     await press(a, 'Chiudi');

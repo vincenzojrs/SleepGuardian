@@ -470,8 +470,10 @@ export function createArchive(backend){
      throw fail('NO_FOLDER','Nella cartella ricordata non c\'è il backup di questo archivio: collega il disco, o scegli un\'altra cartella.');
     let found;
     if(!sink){
+     // Si scrive solo nella cartella da cui si è partiti: una scelta arrivata a metà non la sporca.
+     const at=folder??(await backend.backup.info()).folder,into=await target(keys);
      // Cartella cambiata durante la copia: la rilettura fallirebbe per quel motivo, ed è quello da dire.
-     found=await backups.createBackup(backend,keys,await target(keys),options).catch(async e=>{await same();throw e;});
+     found=await backups.createBackup(backend,keys,{...into,write:(path,bytes)=>into.write(path,bytes,at)},options).catch(async e=>{await same();throw e;});
      await same();
      await record(id,{valid:found.created,last:{at,outcome:'ok'}});
     }else{

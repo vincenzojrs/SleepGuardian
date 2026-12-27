@@ -75,6 +75,8 @@ export async function createBackupPanel({archive,busy,done,failed}){
    data=await archive.getRevision()>0;
    if(data)[found,header]=await Promise.all([archive.backup.state(),archive.backup.header()]);
   }catch(e){return say(e.message);}
+  // Intanto si è aperto un modulo o è partito un lavoro: non si ridisegna sopra.
+  if(worker||form)return;
   if(!data){
    say('Archivio vuoto: puoi ripristinare un backup.');
    return actions(pick('backup-zip','Ripristina da un file ZIP',false,open),pick('backup-folder','oppure da una cartella',true,open));
@@ -135,13 +137,15 @@ export async function createBackupPanel({archive,busy,done,failed}){
 
  // remembered: un clic solo, sulla cartella di sempre.
  async function start(remembered){
-  form=true;
+  // Via subito il pulsante premuto: un doppio clic non avvia due lavori.
+  form=true;clear();
   try{
    let available;
    if(remembered&&toFolder){
     const {folder}=await archive.backup.state();
     if(!folder)return start();
     target=folder;
+    say('Attendo la fine di un\'altra operazione.');
     await archive.backup.recall();
     try{await archive.backup.info();}
     catch(e){clear();say(e.code==='NO_FOLDER'?'Collega il disco del backup, poi riprova.':e.message);return actions(button('Riprova',()=>start(true)),button('Scegli un\'altra cartella',()=>start()),back());}
@@ -167,6 +171,7 @@ export async function createBackupPanel({archive,busy,done,failed}){
 
  // La chiave dell'archivio: quella che c'è, da riscrivere se manca su questo dispositivo, o una nuova.
  async function withKey(remembered){
+  clear();
   const header=await archive.backup.header();
   if(!header)return newKey({say,actions,prefix:'backup',cancel:back(),async confirmed(created){await archive.backup.connect(created);await create(created);}});
   if(await loadKey(header.id))return create(header,remembered);

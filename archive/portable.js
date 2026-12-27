@@ -37,7 +37,7 @@ export function openPortable({dataDir,docker}){
     try{return new Uint8Array(await (await api('GET','/api/backup/file?'+new URLSearchParams({path}))).arrayBuffer());}
     catch(e){if(e.code==='MISSING')return null;throw e;}
    },
-   write:(path,bytes)=>api('PUT','/api/backup/file?'+new URLSearchParams({path}),bytes),
+   write:(path,bytes,folder)=>api('PUT','/api/backup/file?'+new URLSearchParams({path,...(folder&&{folder})}),bytes),
    empty:async()=>(await json('GET','/api/backup')).empty,
    list:()=>json('GET','/api/backup/list'),
    remove:(path,folder)=>api('DELETE','/api/backup/file?'+new URLSearchParams({path,folder}))

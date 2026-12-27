@@ -591,8 +591,10 @@ class Store:
             raise Refused(404, 'MISSING', 'Nella cartella manca un file: ' + name)
         return path.read_bytes()
 
-    def folder_write(self, name, body, kind=None):
+    def folder_write(self, name, body, kind=None, expected=None):
         path = self.folder_path(name, kind)
+        if expected and Path(expected) not in path.parents:
+            raise Refused(409, 'CONFLICT', 'La cartella del backup è cambiata nel frattempo: ricomincia.')
         path.parent.mkdir(parents=True, exist_ok=True)
         # Il file compare intero o non compare: il cloud non ne vede uno a metà con il suo nome.
         temporary = tempfile.NamedTemporaryFile(dir=path.parent, prefix='.tmp-', delete=False)
@@ -852,7 +854,7 @@ class Handler(BaseHTTPRequestHandler):
         if command == 'GET' and path == '/api/backup/file':
             return self.reply(200, self.store.folder_read(query['path'], 'backup'), 'application/octet-stream')
         if command == 'PUT' and path == '/api/backup/file':
-            self.store.folder_write(query['path'], self.body(), 'backup')
+            self.store.folder_write(query['path'], self.body(), 'backup', query.get('folder'))
             return self.json({})
         if command == 'DELETE' and path == '/api/backup/file':
             self.store.backup_remove(query['path'], query.get('folder'))
