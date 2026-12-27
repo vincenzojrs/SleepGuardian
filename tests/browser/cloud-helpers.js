@@ -22,15 +22,31 @@ async function startCloud(env = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sg-cloud-'));
   const port = await freePort(), url = `http://localhost:${port}`;
   await wranglerAsync(['d1', 'execute', 'DB', '--local', '--persist-to', dir, '--file', 'schema.sql']);
-  const vars = Object.entries({ORIGIN: url, RP_ID: 'localhost', ...env}).flatMap(([name, value]) => ['--var', `${name}:${value}`]);
-  const child = spawn(process.execPath, wrangler(['dev', '--port', String(port), '--persist-to', dir, '--inspector-port', '0', ...vars]).args,
-    {...wrangler([]).options, detached: true});
+  let server;
+  const start = async env => { server = await serve(dir, port, {ORIGIN: url, RP_ID: 'localhost', ...env}); };
+  const remove = () => fs.rmSync(dir, {recursive: true, force: true, maxRetries: 5});
+  try { await start(env); } catch (error) { remove(); throw error; }
+  return {url,
+    async stop() { await server(); remove(); },
+    // Come il proprietario che cambia il segreto: stessi dati, variabili nuove.
+    async restart(env) { await server(); await start(env); },
+    async r2put(name, bytes) {
+      const file = path.join(dir, 'upload');
+      fs.writeFileSync(file, bytes);
+      await wranglerAsync(['r2', 'object', 'put', 'sleep-guardian/' + name, '--file', file, '--local', '--persist-to', dir]);
+    }};
+}
+
+// Avvia wrangler dev e torna come fermarlo.
+async function serve(dir, port, env) {
+  const vars = Object.entries(env).flatMap(([name, value]) => ['--var', `${name}:${value}`]);
+  const {args, options} = wrangler(['dev', '--port', String(port), '--persist-to', dir, '--inspector-port', '0', ...vars]);
+  const child = spawn(process.execPath, args, {...options, detached: true});
   let output = '';
   const exited = new Promise(resolve => child.on('exit', resolve));
   const stop = async () => {
     if (child.exitCode === null) process.kill(-child.pid, 'SIGTERM');
     await exited;
-    fs.rmSync(dir, {recursive: true, force: true, maxRetries: 5});
   };
   try {
     await new Promise((resolve, reject) => {
@@ -38,14 +54,10 @@ async function startCloud(env = {}) {
       const read = data => { output += data; if (output.includes('Ready on')) { clearTimeout(timer); resolve(); } };
       child.stdout.on('data', read);
       child.stderr.on('data', read);
-      child.on('exit', () => reject(Error('wrangler dev si è chiuso:\n' + output)));
+      child.on('exit', () => { clearTimeout(timer); reject(Error('wrangler dev si è chiuso:\n' + output)); });
     });
   } catch (error) { await stop(); throw error; }
-  return {url, stop, async r2put(name, bytes) {
-    const file = path.join(dir, 'upload');
-    fs.writeFileSync(file, bytes);
-    await wranglerAsync(['r2', 'object', 'put', 'sleep-guardian/' + name, '--file', file, '--local', '--persist-to', dir]);
-  }};
+  return stop;
 }
 
 module.exports = {startCloud};

@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Il server: consegna la pagina e, solo a un dispositivo autorizzato, i file della copia cifrata.
+import {handleAuth, session} from './auth.js';
+
 const HEADERS = {
   'Content-Security-Policy': "default-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
   'Referrer-Policy': 'no-referrer',
@@ -9,7 +11,8 @@ const HEADERS = {
 const refuse = status => new Response(null, {status});
 
 async function api(request, env, path) {
-  if (path.startsWith('/api/archive/') || path === '/api/devices') return refuse(401);
+  if (!path.startsWith('/api/archive/')) return handleAuth(request, env);
+  if (!await session(request, env)) return refuse(401);
   return refuse(404);
 }
 
