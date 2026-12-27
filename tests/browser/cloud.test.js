@@ -172,3 +172,55 @@ test('la pagina sblocca il catalogo, e al server non arriva nulla in chiaro', as
     await page.context().close();
   }
 });
+
+test('un dispositivo revocato non legge più, con la stessa passkey non rientra, gli altri sì', async () => {
+  await cloud.restart({SETUP_CODE: SETUP_CODE = newCode()});
+  const {recovery} = await seed((name, bytes) => cloud.r2put(name, bytes));
+  const a = await enter('Vecchio');
+  let b;
+  try {
+    await unlockWith(a, recovery);
+    await a.waitForSelector('#nights li');
+    await cloud.restart({SETUP_CODE: SETUP_CODE = newCode()});
+    b = await enter('Nuovo');
+    await unlockWith(b, recovery);
+    await b.waitForSelector('#nights li');
+    b.on('dialog', dialog => dialog.accept());
+    const row = name => b.locator('#devices li', {hasText: name});
+    await row('Vecchio').locator('button').click();
+    await b.waitForFunction(() => /revocato/.test(document.querySelector('#devices').textContent));
+
+    assert.equal(await status(a, '/api/archive/latest'), 401);
+    await a.click('#refresh');
+    await a.waitForSelector('#login:not([hidden])');
+    assert.equal(await a.locator('#nights li, #devices li').count(), 0);
+    await a.click('#sign-in');
+    await a.waitForFunction(() => document.querySelector('#status').textContent === 'Accesso rifiutato.');
+    assert.equal(await status(a, '/api/devices'), 401);
+
+    await b.click('#refresh');
+    assert.equal(await status(b, '/api/archive/latest'), 200);
+    assert.equal(await row('Vecchio').locator('button').count(), 0);
+
+    // Anche se stesso.
+    await row('Nuovo').filter({hasText: 'questo dispositivo'}).locator('button').click();
+    await b.waitForSelector('#login:not([hidden])');
+    assert.equal(await b.locator('#nights li, #devices li').count(), 0);
+    assert.equal(await status(b, '/api/archive/latest'), 401);
+  } finally {
+    await a.context().close();
+    await b?.context().close();
+  }
+});
+
+test('non si revoca senza sessione, né un dispositivo che non c\'è', async () => {
+  await cloud.restart({SETUP_CODE: SETUP_CODE = newCode()});
+  const page = await device();
+  try {
+    assert.equal((await post(page, '/api/devices/x/revoke', {})).status, 401);
+    assert.equal((await register(page, 'Solo')).status, 200);
+    assert.equal((await post(page, '/api/devices/x/revoke', {})).status, 404);
+  } finally {
+    await page.context().close();
+  }
+});

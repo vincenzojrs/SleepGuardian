@@ -116,16 +116,30 @@ const POSTS = {
   }
 };
 
+// La revoca e la fine delle sue sessioni, in una sola transazione. Chiunque sia dentro può revocare, anche se stesso.
+async function revoke(env, id) {
+  const [known] = await env.DB.batch([
+    env.DB.prepare('SELECT id FROM devices WHERE id=?').bind(id),
+    env.DB.prepare('UPDATE devices SET revoked=? WHERE id=? AND revoked IS NULL').bind(now(), id),
+    env.DB.prepare('DELETE FROM sessions WHERE device_id=?').bind(id)
+  ]);
+  return known.results.length ? Response.json({}) : refuse(404);
+}
+
 export async function handleAuth(request, env) {
   const {pathname} = new URL(request.url);
   if (request.method === 'POST') {
     // Un altro sito non può mettere l'intestazione senza il permesso del server, che non lo dà.
     if (request.headers.get('X-Sleep-Guardian') !== '1' || request.headers.get('Origin') !== env.ORIGIN) return refuse(403);
+    const [, revoked] = /^\/api\/devices\/([A-Za-z0-9_-]+)\/revoke$/.exec(pathname) ?? [];
+    if (revoked) return await session(request, env) ? revoke(env, revoked) : refuse(401);
     if (!Object.hasOwn(POSTS, pathname)) return refuse(404);
     const body = await request.json().catch(() => null);
     return POSTS[pathname](body ?? {}, env, request);
   }
   if (pathname !== '/api/devices' || request.method !== 'GET') return refuse(404);
-  if (!await session(request, env)) return refuse(401);
-  return Response.json([]);
+  const current = await session(request, env);
+  if (!current) return refuse(401);
+  const {results} = await env.DB.prepare('SELECT id,name,created,revoked FROM devices ORDER BY created').all();
+  return Response.json(results.map(device => ({...device, current: device.id === current.deviceId})));
 }

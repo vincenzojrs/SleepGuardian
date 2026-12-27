@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // La pagina del server: passkey, sblocco della copia cifrata, notti. Le chiavi restano nel browser (ADR 0002).
-import {askKey} from './keys.js';
+import {askKey,button} from './keys.js';
 import {loadKey} from '../archive/keys.js';
 import {openPublished} from '../archive/published.js';
 
@@ -11,7 +11,7 @@ const item=text=>{const found=document.createElement('li');found.textContent=tex
 
 // Senza sessione (scaduta o revocata) non resta a schermo nulla di ciò che si era letto.
 function signedOut(message=''){
- actions();$('nights').replaceChildren();
+ actions();$('nights').replaceChildren();$('devices').replaceChildren();
  $('inside').hidden=true;$('login').hidden=false;
  say(message);
 }
@@ -43,8 +43,20 @@ async function show(master){
  actions();say('');
 }
 
+const day=ms=>new Date(ms).toLocaleDateString('it-IT');
+function row(device){
+ const found=item(device.name+(device.current?' (questo dispositivo)':'')+', dal '+day(device.created)+(device.revoked?', revocato il '+day(device.revoked):''));
+ if(!device.revoked)found.append(' ',button('Revoca',run(async()=>{
+  if(!confirm('Revocare "'+device.name+'"? Per rientrare servirà un nuovo codice monouso.'))return;
+  await post('/api/devices/'+device.id+'/revoke');
+  await refresh();
+ })));
+ return found;
+}
+
 async function refresh(){
  $('login').hidden=true;$('inside').hidden=false;
+ $('devices').replaceChildren(...(await (await request('/api/devices')).json()).map(row));
  const found=await source.read('archive.json');
  if(!found){say('Sul server non c\'è ancora una copia cifrata.');return;}
  const header=JSON.parse(new TextDecoder().decode(found));
