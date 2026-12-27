@@ -214,7 +214,7 @@ async function mac({wrapper = PICKER} = {}) {
   page.on('pageerror', error => errors.push(error.message));
   const reload = async () => {
     await page.goto(server.origin + '/app/');
-    await page.locator('#folder:enabled').waitFor();
+    await page.locator('#folder:enabled').waitFor({state: 'attached'});
     await page.evaluate(async () => { window.archive = await (await import('/archive/open.js')).openArchive(); });
   };
   await reload();
@@ -226,13 +226,15 @@ async function web() {
   const context = await newContext(browser), page = await context.newPage(), errors = [];
   page.on('pageerror', error => errors.push(error.message));
   await page.goto(ORIGIN + '/app/');
-  await page.locator('#folder:enabled').waitFor();
+  await page.locator('#folder:enabled').waitFor({state: 'attached'});
   await page.evaluate(async () => { window.archive = await (await import('/archive/open.js')).openArchive(); });
   return {page, errors, close: () => context.close()};
 }
 
-const press = (m, name) => m.page.getByRole('button', {name, exact: true}).click();
-const says = (m, id, text) => m.page.locator(id).filter({hasText: text}).waitFor({timeout: 60000});
+// L'avviso sta nel Recap, i riquadri in Impostazioni.
+const go = (m, view) => m.page.locator(`nav a[href="#${view}"]`).click();
+const press = async (m, name) => { await go(m, name === 'Fai il backup ora' ? 'recap' : 'impostazioni'); await m.page.getByRole('button', {name, exact: true}).click(); };
+const says = async (m, id, text) => { await go(m, id === '#backup-reminder' ? 'recap' : 'impostazioni'); await m.page.locator(id).filter({hasText: text}).waitFor({timeout: 60000}); };
 const files = folder => fs.readdirSync(folder, {recursive: true}).filter(name => fs.statSync(path.join(folder, name)).isFile()).sort();
 
 // Crea la chiave mostrata nel riquadro e la riscrive.
@@ -244,6 +246,7 @@ async function confirmKey(m) {
 }
 // Sceglie cosa ripristinare, scrive la chiave e ripristina la versione in posizione at.
 async function bring(m, selector, what, key, at = 0) {
+  await go(m, 'impostazioni');
   await m.page.locator(selector).setInputFiles(what);
   await m.page.locator('#backup-key').fill(key);
   await press(m, 'Apri');
@@ -302,7 +305,7 @@ test('dal browser in un file ZIP, che si ripristina nel browser e sul Mac; una c
   try {
     await seed(first.page);
     await first.page.reload();
-    await first.page.locator('#folder:enabled').waitFor();
+    await first.page.locator('#folder:enabled').waitFor({state: 'attached'});
     await first.page.evaluate(async () => { window.archive = await (await import('/archive/open.js')).openArchive(); });
     const seen = await look(first.page);
     await press(first, 'Crea backup');
@@ -350,6 +353,7 @@ test('"Annulla" ferma il backup e il ripristino senza lasciare niente a metà', 
     await press(a, 'Avvia il backup');
     await says(a, '#backup-status', 'Backup completato');
 
+    await go(b, 'impostazioni');
     await b.page.locator('#backup-folder').setInputFiles(target);
     await b.page.locator('#backup-key').fill(key);
     await press(b, 'Apri');
@@ -372,7 +376,8 @@ test('se il browser nega il file privato la pagina parte lo stesso', async () =>
   try {
     const page = await context.newPage();
     await page.goto(ORIGIN + '/app/');
-    await page.locator('#folder:enabled').waitFor({timeout: 10000});
+    await page.locator('#folder:enabled').waitFor({state: 'attached', timeout: 10000});
+    await go({page}, 'impostazioni');
     await page.locator('#backup-zip').waitFor({timeout: 10000});
     await page.evaluate(async () => { window.archive = await (await import('/archive/open.js')).openArchive(); });
     await seed(page);
@@ -440,14 +445,14 @@ test('una seconda scheda non cancella lo ZIP pronto da scaricare', async () => {
   try {
     await seed(a.page);
     await a.page.reload();
-    await a.page.locator('#folder:enabled').waitFor();
+    await a.page.locator('#folder:enabled').waitFor({state: 'attached'});
     await press(a, 'Crea backup');
     await press(a, 'Avvia il backup');
     await confirmKey(a);
     await says(a, '#backup-status', 'Backup completato');
     const other = await a.page.context().newPage();
     await other.goto(ORIGIN + '/app/');
-    await other.locator('#folder:enabled').waitFor();
+    await other.locator('#folder:enabled').waitFor({state: 'attached'});
     const size = () => a.page.evaluate(async () => (await (await fetch(document.querySelector('#backup-actions a').href)).blob()).size);
     assert.ok(await size() > 0);
     // Né lo riscrive: lo dice, e il primo resta scaricabile. Chiuso quello, si può.
@@ -504,10 +509,13 @@ const age = (page, months) => page.evaluate(async months => {
   for (const name of ['valid', 'since', 'tested']) if (state[name]) state[name] = back(state[name]);
   await found.backend.saveBackupState(state);
 }, months);
-const reminder = m => m.page.locator('#backup-reminder');
+// Nel Recap: a vista nascosta "non si vede" passerebbe sempre.
+const gone = async m => { await go(m, 'recap'); await m.page.locator('#backup-reminder').waitFor({state: 'hidden'}); };
+const remind = async m => { await go(m, 'recap'); return m.page.locator('#backup-reminder button'); };
 const ready = async m => {
   await m.page.reload();
-  await m.page.locator('#folder:enabled').waitFor();
+  await m.page.locator('#folder:enabled').waitFor({state: 'attached'});
+  await go(m, 'impostazioni');
   await m.page.evaluate(async () => { window.archive = await (await import('/archive/open.js')).openArchive(); });
 };
 
@@ -524,7 +532,7 @@ test('sul Mac: avviso dopo un mese, un clic sulla cartella ricordata, disco stac
     await press(a, 'Avvia il backup');
     const key = await confirmKey(a);
     await says(a, '#backup-status', 'Backup completato');
-    await reminder(a).waitFor({state: 'hidden'});
+    await gone(a);
 
     // Scelta un'altra cartella e annullato: il clic unico torna su quella buona.
     await press(a, 'Chiudi');
@@ -535,7 +543,7 @@ test('sul Mac: avviso dopo un mese, un clic sulla cartella ricordata, disco stac
     await age(a.page, 1);
     await ready(a);
     await says(a, '#backup-reminder', 'Ultimo backup valido');
-    await a.page.locator('#backup-reminder button').dblclick();
+    await (await remind(a)).dblclick();
     await says(a, '#backup-status', 'Backup completato');
     assert.deepEqual([files(other), fs.readdirSync(path.join(target, 'revisions')).length], [[], 2]);
     await age(a.page, 1);
@@ -550,7 +558,7 @@ test('sul Mac: avviso dopo un mese, un clic sulla cartella ricordata, disco stac
     // Un'altra scheda sta scrivendo: il clic lo dice invece di restare muto.
     await a.page.evaluate(() => { navigator.locks.request('sleep-guardian:portable:import', () => new Promise(done => { window.release = done; })); });
     await press(a, 'Chiudi');
-    await a.page.locator('#backup-reminder button').click();
+    await (await remind(a)).click();
     await says(a, '#backup-status', 'Attendo');
     await a.page.evaluate(() => window.release());
     await says(a, '#backup-status', 'non c\'è il backup di questo archivio');
@@ -558,14 +566,14 @@ test('sul Mac: avviso dopo un mese, un clic sulla cartella ricordata, disco stac
     await says(a, '#backup-reminder', 'non riuscito');
     fs.rmSync(target, {recursive: true});
     await press(a, 'Chiudi');
-    await a.page.locator('#backup-reminder button').click();
+    await (await remind(a)).click();
     await says(a, '#backup-status', 'Collega il disco del backup');
     fs.renameSync(target + '-via', target);
     // Doppio clic su "Riprova", col disco tornato: un backup solo.
     const versions = () => fs.readdirSync(path.join(target, 'revisions')).length, before = versions();
     await a.page.getByRole('button', {name: 'Riprova'}).dblclick();
     await says(a, '#backup-status', 'Backup completato');
-    await reminder(a).waitFor({state: 'hidden'});
+    await gone(a);
     await a.page.waitForTimeout(500);
     assert.equal(versions(), before + 1);
 
@@ -629,7 +637,7 @@ test('nel browser lo ZIP vale solo dopo che è stato riletto', async () => {
     await press(a, 'Chiudi');
     await a.page.locator('#backup-check').setInputFiles(file);
     await says(a, '#status', 'Backup controllato');
-    await reminder(a).waitFor({state: 'hidden'});
+    await gone(a);
 
     // Tre mesi dopo: la prova con lo ZIP scelto a mano.
     await age(a.page, 4);

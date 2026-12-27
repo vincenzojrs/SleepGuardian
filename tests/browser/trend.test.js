@@ -57,7 +57,7 @@ async function withCatalog(nights, run, options = {}) {
 }
 async function openApp(page, origin) {
   await page.goto(origin + '/app/');
-  await page.locator('#folder:enabled').waitFor();
+  await page.locator('#folder:enabled').waitFor({state: 'attached'});
   // Il grafico intero nella vista: fuori non si disegna e il mouse non lo raggiunge.
   await page.locator('#chart').evaluate(chart => chart.scrollIntoView({block: 'center'}));
   await settle(page);
@@ -318,6 +318,8 @@ for (const name of Object.keys(BACKENDS)) test(`${name}: gli episodi arrivano a 
     await settle(page);
     assert.equal(await draws(page) - start, 0);
     await page.locator('#trend > summary').click();
+    // Il grafico nello schermo: fuori non si disegna.
+    await page.locator('#chart').evaluate(chart => chart.scrollIntoView({block: 'center'}));
     await settle(page);
     assert.equal(await draws(page) - start, 1);
     assert.equal(await readout(page), `${keyOf(0)} · ${EPISODES}1 episodi`);
@@ -339,7 +341,7 @@ test('un import azzera i risultati, anche a calcolo in corso', async () => {
         longer(seconds);
         await page.locator('#folder').setInputFiles(card);
         await page.waitForFunction(() => /aggiornate 1/.test(document.getElementById('status').textContent));
-        await page.locator('#folder:enabled').waitFor();
+        await page.locator('#folder:enabled').waitFor({state: 'attached'});
         await counted(page);
       };
       await threshold(page, '0.1');

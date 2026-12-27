@@ -68,7 +68,7 @@ async function withNights(name, run, {files = [...sample(), other()], ...options
 const both = (title, run, options) => { for (const name of Object.keys(BACKENDS)) test(`${name}: ${title}`, () => withNights(name, run, options)); };
 async function openApp(page, env) {
   await page.goto(env.origin + '/app/');
-  await page.locator('#folder:enabled').waitFor();
+  await page.locator('#folder:enabled').waitFor({state: 'attached'});
 }
 const text = (page, id) => page.locator('#' + id).textContent();
 async function openNight(page, key) {
@@ -122,7 +122,8 @@ const DEFAULTS = ['Flow.40ms', 'Press.2s', 'Leak.2s', 'FlowLim.2s', 'glasgow'];
 for (const scale of [1, 2]) both(`dalla barra al flusso, poi fino ai campioni, a densità ${scale}×`, async page => {
   assert.ok(await page.locator('#open-night').isDisabled());
   await openNight(page, '2026-12-20');
-  assert.equal(await page.locator('#home').isVisible(), false);
+  assert.equal(await page.locator('#view-recap').isVisible(), false);
+  assert.equal(await page.locator('#nights-list').isVisible(), false);
   assert.equal(await page.evaluate(() => document.activeElement.id), 'night-title');
   assert.equal(await text(page, 'night-title'), 'Notte del 2026-12-20');
   assert.equal(await text(page, 'night-summary'), '3 h 00 min di uso · 3 tratti · dalle 22:00:00 alle 01:30:00, ora dell\'apparecchio');
@@ -297,7 +298,7 @@ both('cambiando notte i grafici si svuotano e la risposta di prima non entra', a
   assert.match(await text(page, 'night-status'), /solo il riepilogo/);
   assert.equal(await page.locator('#night-body').isVisible(), false);
   await page.locator('#night-close').click();
-  assert.equal(await page.locator('#home').isVisible(), true);
+  assert.equal(await page.locator('#view-recap').isVisible(), true);
   assert.equal(await page.evaluate(() => document.activeElement.id), 'open-night');
 });
 
@@ -306,6 +307,7 @@ both('segnali scelti e riordinati si ritrovano alla riapertura', async (page, en
   await page.setViewportSize({width: 1200, height: 1800});
   await openNight(page, '2026-12-20');
   // Trascinando la maniglia: la limitazione di flusso prende il posto del flusso.
+  await page.locator('.signal[data-signal="Flow.40ms"]').evaluate(e => e.scrollIntoView());
   await page.locator('.signal[data-signal="FlowLim.2s"] .handle').dragTo(page.locator('.signal[data-signal="Flow.40ms"]'));
   assert.deepEqual(await signals(page), ['FlowLim.2s', 'Flow.40ms', 'Press.2s', 'Leak.2s', 'glasgow']);
   // Con i pulsanti, senza perdere il fuoco.
