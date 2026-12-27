@@ -6,9 +6,9 @@
 
 ## Risultato atteso
 
-Una persona importa sul Mac la SD del ventilatore e, quando disponibili, i dati dei sensori. Può consultare cinque anni di trend, scegliere una notte, osservare il flusso attorno a un evento, confrontarlo con ECG ed EMG, annotare un intervallo e condividere soltanto la selezione. Da telefono e tablet può consultare, ingrandire e annotare via server.
+Una persona importa sul Mac la SD del ventilatore e, quando disponibili, i dati dei sensori. Può consultare cinque anni di trend, scegliere una notte, osservare il flusso attorno a un evento, confrontarlo con ECG ed EMG, annotare un intervallo e condividere soltanto la selezione. Server, accesso da telefono e tablet e link sono fuori dalla 2.0 ([ADR 0011](../../architecture/decisions/0011-senza-server-telefono-e-link.md)).
 
-La prima versione comprende tutte e tre le modalità di archiviazione. Restano le statistiche esistenti, il confronto visivo, la scelta e l'ordine dei segnali, gli eventi, i filtri e le esportazioni. Restano fuori nuove correlazioni statistiche, stime degli stadi del sonno, diagnosi, correzione automatica della deriva e modifica collaborativa simultanea. L'uso previsto è esplorativo. Riesaminare il quadro normativo prima di cambiare finalità.
+La prima versione comprende due modalità di archiviazione, browser e portatile. Restano le statistiche esistenti, il confronto visivo, la scelta e l'ordine dei segnali, gli eventi, i filtri e le esportazioni. Restano fuori nuove correlazioni statistiche, stime degli stadi del sonno, diagnosi, correzione automatica della deriva e modifica collaborativa simultanea. L'uso previsto è esplorativo. Riesaminare il quadro normativo prima di cambiare finalità.
 
 ## Cosa conservare e cosa cambiare
 
@@ -40,16 +40,15 @@ Interfaccia in JavaScript senza framework né fase di build, divisa in moduli pi
 
 ```
 engine/   lettori, notti, statistiche, Glasgow (JavaScript puro, provato in Node)
-archive/  un contratto unico, tre implementazioni: browser, portatile, server
+archive/  un contratto unico, due implementazioni: browser, portatile
 app/      interfaccia
 local/    server locale Python, solo libreria standard
-cloud/    servizio su Cloudflare, dati in UE
 tests/    unità, browser, dati sintetici, confronto con la v1
 ```
 
 La 2.0 usa una propria cartella dati e la porta 8766, così convive con la v1 senza toccarne gli archivi. Gli identificativi interni della v1 restano invariati. I dati del browser passano tramite il backup esportato dalla v1.
 
-La cifratura avviene nel client con Web Crypto, uguale per cartella sincronizzata e server, perché la libreria standard di Python non offre AES. Ne segue che la pubblicazione cifrata richiede l'app aperta: da confermare in SG-04.
+La cifratura avviene nel client con Web Crypto, uguale per cartella sincronizzata e backup, perché la libreria standard di Python non offre AES. Ne segue che la pubblicazione cifrata richiede l'app aperta: da confermare in SG-04.
 
 | Contratto logico | Risultato osservabile |
 |---|---|
@@ -60,7 +59,7 @@ La cifratura avviene nel client con Web Crypto, uguale per cartella sincronizzat
 | `saveAnnotation(change, expectedRevision)` | Nuova revisione durevole o conflitto esplicito, allegati caricati separatamente |
 | `importSources(files, options)` e `exportArchive(revision)` | Avanzamento, esito verificabile, errori per sorgente, ripresa sicura e trasferimento a blocchi |
 
-Sono interfacce interne ai dispositivi autorizzati. Sul server remoto circolano riferimenti opachi, revisioni e blocchi cifrati. Anche le richieste per data o canale vengono risolte dal catalogo decifrato sul client.
+Sono interfacce interne al dispositivo.
 
 - Indicizzare per archivio, notte, segnale e intervallo. Per una vista larga scegliere il livello più dettagliato compatibile con i pixel disponibili. Memorizzare estremi e lacune. Limitare la cache per byte. Un confine di blocco fisico non interrompe un tratto continuo.
 - Aggiornare statistiche e indici soltanto per sorgenti, parametri o algoritmi cambiati. Distinguere riepilogo Glasgow e dettaglio per respiro. Il cursore usa un livello separato e il disegno segue i fotogrammi del browser.
@@ -85,24 +84,21 @@ Consentire una o più serie indipendenti. Per un CSV semplice offrire una mappat
 |---|---|---|
 | Browser | Consultazione leggera indipendente, con indicazione della quota ed export | IndexedDB, senza librerie salvo ADR. Verificare spazio e possibilità di salvataggio prima dell'import |
 | Portatile, principale iniziale | Uso offline sul Mac, con passaggio guidato tra computer | SQLite e file locali. Pubblicazioni immutabili cifrate nella cartella sincronizzata di Proton Drive, Google Drive o Dropbox. Un solo editor alla volta |
-| Server privato UE | Stesso archivio da dispositivi autorizzati, consultazione e annotazioni mobili | Cloudflare Workers per il servizio autenticato, D1 per versioni e permessi, R2 per i blocchi cifrati, con D1 e R2 in giurisdizione UE ([ADR 0003](../../architecture/decisions/0003-server-su-cloudflare.md)) |
 
-Ogni archivio ha una sola destinazione principale attiva. Trasferire mediante copia, verifica, conferma e disattivazione delle scritture sulla vecchia destinazione. Gli archivi del browser rimangono separati fino a import esplicito. Non sincronizzare un database SQLite aperto. Una cartella sincronizzata non dimostra che la pubblicazione visibile sia la più recente. Confermare la sincronizzazione prima del cambio di editor, conservare entrambe le versioni in conflitto. Sul server usare verifica atomica della revisione attesa.
+Ogni archivio ha una sola destinazione principale attiva. Trasferire mediante copia, verifica, conferma e disattivazione delle scritture sulla vecchia destinazione. Gli archivi del browser rimangono separati fino a import esplicito. Non sincronizzare un database SQLite aperto. Una cartella sincronizzata non dimostra che la pubblicazione visibile sia la più recente. Confermare la sincronizzazione prima del cambio di editor, conservare entrambe le versioni in conflitto.
 
 ### Riservatezza e recupero
 
-- Prima dell'invio cifrare e autenticare sui dispositivi originali, cataloghi, nomi, note, indici e backup tramite librerie consolidate. Chiavi separate per archivio e condivisione. Recupero offline sotto controllo del proprietario. Provare recupero e revoca dispositivo. Esplicitare il rischio di perdita definitiva delle chiavi.
-- Separare autenticazione con passkey e sblocco dei dati. Il server di sviluppo attuale rimane locale. Il servizio remoto richiede TLS, autorizzazioni per archivio, gestione delle sessioni e protezione degli aggiornamenti del client. Un client web alterato può leggere dati sbloccati. Approvare il modello di minaccia e la distribuzione verificabile prima di usare dati reali.
-- Sul server blocchi, manifesti e database risiedono in UE. L'elaborazione può avvenire anche fuori UE, solo su blocchi cifrati e metadati, e i log tecnici del fornitore possono essere conservati fuori UE (ADR 0003). Verificare residenza, contratto con il fornitore, subfornitori, trasferimenti, retention, cancellazione e gestione incidenti. Registrare solo dati tecnici minimi. Documentare metadati residui, tra cui dimensioni e tempi di accesso. La conformità richiede una valutazione sul servizio effettivo.
+- Prima dell'invio cifrare e autenticare sui dispositivi originali, cataloghi, nomi, note, indici e backup tramite librerie consolidate. Chiavi separate per archivio. Recupero offline sotto controllo del proprietario. Provare il recupero. Esplicitare il rischio di perdita definitiva delle chiavi.
 - Backup indipendente cifrato mensile su un disco del proprietario. Conservare 12 copie mensili, con controllo completo mensile e prova di ripristino trimestrale. Dopo un mese senza backup valido avvisare e indicare l'ultimo esito. Verificare anche sul browser mediante esportazione guidata, senza promettere esecuzione a browser chiuso.
 
 ### Condivisione
 
-Una selezione esplicita di notti, intervalli e segnali alimenta PDF, HTML interattivo autonomo in sola lettura e link. Escludere di default note, media, nomi file e identificativi personali. Mostrare anteprima ed estensione dei dati inclusi. Conservare l'export CSV. Il report HTML funziona offline e non può accedere all'archivio dell'app.
+Una selezione esplicita di notti, intervalli e segnali alimenta PDF e HTML interattivo autonomo in sola lettura. Escludere di default note, media, nomi file e identificativi personali. Mostrare anteprima ed estensione dei dati inclusi. Conservare l'export CSV. Il report HTML funziona offline e non può accedere all'archivio dell'app.
 
-**Prova di minimizzazione per SG-38, SG-39 e SG-40.** Selezionare due minuti di flusso. Includere nella sorgente una nota con titolo privato, un evento esterno ai due minuti e un canale nascosto. Verificare l'assenza di tutti e tre anche nei grafici disegnati, nei dati incorporati e nei metadati. Non includere statistiche riferite all'intera notte se la selezione è parziale. Costruire il report dalla selezione filtrata prima di disegnare o serializzare. Verificare anche il caso positivo con note autorizzate.
+**Prova di minimizzazione per SG-38 e SG-39.** Selezionare due minuti di flusso. Includere nella sorgente una nota con titolo privato, un evento esterno ai due minuti e un canale nascosto. Verificare l'assenza di tutti e tre anche nei grafici disegnati, nei dati incorporati e nei metadati. Non includere statistiche riferite all'intera notte se la selezione è parziale. Costruire il report dalla selezione filtrata prima di disegnare o serializzare. Verificare anche il caso positivo con note autorizzate.
 
-Per il link, inviare al server solo la copia selezionata e cifrata con chiave indipendente, anche se la sorgente è portatile. Codice casuale generato dall'app, comunicato su un canale separato, senza account del destinatario. Scadenza modificabile di sette giorni per impostazione iniziale. Verificare scadenza e revoca a ogni accesso. Nessuna chiave nei log o negli URL. Le copie già ricevute restano al destinatario.
+Il file lo invia il proprietario con i propri mezzi: non scade, non si revoca e l'app non lo cifra. Le copie ricevute restano al destinatario.
 
 ## Esperienza e direzione visiva
 
