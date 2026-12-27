@@ -607,3 +607,39 @@ test('nel browser lo ZIP vale solo dopo che è stato riletto', async () => {
     assert.deepEqual(a.errors, []);
   } finally { await a.close(); }
 });
+
+test('un tentativo interrotto si dice, lo stato di un altro archivio no, un backup vecchio non fa arretrare la data', async () => {
+  const a = await web();
+  try {
+    await seed(a.page);
+    await ready(a);
+    const save = patch => a.page.evaluate(async patch => {
+      const found = await (await import('/archive/browser.js')).openArchive();
+      await found.backend.saveBackupState({...await found.backend.backupState(), ...patch});
+    }, patch);
+    const state = () => a.page.evaluate(() => window.archive.backup.state());
+    const zip = await a.page.evaluate(async () => {
+      const {createKeys} = await import('/archive/seal.js'), keys = await createKeys(), parts = [];
+      await window.archive.backup.connect(keys.header);
+      await window.archive.backup.create(keys, bytes => { parts.push(new Uint8Array(bytes).slice()); }, {});
+      window.master = keys.master;
+      window.zip = new File(parts, 'b.zip');
+      return (await window.archive.backup.state()).last.outcome;
+    });
+    assert.equal(zip, 'unverified');
+    await save({last: {at: '2026-01-01T00:00:00.000Z', outcome: 'running'}});
+    assert.equal((await state()).last.outcome, 'interrupted');
+    await save({valid: '2099-01-01T00:00:00.000Z', last: {at: '2026-01-01T00:00:00.000Z', outcome: 'unverified'}});
+    const verify = () => a.page.evaluate(async () => {
+      const {openSource} = await import('/archive/backup.js');
+      try { await window.archive.backup.verify(window.master, await openSource([{path: 'b.zip', file: window.zip}])); return 'fatto'; }
+      catch (e) { return e.code; }
+    });
+    assert.equal(await verify(), 'fatto');
+    assert.deepEqual([(await state()).valid, (await state()).last.outcome], ['2099-01-01T00:00:00.000Z', 'ok']);
+    // Un archivio con un'altra chiave: il file non è suo, e lo stato di prima non si mostra.
+    await a.page.evaluate(async () => window.archive.backup.connect((await (await import('/archive/seal.js')).createKeys()).header));
+    assert.equal(await verify(), 'OTHER_ARCHIVE');
+    assert.deepEqual(await state(), {folder: undefined});
+  } finally { await a.close(); }
+});
