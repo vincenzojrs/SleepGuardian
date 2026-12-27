@@ -26,7 +26,7 @@ async function mac() {
   page.on('pageerror', error => errors.push(error.message));
   const open = async () => {
     await page.goto(server.origin + '/app/');
-    await page.locator('#folder:enabled').waitFor();
+    await page.locator('#folder:enabled').waitFor({state: 'attached'});
   };
   await open();
   return {folder, pick, server, page, errors, open, close: async () => { await context.close(); await server.stop(); }};
@@ -35,8 +35,10 @@ async function mac() {
 const deliver = (from, to, filter) => fs.cpSync(from.folder, to.folder, {recursive: true, filter});
 const files = folder => fs.readdirSync(folder, {recursive: true}).filter(name => fs.statSync(path.join(folder, name)).isFile()).sort();
 
-const status = (m, text) => m.page.locator('#sync-status').filter({hasText: text}).waitFor({timeout: 30000});
-const press = (m, name) => m.page.getByRole('button', {name, exact: true}).click();
+// I riquadri stanno in Impostazioni.
+const settings = m => m.page.locator('nav a[href="#impostazioni"]').click();
+const status = async (m, text) => { await settings(m); await m.page.locator('#sync-status').filter({hasText: text}).waitFor({timeout: 30000}); };
+const press = async (m, name) => { await settings(m); await m.page.getByRole('button', {name, exact: true}).click(); };
 const published = m => status(m, 'Pubblicato nella cartella');
 // Il messaggio può essere quello di prima: si aspetta che il server non abbia più modifiche da pubblicare.
 async function sent(m) {
@@ -104,6 +106,7 @@ async function join(m, key) {
   await press(m, 'Apri');
 }
 async function load(m) {
+  await settings(m);
   const button = m.page.getByRole('button', {name: 'Carica la versione dell\'altro Mac'});
   await button.waitFor({timeout: 30000});
   assert.equal(await button.isDisabled(), true, 'prima la conferma');

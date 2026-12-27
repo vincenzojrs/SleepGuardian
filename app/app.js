@@ -10,6 +10,7 @@ import {createSensorImport} from './sensors.js';
 import {createFolderPanel} from './folder.js';
 import {createBackupPanel} from './backup.js';
 import {createMigratePanel} from './migrate.js';
+import {createViews} from './views.js';
 import {number,duration,unitName} from './format.js';
 
 const $=id=>document.getElementById(id);
@@ -17,11 +18,12 @@ const status=text=>$('status').textContent=text;
 const COLUMNS=[['apnea','Apnee'],['hypopnea','Ipopnee'],['mean:Press.2s','Pressione media'],['mean:Leak.2s','Perdite medie'],['mean:FlowLim.2s','Limitazione di flusso media']];
 const PHILIPS=[['apnea','Apnee'],['hypopnea','Ipopnee'],['mean:PRS1.Pressure','Pressione media'],['mean:PRS1.TotalLeak','Perdite totali medie']];
 
+const views=createViews();
 const glasgow=createGlasgow({onChange(){latest.update();trend.update();night.glasgow();}});
 const latest=createLatest({glasgow:glasgow.get});
 let archive,onHide,onAlign,onExclude,onRestore;
-const night=createNight({archive:()=>archive,glasgow:glasgow.get,onClose(){$('home').hidden=false;$('open-night').focus();},onHide:id=>onHide(id),onAlign:(id,options)=>onAlign(id,options),onExclude:key=>onExclude(key)});
-const trend=createTrend({glasgow:glasgow.get,onOpen(key){$('home').hidden=true;night.open(key);}});
+const night=createNight({archive:()=>archive,glasgow:glasgow.get,onClose(){$('nights-list').hidden=false;if(views.current()==='notti'){views.go('recap');$('open-night').focus();}},onHide:id=>onHide(id),onAlign:(id,options)=>onAlign(id,options),onExclude:key=>onExclude(key)});
+const trend=createTrend({glasgow:glasgow.get,onOpen(key){$('nights-list').hidden=true;views.go('notti');night.open(key);}});
 
 async function show(archive){
  const nights=await archive.listNights(),columns=nights.some(n=>n.channels.some(c=>c.startsWith('PRS1.')))?PHILIPS:COLUMNS;
@@ -32,7 +34,9 @@ async function show(archive){
   ...columns.map(([metric])=>number(rows[i][metric]))]));
  $('nights').tBodies[0].replaceChildren(...data.reverse());
  $('nights').hidden=!nights.length;
- excludedList(await archive.getExcluded());
+ const left=await archive.getExcluded();
+ excludedList(left);
+ views.data(nights.length,left.length);
  await glasgow.load(archive,nights);
  latest.load(rows);
  night.load(nights.map(n=>n.key));
@@ -71,7 +75,7 @@ async function main(){
  $('where').textContent=archive.where;
  await show(archive);
  // Una scrittura per volta: i calcoli in sottofondo si fermano e ripartono dopo.
- const writable=value=>{$('folder').disabled=$('night-exclude').disabled=$('excluded').disabled=!value;polar.disabled(!value);sensors.disabled(!value);synced.disabled(!value);backup.disabled(!value);migration.disabled(!value);};
+ const writable=value=>{$('folder').disabled=$('night-exclude').disabled=$('excluded').disabled=!value;polar.disabled(!value);sensors.disabled(!value);synced.disabled(!value);backup.disabled(!value);migration.disabled(!value);views.update();};
  // La cartella sincronizzata si ferma durante le altre scritture, e riprende da sé.
  const busy=()=>{writable(false);excluded([]);trend.stop();glasgow.stop();synced.stop();};
  const free=()=>{writable(true);synced.resume();backup.resume();migration.resume();};
@@ -88,17 +92,20 @@ async function main(){
   free();
   return true;
  };
- // Il comando usato sparisce: il fuoco va sul primo "Ripristina", o sulla scelta della cartella.
- const refocus=()=>($('excluded').querySelector('button')??$('folder')).focus();
+ // Il comando usato sparisce: il fuoco va sul primo "Ripristina" (in Impostazioni), o su "Importa dati PAP".
+ const refocus=()=>($('excluded').querySelector('button')??$('import')).focus();
  onHide=id=>write(()=>archive.hidePolar(id),'Registrazione nascosta. Per ricollegarla importala di nuovo.');
  onAlign=(id,options)=>write(()=>archive.alignRecording(id,options),
   options.offset?`Scarto salvato: la registrazione è nella notte del ${options.night}.`:`Tempi iniziali ripristinati: la registrazione è nella notte del ${options.night}.`);
- onExclude=async key=>{if(await write(()=>archive.excludeNight(key),`Notte del ${key} esclusa.`))refocus();};
+ onExclude=async key=>{if(await write(()=>archive.excludeNight(key),`Notte del ${key} esclusa.`)){views.go('impostazioni');refocus();}};
  onRestore=async key=>{if(await write(()=>archive.restoreNight(key),`Notte del ${key} ripristinata.`))refocus();};
  free();
+ // L'avviso sta nel Recap, il backup che avvia si segue in Impostazioni.
+ $('backup-reminder').querySelector('button').addEventListener('click',()=>views.go('impostazioni'));
  $('folder').onchange=async()=>{
   const files=[...$('folder').files].map(file=>({path:file.webkitRelativePath||file.name,file}));
   if(!files.length)return;
+  const first=views.empty();
   busy();
   try{
    status('Import in corso: tieni aperta la pagina.');
@@ -109,8 +116,13 @@ async function main(){
    status(`Importate ${result.added} notti nuove e aggiornate ${result.updated}, da ${result.saved} file (${result.replaced} sostituiti). Già presenti ${result.present} file. Ignorati ${result.ignored} file estranei, ${result.empty} senza registrazioni, ${result.errors.length} esclusi.`
     +(result.excluded?` ${result.excluded} ${result.excluded===1?'resta esclusa':'restano escluse'}.`:'')
     +(persisted?'':' Il browser non garantisce di conservare i dati.'));
+   if(first&&!views.empty())views.go('recap');
   }catch(e){excluded(e.errors??[]);status(e.message);trend.resume();glasgow.resume();}
-  finally{$('folder').value='';free();}
+  finally{
+   $('folder').value='';free();
+   // Il pulsante premuto si era spento o è sparito con la schermata di partenza.
+   if(document.activeElement===document.body&&!$('import').hidden)$('import').focus();
+  }
  };
 }
 
