@@ -37,6 +37,13 @@ Fuori: telefono e tablet ([ADR 0011](../../architecture/decisions/0011-senza-ser
 - Valgono i tempi massimi del [metodo di lavoro](2026-12-22-engineering.md) con cinque anni di notti.
 - Tastiera, tema chiaro e scuro, stati vuoto, parziale ed errore.
 - Assente non è zero. Testi in italiano, senza emoji né giudizi clinici.
+- La PR mostra lo screenshot a 1440 px accanto al riferimento ed elenca le differenze rimaste; il revisore lo controlla. Dove schermata e wireframe differiscono vale la schermata; i colori si prendono dalle regole.
+
+## Secondo confronto e ordine di lavoro
+
+Dopo SG-49 il proprietario ha chiesto un confronto completo con wireframe e schermate. Restavano scoperti: componenti, icone, date, assi e simboli comuni; dati di prova abbastanza ricchi per il confronto; errore e avanzamento dell'import. Il proprietario ha approvato tre ticket in più e la Notte prima del Recap:
+
+49, 63, 64, poi Notte (54, 55, 57, 56), Recap (50, 51, 52, 53), import (58, 59, 65), pagine (60, 61, 62).
 
 ## Ticket
 
@@ -205,3 +212,35 @@ Dipende da: SG-49
 
 - [ ] Il piano contiene una bozza fatta con i componenti esistenti, approvata prima del codice.
 - [ ] Elencare i pannelli di oggi senza posto e chiedere dove vanno.
+
+### SG-63 - Componenti, date, simboli e assi comuni
+
+In parole semplici: I mattoni che ogni schermata riusa, così non si rifanno pagina per pagina.
+
+Dipende da: SG-49
+
+- [ ] L'app usa i componenti di `docs/design/componenti.css` (selettore, scheda, pulsante con icona, menu), senza valori scritti a mano.
+- [ ] Date leggibili ("Venerdì 25 dicembre 2026") e durate brevi ("7 h 02"), numeri all'italiana.
+- [ ] Assi dei grafici con numeri tondi.
+- [ ] Simboli per tipo di evento come in `docs/design/sleepguardian.md`, riconoscibili senza colore.
+- [ ] Nessun cambiamento ai calcoli e ai file esportati.
+
+### SG-64 - Dati di prova ricchi
+
+In parole semplici: Mesi di notti inventate, per confrontare l'app con le schermate.
+
+Dipende da: -
+
+- [ ] Almeno 90 notti con valori che cambiano, un periodo peggiore, notti mancanti ed escluse.
+- [ ] Eventi di tipi diversi, curve non piatte, una registrazione Polar, un sensore e alcune note.
+- [ ] Si generano con un comando, senza file grandi nel repository; solo dati sintetici.
+
+### SG-65 - Errore e avanzamento dell'import
+
+In parole semplici: Quando un import va male si legge perché e cosa fare.
+
+Dipende da: SG-49, SG-63
+
+- [ ] Schermata "Import non riuscito" come `docs/design/schermate/import-errore.png`: motivo, cosa è rimasto intatto, cosa fare.
+- [ ] Avanzamento e caricamento con i componenti del design system.
+- [ ] Il messaggio su ciò che è intatto dice solo ciò che l'app sa davvero.

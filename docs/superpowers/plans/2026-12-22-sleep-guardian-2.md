@@ -113,22 +113,25 @@ La colonna **Dipende da** contiene i prerequisiti diretti. Un trattino indica la
 |---|---|---|---|
 | 42 | Scegliere la direzione visiva | 31 | In una sessione dedicata confrontare prototipi con gli stessi compiti e dati. Registrare scelta e motivazioni del proprietario prima del restyling. |
 | 43 | Applicare design system e restyling | 37, 39, 42 | Mostrare un grafico sincronizzato in un catalogo con token approvati. Verificare tastiera, contrasto, gesture, lacune, errori e screenshot. Sottoporre al proprietario prima di estendere il sistema. Dopo l’approvazione, estendere il sistema alle schermate esistenti. |
-| 44 | Qualificare le due modalità sulla stessa storia | 31, 37, 39, 43, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62 | Stessi dati, azioni e recuperi producono risultati equivalenti. Pubblicare matrice dei test, P95 e letture con lo storico di cinque anni. Nessuna regressione numerica irrisolta. |
+| 44 | Qualificare le due modalità sulla stessa storia | 31, 37, 39, 43, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65 | Stessi dati, azioni e recuperi producono risultati equivalenti. Pubblicare matrice dei test, P95 e letture con lo storico di cinque anni. Nessuna regressione numerica irrisolta. |
 | 45 | Qualificare il rilascio e il ritorno alla v1 | 03, 41, 44 | Simulare aggiornamento, ripristino e rollback su una copia. Consegnare rapporto, istruzioni, limiti e changelog al proprietario per la decisione di rilascio. Verificare l’avvio nel browser, su Mac e con Docker. |
 | 49 | Testata, viste e archivio vuoto | - | Il menu e lo scheletro su cui si appoggiano le altre schermate. Criteri nel [piano dei wireframe](2026-12-27-wireframe.md). Si parte dopo il merge della PR #112. |
-| 50 | Recap: medie a 14 notti e frase di apertura | 49 | In cima si legge cosa è cambiato nelle ultime due settimane. Criteri nel [piano dei wireframe](2026-12-27-wireframe.md). |
-| 51 | Recap: grafico | 49 | Un grafico per ogni metrica, con il suo asse, per vedere quando è cambiato qualcosa. Criteri nel [piano dei wireframe](2026-12-27-wireframe.md). |
+| 50 | Recap: medie a 14 notti e frase di apertura | 49, 63 | In cima si legge cosa è cambiato nelle ultime due settimane. Criteri nel [piano dei wireframe](2026-12-27-wireframe.md). |
+| 51 | Recap: grafico | 49, 63 | Un grafico per ogni metrica, con il suo asse, per vedere quando è cambiato qualcosa. Criteri nel [piano dei wireframe](2026-12-27-wireframe.md). |
 | 52 | Recap: calendario | 51 | Le stesse metriche in forma di calendario, una casella per notte. Criteri nel [piano dei wireframe](2026-12-27-wireframe.md). |
 | 53 | Recap: colonna "Ultima notte" | 50 | A destra il riassunto di una notte, senza aprirla. Criteri nel [piano dei wireframe](2026-12-27-wireframe.md). |
-| 54 | Notte: testata, striscia e pannello laterale | 49 | La pagina della notte si riorganizza: riassunto in alto, grafici subito, dettagli a destra. Criteri nel [piano dei wireframe](2026-12-27-wireframe.md). |
+| 54 | Notte: testata, striscia e pannello laterale | 49, 63, 64 | La pagina della notte si riorganizza: riassunto in alto, grafici subito, dettagli a destra. Criteri nel [piano dei wireframe](2026-12-27-wireframe.md). |
 | 55 | Notte: curve a gruppi e stati parziali | 54 | Le curve stanno in tre gruppi e si spostano o tolgono una per una. Criteri nel [piano dei wireframe](2026-12-27-wireframe.md). |
 | 56 | Notte: media mobile di FC e RMSSD | 55 | Una linea più liscia per il cuore, con i dati originali sempre visibili. Criteri nel [piano dei wireframe](2026-12-27-wireframe.md). |
 | 57 | Notte: nota dal grafico | 55 | Si annota dal punto che si sta guardando, e la nota si scrive a lato. Criteri nel [piano dei wireframe](2026-12-27-wireframe.md). |
-| 58 | Import di un sensore | 49 | Una pagina intera per collegare un sensore, con il confronto degli orari. Criteri nel [piano dei wireframe](2026-12-27-wireframe.md). |
-| 59 | Import Polar di più notti | 49 | Si sceglie una cartella con più notti e si collegano insieme. Oggi se ne collega una. Criteri nel [piano dei wireframe](2026-12-27-wireframe.md). |
-| 60 | Pagina Notti | 49 | La voce Notti del menu. Criteri nel [piano dei wireframe](2026-12-27-wireframe.md). |
-| 61 | Pagina Note | 49 | Tutte le note in un posto. Criteri nel [piano dei wireframe](2026-12-27-wireframe.md). |
-| 62 | Pagina Impostazioni | 49 | Il posto per ciò che non è un grafico. Criteri nel [piano dei wireframe](2026-12-27-wireframe.md). |
+| 58 | Import di un sensore | 49, 63 | Una pagina intera per collegare un sensore, con il confronto degli orari. Criteri nel [piano dei wireframe](2026-12-27-wireframe.md). |
+| 59 | Import Polar di più notti | 49, 63 | Si sceglie una cartella con più notti e si collegano insieme. Oggi se ne collega una. Criteri nel [piano dei wireframe](2026-12-27-wireframe.md). |
+| 60 | Pagina Notti | 49, 63 | La voce Notti del menu. Criteri nel [piano dei wireframe](2026-12-27-wireframe.md). |
+| 61 | Pagina Note | 49, 63 | Tutte le note in un posto. Criteri nel [piano dei wireframe](2026-12-27-wireframe.md). |
+| 62 | Pagina Impostazioni | 49, 63 | Il posto per ciò che non è un grafico. Criteri nel [piano dei wireframe](2026-12-27-wireframe.md). |
+| 63 | Componenti, date, simboli e assi comuni | 49 | I mattoni che ogni schermata riusa, così non si rifanno pagina per pagina. Criteri nel [piano dei wireframe](2026-12-27-wireframe.md). |
+| 64 | Dati di prova ricchi | - | Mesi di notti inventate, per confrontare l'app con le schermate. Criteri nel [piano dei wireframe](2026-12-27-wireframe.md). |
+| 65 | Errore e avanzamento dell'import | 49, 63 | Quando un import va male si legge perché e cosa fare. Criteri nel [piano dei wireframe](2026-12-27-wireframe.md). |
 
 ## Fuori dalla 2.0
 
