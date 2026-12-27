@@ -280,3 +280,51 @@ test('se il server non risponde la pagina lo dice e lascia i comandi', async () 
     await page.context().close();
   }
 });
+
+test('un rifiuto arrivato tardi non vale per chi è uscito o è già rientrato', async () => {
+  await cloud.restart({SETUP_CODE: SETUP_CODE = newCode()});
+  const {recovery} = await seed((name, bytes) => cloud.r2put(name, bytes));
+  const page = await enter('Rientrato');
+  try {
+    await unlockWith(page, recovery);
+    await page.waitForSelector('#nights li');
+    for (const back of [false, true]) {
+      let release, arrived, ask, answered, first = true;
+      const promise = set => new Promise(resolve => set(resolve));
+      const waiting = promise(r => { arrived = r; }), out = promise(r => { ask = r; }),
+        refused = promise(r => { answered = r; }), gate = promise(r => { release = r; });
+      // La richiesta parte verso il server solo dopo l'uscita, quindi riceve 401; la pagina lo vede più tardi ancora.
+      await page.route('**/api/archive/blocks/**', async route => {
+        if (!first) return route.continue();
+        first = false;
+        arrived();
+        await out;
+        const response = await route.fetch();
+        answered(response.status());
+        await gate;
+        await route.fulfill({response});
+      });
+      await page.click('#refresh');
+      await waiting;
+      await page.click('#logout');
+      await page.waitForSelector('#login:not([hidden])');
+      ask();
+      assert.equal(await refused, 401);
+      if (back) {
+        await page.click('#sign-in');
+        await page.waitForSelector('#nights li');
+      }
+      release();
+      await page.waitForTimeout(1000);
+      assert.equal(await page.locator('#status').textContent(), '', `rientrato: ${back}`);
+      assert.equal(await page.locator('#nights li').count(), back ? DATES.length : 0);
+      await page.unroute('**/api/archive/blocks/**');
+      if (!back) {
+        await page.click('#sign-in');
+        await page.waitForSelector('#nights li');
+      }
+    }
+  } finally {
+    await page.context().close();
+  }
+});

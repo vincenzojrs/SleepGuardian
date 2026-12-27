@@ -19,7 +19,11 @@ function signedOut(message=''){
 }
 
 async function request(path,options){
- const response=await fetch(path,options).catch(()=>{throw Error('Il server non risponde: riprova.');});
+ const started=visit;
+ const response=await fetch(path,options).catch(()=>null);
+ // La risposta a una visita finita non dice nulla di quella di adesso: quella lettura si ferma qui.
+ if(started!==visit||response?.status===401&&!$('login').hidden)return new Promise(()=>{});
+ if(!response)throw Error('Il server non risponde: riprova.');
  if(response.status===401){
   signedOut('L\'accesso è scaduto o è stato revocato.');
   throw Error($('status').textContent);
@@ -38,7 +42,7 @@ const source={async read(path){
  return new Uint8Array(await response.arrayBuffer());
 }};
 
-// Ogni uscita cambia visit: una lettura partita prima non scrive più nella pagina.
+// Ogni uscita e ogni nuova lettura cambiano visit: una lettura partita prima non scrive più nella pagina.
 async function show(master){
  const started=visit;
  const archive=await openPublished(source,master);
@@ -60,7 +64,7 @@ function row(device){
 }
 
 async function refresh(){
- const started=visit;
+ const started=++visit;
  $('login').hidden=true;$('inside').hidden=false;
  const response=await request('/api/devices');
  if(!response.ok)throw Error('Il server non risponde: riprova.');

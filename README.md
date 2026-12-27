@@ -84,10 +84,10 @@ npm run cloud:build
 cd cloud
 npx wrangler d1 execute DB --local --file schema.sql
 node ../tools/cloud-seed.js
-npx wrangler dev --var SETUP_CODE:$(openssl rand -hex 24 | tee /dev/stderr)
+WRANGLER_SEND_METRICS=false npx wrangler dev --var SETUP_CODE:$(openssl rand -hex 24 | tee /dev/stderr)
 ```
 
-Si apre `http://localhost:8787`: il codice monouso è quello stampato all'avvio, la chiave di recupero quella stampata da `cloud-seed.js`. Per un secondo dispositivo si riavvia con un codice nuovo. Dopo una modifica alla pagina si ripete `npm run cloud:build`.
+La variabile serve: per `wrangler dev` non basta `send_metrics` in `wrangler.jsonc`. Si apre `http://localhost:8787`: il codice monouso è quello stampato all'avvio, la chiave di recupero quella stampata da `cloud-seed.js`. Per un secondo dispositivo si riavvia con un codice nuovo. Dopo una modifica alla pagina si ripete `npm run cloud:build`.
 
 ## Confrontare con la v1
 
