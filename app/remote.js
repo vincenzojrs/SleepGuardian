@@ -42,7 +42,7 @@ const source={async read(path){
  return new Uint8Array(await response.arrayBuffer());
 }};
 
-// Ogni uscita e ogni nuova lettura cambiano visit: una lettura partita prima non scrive più nella pagina.
+// Ogni uscita e ogni rientro cambiano visit: una lettura partita prima non scrive più nella pagina.
 async function show(master){
  const started=visit;
  const archive=await openPublished(source,master);
@@ -64,7 +64,8 @@ function row(device){
 }
 
 async function refresh(){
- const started=++visit;
+ // La visita cambia solo entrando dalla pagina di accesso: un aggiornamento non scarta le azioni in corso.
+ const started=$('login').hidden?visit:++visit;
  $('login').hidden=true;$('inside').hidden=false;
  const response=await request('/api/devices');
  if(!response.ok)throw Error('Il server non risponde: riprova.');

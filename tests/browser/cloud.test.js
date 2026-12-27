@@ -328,3 +328,24 @@ test('un rifiuto arrivato tardi non vale per chi è uscito o è già rientrato',
     await page.context().close();
   }
 });
+
+test('aggiornare mentre una revoca è in corso non ne fa perdere l\'esito', async () => {
+  await cloud.restart({SETUP_CODE: SETUP_CODE = newCode()});
+  const page = await enter('Attesa');
+  try {
+    await page.waitForSelector('#devices li');
+    page.on('dialog', dialog => dialog.accept());
+    let release, arrived;
+    const waiting = new Promise(resolve => { arrived = resolve; }), gate = new Promise(resolve => { release = resolve; });
+    await page.route('**/api/devices/*/revoke', async route => { arrived(); await gate; await route.fulfill({status: 500}); });
+    await page.locator('#devices li', {hasText: 'questo dispositivo'}).locator('button').click();
+    await waiting;
+    const refreshed = page.waitForResponse('**/api/archive/archive.json');
+    await page.click('#refresh');
+    await refreshed;
+    release();
+    await page.waitForFunction(() => document.querySelector('#status').textContent === 'Il server non risponde: riprova.', null, {timeout: 5000});
+  } finally {
+    await page.context().close();
+  }
+});
