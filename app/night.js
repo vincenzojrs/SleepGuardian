@@ -472,6 +472,8 @@ export function createNight({archive,onClose,glasgow,onHide,onExclude,onAlign}){
  new ResizeObserver(()=>{if($('plots').clientWidth!==width)draw();}).observe($('plots'));
  // Cambia la densità dei pixel, per esempio con lo zoom del browser.
  addEventListener('resize',draw);
+ // I colori del canvas si leggono al disegno: se cambia il tema si ridisegna.
+ matchMedia('(prefers-color-scheme: dark)').addEventListener('change',draw);
 
  return {
   open,

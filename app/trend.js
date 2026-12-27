@@ -51,9 +51,11 @@ export function createTrend({onOpen,glasgow}){
    label.append(input,swatch,d.label);
    return label;
   }));
-  // I colori stanno nel foglio di stile: il canvas li prende da lì.
-  $('metrics').querySelectorAll('.swatch').forEach((swatch,i)=>definitions[i].color=getComputedStyle(swatch).backgroundColor);
+  colours();
  }
+ // I colori stanno nel foglio di stile: il canvas li prende da lì, anche quando cambia il tema.
+ function colours(){$('metrics').querySelectorAll('.swatch').forEach((swatch,i)=>definitions[i].color=getComputedStyle(swatch).backgroundColor);}
+ matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{if(archive){colours();render();}});
  // undefined: ancora da calcolare. null: non disponibile.
  function value(d,row,night){
   if(d.metric==='glasgow'){const found=glasgow(row.key);return found&&(found.status==='ok'?found.overall:null);}

@@ -91,9 +91,8 @@ Le regole comuni a ogni grafico: poche linee, colori con un significato fisso.
 
 - Griglia in `filetto`, solo orizzontale; testo degli assi in `testo-secondario`; nessuna cornice.
 - Curve da 1,5-1,7 px con estremi arrotondati. Un grafico per grandezza, incolonnati sullo stesso asse, mai due scale verticali insieme.
-- Periodo di interesse in `accento`, periodo precedente in `dato-passato`.
-- Un colore = una famiglia di dati, in tutta l'app: `dato-azzurro`, poi `dato-ambra`, `dato-rosa`, `dato-verde`, `dato-ardesia`.
-- Il colore non basta mai: aggiungi nome, forma o tratteggio.
+- Periodo di interesse (ultime 14 notti) in `accento`, periodo precedente in `dato-passato`.
+- Le curve sono grigie: le distinguono nome, grafico, forma o tratteggio. L'accento è per il periodo di interesse e per le annotazioni.
 - Dove i dati mancano si interrompe la curva e si mette il retino con "Nessun dato". Mai unire i due estremi.
 - Una media è una linea più scura; i dati originali restano visibili dietro, più chiari.
 

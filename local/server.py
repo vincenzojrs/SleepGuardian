@@ -26,7 +26,7 @@ from urllib.parse import parse_qs, urlsplit
 
 SCHEMA = 10
 ROOT = Path(__file__).resolve().parent.parent
-TYPES = {'.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css'}
+TYPES = {'.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2'}
 FILES = {'/' + f.relative_to(ROOT).as_posix(): f
          for folder in ('app', 'archive', 'engine') for f in (ROOT / folder).rglob('*') if f.suffix in TYPES}
 FILES['/app/'] = FILES['/app/index.html']

@@ -10,7 +10,7 @@ Le scelte valide solo per SleepGuardian. Tutto il resto viene da `README.md`.
 
 ## Schermate di riferimento
 
-Mostrano come i pezzi stanno insieme: ordine, spazi, colonne. Guardale prima di disegnare una pagina e confrontale con il risultato. Colori, misure e testi si prendono dalle regole: se un'immagine dice altro, valgono le regole. I dati sono inventati.
+Mostrano come i pezzi stanno insieme: ordine, spazi, colonne. Guardale prima di disegnare una pagina e confrontale con il risultato. Le immagini mostrano ancora i colori di "Azzurro polvere", lo stile precedente: valgono per la disposizione. Colori, misure e testi si prendono dalle regole. I dati sono inventati.
 
 | Schermata | Computer | Telefono | Tema scuro |
 |---|---|---|---|
@@ -45,10 +45,12 @@ Le schermate per computer prima dell'identità visiva, del 26 dicembre 2026. Ser
 
 ## Colori dei dati
 
+I `dato-*` sono tutti grigi: qui conta quale grigio, non la tinta.
+
 | Dato | Token |
 |---|---|
 | Flusso, frequenza del respiro, volume, ventilazione, russamento, limitazione | `dato-azzurro` |
-| Pressione IPAP; EPAP tratteggiata in `testo-secondario` | `accento-forte` |
+| Pressione IPAP; EPAP in `accento-medio` | `testo` |
 | Perdite | `dato-ambra` |
 | Frequenza cardiaca, RMSSD, R-R, ECG | `dato-rosa` |
 | Sensori esterni, per esempio EMG | `dato-verde` |
@@ -58,12 +60,12 @@ Le schermate per computer prima dell'identità visiva, del 26 dicembre 2026. Ser
 
 | Evento | Forma | Colore |
 |---|---|---|
-| Apnea ostruttiva | triangolo pieno | `accento` |
-| Apnea centrale | triangolo vuoto | `accento` |
+| Apnea ostruttiva | triangolo pieno | `testo` |
+| Apnea centrale | triangolo vuoto | `testo` |
 | Ipopnea | quadrato pieno | `accento-medio` |
-| RERA | rombo pieno | `dato-rosa` |
+| RERA | rombo pieno | `dato-azzurro` |
 
-Da decidere: apnea non classificata, apnea a vie aperte, limitazione di flusso, russamento. Da confermare anche il rosa della RERA: è lo stesso dei dati del cuore, e a distinguerli è solo la forma.
+Da decidere: apnea non classificata, apnea a vie aperte, limitazione di flusso, russamento.
 
 ## Regole della notte
 

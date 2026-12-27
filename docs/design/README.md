@@ -1,12 +1,12 @@
-# Azzurro polvere
+# Grigi e azzurro
 
-Un'identità visiva calma e chiara per app personali che mostrano dati. È nata per SleepGuardian ed è pensata per essere usata uguale anche in altre app.
+Un'identità visiva calma e chiara per app personali che mostrano dati. È comune a SleepGuardian e PolarPAP e si può usare uguale in altre app.
 
-**Stato: scelto dal proprietario il 26 dicembre 2026** ([ADR 0009](../architecture/decisions/0009-direzione-visiva.md)), non ancora applicato all'app (SG-43). Valori ricavati dai wireframe di SleepGuardian per computer e telefono, in tema chiaro e scuro. Le parti non ancora decise sono in "Da decidere": non inventarle, chiedi.
+**Stato: scelto dal proprietario il 27 dicembre 2026** ([ADR 0012](../architecture/decisions/0012-grigi-e-azzurro.md)), al posto di "Azzurro polvere". Le pagine attuali dell'app usano già colori, carattere e comandi; la disposizione delle schermate è ancora da fare (SG-43). Le parti non ancora decise sono in "Da decidere": non inventarle, chiedi.
 
 ## Come usarlo (per Claude)
 
-1. Leggi questa pagina, poi [`tokens.css`](tokens.css): accanto a ogni variabile c'è quando si usa. Per ogni elemento che disegni leggi la sua voce in [`componenti.md`](componenti.md). Per vederli tutti apri [`catalogo.html`](catalogo.html) nel browser.
+1. Leggi questa pagina, poi [`tokens.css`](../../app/tokens.css): accanto a ogni variabile c'è quando si usa. Per ogni elemento che disegni leggi la sua voce in [`componenti.md`](componenti.md). Per vederli tutti apri [`catalogo.html`](catalogo.html) nel browser.
 2. Usa le classi di [`componenti.css`](componenti.css) e le variabili con il nome del token, per esempio `var(--accento)`. Mai un colore o un raggio scritto a mano.
 3. Se l'app è SleepGuardian leggi anche [`sleepguardian.md`](sleepguardian.md), con le schermate di riferimento. Per un'altra app applica "Usarlo in un'altra app".
 4. Se serve qualcosa che qui non c'è, componilo con ciò che esiste e segnalalo. Non aggiungere colori, ombre o misure.
@@ -18,25 +18,25 @@ Un'identità visiva calma e chiara per app personali che mostrano dati. È nata 
 |---|---|
 | Prima il risultato | Il titolo dice cosa è successo: "Nelle ultime 14 notti gli eventi sono passati da 2,0 a 3,7 l'ora", non "Dashboard" |
 | Aria | 32 px tra le sezioni, 28 px dentro le schede grandi. Se una pagina è piena si toglie, non si stringe |
-| Un solo accento | `accento` per l'azione principale, le scelte e i dati principali. Gli altri colori sono solo per i dati |
+| Un solo accento | L'azzurro di `accento` va su azione principale, scelte, focus, annotazioni e ultime 14 notti. Tutto il resto è grigio |
 | Mai solo colore | Ogni significato ha anche parola, forma o tratteggio |
 | I dati mancanti si dicono | Si vede dove mancano e perché; niente valori inventati o curve unite |
 
 ## Colori
 
-Fondo avorio (`fondo`), schede bianche (`superficie`), testo quasi nero (`testo`). L'azzurro pieno è raro: un pulsante per pagina, in `accento-pieno`. Le scelte usano `accento-tenue` con testo `accento-forte`.
+Fondo grigio chiarissimo (`fondo`), schede bianche (`superficie`), testo quasi nero (`testo`). L'azzurro pieno è raro: un pulsante per pagina, in `accento-pieno`. Le scelte usano `accento-tenue` con testo `accento-forte`.
 
-I cinque colori `dato-*` si assegnano una volta per app e non cambiano di pagina in pagina. Non si usano per pulsanti o testo. Non ci sono rosso e verde per "male" e "bene": il giudizio si scrive. Il rosso `errore` è solo per ciò che non è riuscito e per ciò che cancella per sempre.
+I cinque `dato-*` sono grigi: i nomi (`dato-azzurro`, `dato-rosa` e gli altri) sono rimasti quelli di prima per non cambiare chi li usa. Si assegnano una volta per app. Poiché il colore non distingue più i dati, ogni curva ha il suo grafico e il suo nome; due curve insieme usano grigi lontani o un tratteggio. Non ci sono rosso e verde per "male" e "bene": il giudizio si scrive. L'ambra di `avviso-*` è solo per i dati mancanti e gli avvisi. Il rosso `errore` è solo per ciò che non è riuscito e per ciò che cancella per sempre.
 
 ## Tema scuro
 
 Stessi nomi di token, altri valori: in `tokens.css` ogni colore ha un valore chiaro e uno scuro. Chi disegna non cambia niente, cambia solo il tema.
 
-- Il fondo è quasi nero e azzurrato, non nero puro. Le schede sono un po' più chiare del fondo: qui la profondità la dà il colore, non l'ombra.
+- Il fondo è un grigio quasi nero, non nero puro. Le schede sono un po' più chiare del fondo: qui la profondità la dà il colore, non l'ombra.
 - `accento` diventa chiaro perché serve per linee, focus e dati. Il pulsante principale usa `accento-pieno`, che resta scuro abbastanza per il testo bianco. Non scambiarli.
-- Ogni dato mantiene la sua famiglia di colore, più chiara.
+- I dati sono grigi più chiari.
 - Metti `color-scheme: dark` sulla pagina, così campi ora, caselle e barre di scorrimento seguono il tema.
-- L'app parte dal tema del dispositivo. `data-theme="scuro"` o `"chiaro"` sulla radice della pagina lo fissa a mano.
+- L'app parte dal tema del dispositivo. I grafici su canvas si ridisegnano quando cambia. `data-theme="scuro"` o `"chiaro"` sulla radice della pagina lo fissa a mano.
 
 ## Telefono
 
@@ -57,11 +57,11 @@ La pagina non scorre mai di lato. Un comando che lì non si può usare si toglie
 
 ## Caratteri
 
-Solo Plus Jakarta Sans, in `fonts/` (licenza SIL OFL, `fonts/OFL.txt`). Va servito dall'app, non da siti esterni. Pesi: 400 per il testo, 500 per comandi e selettori, 600 per titoli e valori. Mai 700. Mai sotto 14 px. Cifre con `tabular-nums` in tabelle, valori e assi.
+Solo Plus Jakarta Sans, in `app/fonts/` (licenza SIL OFL, `OFL.txt` nella stessa cartella). Va servito dall'app, non da siti esterni. Pesi: 400 per il testo, 500 per comandi e selettori, 600 per titoli e valori. Mai 700. Mai sotto 14 px. Cifre con `tabular-nums` in tabelle, valori e assi.
 
 ## Forme e spazi
 
-Due soli raggi: `raggio-pillola` per ciò che si preme, `raggio-scheda` per ciò che contiene. Tre ombre, tutte leggere. Contenuto largo al massimo 1296 px, con 24 px ai lati. Due colonne: principale larga e laterale stretta, che va sotto quando non c'è spazio.
+Due soli raggi: `raggio-pillola` per ciò che si preme, `raggio-scheda` per ciò che contiene. Due ombre leggere, per schede e finestre; `ombra-azione` è vuota. Contenuto largo al massimo 1296 px, con 24 px ai lati. Due colonne: principale larga e laterale stretta, che va sotto quando non c'è spazio.
 
 ## Icone
 
@@ -87,12 +87,17 @@ Testo 4,5:1, campi e contorno del focus 3:1. Comandi alti almeno 44 px. Tutto si
 | Tutti i componenti e il tono dei testi | Le viste del menu e l'azione principale |
 | Regole dei grafici | Cosa significa ogni colore `dato-*` |
 
+Il menu può stare in alto (SleepGuardian) o a sinistra (PolarPAP): cambia la posizione, non lo stile.
+
+`app/tokens.css` di questa repository è l'originale. Un'altra app ne tiene una copia identica, con la cartella `fonts/`: i valori si cambiano qui e poi si ricopiano.
+
 Per ogni app crea una pagina come `sleepguardian.md` con quattro cose: azione principale, viste, significato dei colori `dato-*`, simboli propri. Se l'app non ha grafici, i colori `dato-*` non si usano.
 
 ## Da decidere
 
 Chiedi al proprietario prima di disegnare queste parti:
 
+- come distinguere molte metriche insieme nell'andamento e le dieci curve Glasgow: per ora usano tinte spente fuori dai token, in `app/style.css`;
 - logo o simbolo dell'app;
 - gesti sui grafici (cursore, zoom, trascinamenti) come regola comune: per ora vale il comportamento dell'app;
 - tablet: per ora vale la versione per computer, con la colonna laterale sotto;
