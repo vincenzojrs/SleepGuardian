@@ -17,7 +17,6 @@ Decisione: [ADR 0003](decisions/0003-server-su-cloudflare.md). Verifiche del 202
 | Spesa fuori controllo | addebiti oltre il previsto | autenticazione per l'archivio; per i report un identificativo casuale del link o una prova derivata, mai il codice, che decifra (0002); scrittura solo autenticata; avvisi di spesa | nelle pagine lette non c'è un tetto rigido per R2 |
 | Aumento dei prezzi | costo più alto | pochi dati | R2 Standard passa da 0,015 a 0,0185 dollari per GB al mese dal 2027-01-01 |
 | Limiti del piano gratuito | richieste rifiutate | un solo utente | Workers: 100.000 richieste al giorno, anonime comprese, 10 ms di CPU e 50 sottorichieste per richiesta, corpo fino a 100 MB (conta per i blocchi di SG-26). D1: 500 MB per database, 5 GB per account, 100.000 righe scritte al giorno. R2: 10 GB gratuiti |
-| Sfide di accesso scritte senza autenticazione | chiunque conosca l'indirizzo consuma le righe giornaliere di D1 e l'accesso si ferma fino al giorno dopo | sfide cancellate dopo 5 minuti | nessun limite di frequenza: da valutare sul server vero |
 | Nuovi subfornitori | altri soggetti trattano i dati | preavviso di 30 giorni nel DPA | il proprietario deve leggerlo |
 
 ## Trasferimenti, conservazione, cancellazione e incidenti
