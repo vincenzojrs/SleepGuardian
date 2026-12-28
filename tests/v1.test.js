@@ -269,7 +269,7 @@ test('schema 1 legge via iterateTable e segnala onProgress durante i record', as
   assert.ok(progress.findIndex(p => p.phase === 'blobs') > progress.findLastIndex(p => p.phase === 'records'));
 });
 
-test('convert a lotti su molti file Philips con PROP, doppia versione, file rotto e canali sensore duplicati', async () => {
+test('convert su molti file Philips con PROP, doppia versione, file rotto e canali sensore duplicati', async () => {
   const {convert} = await import('../archive/migrate.js');
   const {createArchive} = await import('../archive/archive.js');
   const {summary, start: PHILIPS_START} = require('./synthetic/philips.js');
@@ -315,7 +315,7 @@ test('convert a lotti su molti file Philips con PROP, doppia versione, file rott
   const importCalls = [];
   const scratch = {...rawArchive, importSources: (list, opts) => { importCalls.push(list.map(x => x.path)); return rawArchive.importSources(list, opts); }};
 
-  // 18 sessioni Philips (36+ file, quindi piu di un lotto da 16), seconda versione di 0000002A.005 e un file non leggibile.
+  // 18 sessioni Philips, seconda versione di 0000002A.005 e un file non leggibile.
   const baseCard = philipsCard();
   const extraSessions = Array.from({length: 17}, (_, i) => {
     const opts = {start: PHILIPS_START + (i + 1) * 86400, id: 43 + i};
@@ -350,8 +350,8 @@ test('convert a lotti su molti file Philips con PROP, doppia versione, file rott
   };
 
   const {report, extras} = await convert(scratch, pub);
-  assert.ok(importCalls.length >= 3, 'attesi almeno 3 lotti (round 0 a lotti + round 1)');
-  for (const call of importCalls) assert.ok(call.some(p => p.endsWith('PROP.TXT')), 'PROP.TXT deve essere presente in ogni lotto');
+  assert.equal(importCalls.length, 2, 'un import per ogni versione');
+  for (const call of importCalls) assert.ok(call.some(p => p.endsWith('PROP.TXT')), 'PROP.TXT deve essere presente in ogni import');
   assert.equal(report.nights.length, 18);
   assert.equal(report.sensors, 1);
   assert.equal(report.unconverted.length, 2, 'file rotto e canale duplicato');

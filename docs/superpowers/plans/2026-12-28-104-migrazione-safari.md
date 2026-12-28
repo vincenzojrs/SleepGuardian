@@ -113,3 +113,18 @@
 - [ ] Tutti i comandi di `.github/workflows/verify.yml` verdi dalla radice del worktree (`node --test tests/*.test.js`, `node tools/check-v1.js`, `caffeinate -dis node --test tests/browser/*.test.js`, `bash tools/check-docker.sh`).
 - [ ] Misure prima/dopo su ~3 GB in WebKit registrate nella PR.
 - [ ] Revisione indipendente sul commit finale con `ponytail-review`, poi PR con `Closes #104`.
+
+## Misure e scelte del 2026-12-29
+
+Archivio sintetico di 360 notti e 2.819 MB, WebKit di Playwright, una sorgente a cartella sincronizzata.
+
+| Codice | Picco RSS del browser | Tempo | Esito |
+|---|---:|---:|---|
+| Prima (`f3ea694`), due misure | 5.313 e 5.546 MB | 65 e 66 s | completata |
+| Con import a lotti | 5.649 MB | 71 s | completata |
+| Senza lotti | 3.927 MB | 60 s | completata |
+| Finale (senza lotti) | 3.924 MB | 61 s | completata |
+
+- **Lotti tolti** (approvato dal proprietario come regola di scelta): peggioravano il picco e potevano cambiare il risultato. `card()` resta com'era.
+- **Guasto non riprodotto:** anche il codice di prima completa in WebKit di Playwright, che non è Safari. Nessun avviso nel riquadro (Task 3).
+- **Manca:** una prova in Safari vero con la cartella sintetica. Fino ad allora la PR non chiude la issue #104.

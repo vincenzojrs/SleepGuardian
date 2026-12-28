@@ -11,8 +11,6 @@ import {isPhilips} from './reader.js';
 
 export const V1='V1/';
 const SHA=/^([0-9a-f]{64}):/;
-const BATCH_FILES=16;
-const BATCH_BYTES=32*1024*1024;
 const logical=file=>file.logicalPath||file.path||file.name;
 const json=value=>new Blob([JSON.stringify(value)],{type:'application/json'});
 
@@ -63,43 +61,16 @@ async function card(scratch,entries,onProgress){
   seen.set(path,round+1);
   (rounds[round]??=[]).push(entry);
  }
- const split=list=>{
-  const batches=[];
-  let batch=[],bytes=0;
-  for(const entry of list){
-   if(batch.length&&(batch.length>=BATCH_FILES||bytes+entry.file.size>BATCH_BYTES)){
-    batches.push(batch);batch=[];bytes=0;
-   }
-   batch.push(entry);bytes+=entry.file.size;
-  }
-  if(batch.length)batches.push(batch);
-  return batches;
- };
  const reasons=new Map();
- // L'import riporta il percorso da DATALOG o dalla cartella dell'apparecchio in giù.
- const tailOf=path=>[...reasons].find(([tail])=>('/'+path.toUpperCase()).endsWith('/'+tail))?.[1];
- const grouped=rounds.map(split),total=grouped.reduce((sum,b)=>sum+b.length,0);
- let done=0;
- for(const batches of grouped){
+ for(const [round,list] of rounds.entries()){
+  await onProgress?.({phase:'import',done:round,total:rounds.length});
   // La v1 tiene un solo PROP anche se la scheda è stata scelta da cartelle diverse: vale pure alla radice.
   const loose=shared.map(entry=>({...entry,path:entry.file.name}));
-  let carry=[];
-  for(const batch of batches){
-   await onProgress?.({phase:'import',done:done++,total});
-   const current=[...carry,...batch];
-   try{
-    const result=await scratch.importSources([...current,...shared,...loose].map(({path,file})=>({path,file})));
-    for(const {path,message} of result.errors)reasons.set(path.toUpperCase(),message);
-    carry=[];
-   }catch(e){
-    if(e.code!=='NO_NIGHTS')throw e;
-    for(const {path,message} of e.errors??[])reasons.set(path.toUpperCase(),message);
-    carry=current.filter(entry=>!tailOf(entry.path));
-   }
-   await pause();
-  }
+  const result=await scratch.importSources([...list,...shared,...loose].map(({path,file})=>({path,file})));
+  for(const {path,message} of result.errors)reasons.set(path.toUpperCase(),message);
  }
- return tailOf;
+ // L'import riporta il percorso da DATALOG o dalla cartella dell'apparecchio in giù.
+ return path=>[...reasons].find(([tail])=>('/'+path.toUpperCase()).endsWith('/'+tail))?.[1];
 }
 
 async function notes(scratch,publication,unconverted,keep){
