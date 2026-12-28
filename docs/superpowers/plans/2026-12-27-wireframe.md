@@ -45,6 +45,8 @@ Dopo SG-49 il proprietario ha chiesto un confronto completo con wireframe e sche
 
 49, 63, 64, poi Notte (54, 55, 57, 56), Recap (50, 51, 52, 53), import (58, 59, 65), pagine (60, 61, 62).
 
+Dal 28 dicembre 2026 SG-50, 51, 52, 53, 54, 55, 57, 58, 60, 61, 62, 63 e 65 sono parti della [#133](https://github.com/vincenzojrs/SleepGuardian/issues/133), una PR per parte, senza chiuderla. SG-56, 59 e 64 restano issue separate. L'ordine qui sopra non cambia.
+
 ## Ticket
 
 ### SG-49 - Testata, viste e archivio vuoto
