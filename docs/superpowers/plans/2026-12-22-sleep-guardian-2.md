@@ -39,6 +39,12 @@
 
 La colonna **Dipende da** contiene i prerequisiti diretti. Un trattino indica lavoro avviabile appena approvato. Alla fine di M3 esiste un'anteprima locale completa. Fino al rilascio la v1 portatile resta la versione di riferimento.
 
+Decisioni del 28 dicembre 2026:
+
+- Report ed esportazioni (SG-38, SG-39) si fanno dopo funzionalità e design: solo allora il proprietario decide come esportare.
+- SG-50, 51, 52, 53, 54, 55, 57, 58, 60, 61, 62, 63 e 65 stanno in una sola issue, la [#133](https://github.com/vincenzojrs/SleepGuardian/issues/133). Ogni parte vale come un ticket, con la sua PR.
+- Fuori sequenza: la [#104](https://github.com/vincenzojrs/SleepGuardian/issues/104) (migrazione in Safari) subito; la [#105](https://github.com/vincenzojrs/SleepGuardian/issues/105) con SG-65; le scelte della [#78](https://github.com/vincenzojrs/SleepGuardian/issues/78) prima della Notte; la [#94](https://github.com/vincenzojrs/SleepGuardian/issues/94) dopo la Notte; la [#102](https://github.com/vincenzojrs/SleepGuardian/issues/102) quando c'è un file vero.
+
 ### M0 · Fondamenta
 
 | ID | Ticket proposto | Dipende da | Consegna e prove di accettazione |
@@ -103,7 +109,7 @@ La colonna **Dipende da** contiene i prerequisiti diretti. Un trattino indica la
 
 | ID | Ticket proposto | Dipende da | Consegna e prove di accettazione |
 |---|---|---|---|
-| 38 | Esportare un PDF con selezione esplicita | 17, 18, 21, 47 | Anteprima delle sole notti, finestre e serie scelte. Rispettare ordine e modalità Glasgow. Controllare anche titoli, indicatori disegnati e riepiloghi dell’intera notte con la prova di minimizzazione descritta nella specifica. |
+| 38 | Esportare un PDF con selezione esplicita | 17, 18, 21, 47, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65 | Anteprima delle sole notti, finestre e serie scelte. Rispettare ordine e modalità Glasgow. Controllare anche titoli, indicatori disegnati e riepiloghi dell’intera notte con la prova di minimizzazione descritta nella specifica. |
 | 39 | Aprire un report HTML offline | 38 | Riutilizzare la selezione, mostrare zoom e cursore senza rete o accesso all'archivio. Una nota con markup viene resa come testo. Verificare le esclusioni anche nei dati incorporati. Il report usa lo stile di `docs/design/` (da SG-43). |
 | 41 | Verificare cancellazione e gestione incidenti | 37, 39 | Provare cancellazione, gestione di copia storica e risposta a un incidente su dati sintetici. |
 
