@@ -103,8 +103,9 @@ async function drag(page, signal, from, to, shift) {
   if (shift) await page.keyboard.up('Shift');
   await settle(page);
 }
-// Le altezze (px dall'alto) in cui c'è la curva, in una frazione dell'intervallo.
-const curve = (page, signal, fraction, color = '--curve') => plot(page, signal).evaluate((host, [fraction, color]) => {
+// Le altezze (px dall'alto) in cui c'è la curva, in una frazione dell'intervallo. from salta la parte alta: il bordo
+// sfumato di una linea scura ha lo stesso grigio dell'EPAP.
+const curve = (page, signal, fraction, color = '--curve', from = 0) => plot(page, signal).evaluate((host, [fraction, color, from]) => {
   const canvas = host.querySelector('canvas'), dpr = devicePixelRatio, x = Math.round((60 + fraction * (host.clientWidth - 72)) * dpr);
   const probe = document.createElement('i');
   probe.style.color = `var(${color})`;
@@ -113,9 +114,9 @@ const curve = (page, signal, fraction, color = '--curve') => plot(page, signal).
   probe.remove();
   const {data} = canvas.getContext('2d').getImageData(x, 0, 1, canvas.height), found = [];
   // Solo l'area del grafico: sotto ci sono gli orari, grigi come le curve.
-  for (let y = 0; y <= canvas.height - 30 * dpr; y++) if (Math.abs(data[4 * y] - r) + Math.abs(data[4 * y + 1] - g) + Math.abs(data[4 * y + 2] - b) < 60) found.push(y / dpr);
+  for (let y = from * dpr; y <= canvas.height - 30 * dpr; y++) if (Math.abs(data[4 * y] - r) + Math.abs(data[4 * y + 1] - g) + Math.abs(data[4 * y + 2] - b) < 60) found.push(y / dpr);
   return found.length ? [Math.round(found[0]), Math.round(found.at(-1))] : null;
-}, [fraction, color]);
+}, [fraction, color, from]);
 const near = (actual, expected, what) => assert.ok(actual && actual.every((v, i) => Math.abs(v - expected[i]) <= 2), `${what}: ${actual} invece di ${expected}`);
 const DEFAULTS = ['Flow.40ms', 'Press.2s', 'Leak.2s', 'FlowLim.2s', 'glasgow'];
 
@@ -132,18 +133,18 @@ for (const scale of [1, 2]) both(`dalla barra al flusso, poi fino ai campioni, a
   // Canvas largo quanto la vista, con i pixel dello schermo.
   assert.deepEqual(await plot(page, 'Flow.40ms').evaluate(e => { const c = e.querySelector('canvas'); return [c.getBoundingClientRect().width, c.width]; }),
     await plot(page, 'Flow.40ms').evaluate((e, scale) => [e.clientWidth, Math.round(e.clientWidth * scale)], scale));
-  // Flusso da -30 a 30 con un margine dell'8%: da 19,7 a 140,3 px. Vuoto tra 1:00 e 1:15 di registrazione.
-  near(await curve(page, 'Flow.40ms', 0.1), [20, 140], 'flusso intero');
+  // Flusso da -30 a 30 sulla scala tonda da -40 a 40: da 27,5 a 132,5 px. Vuoto tra 1:00 e 1:15 di registrazione.
+  near(await curve(page, 'Flow.40ms', 0.1), [28, 132], 'flusso intero');
   assert.equal(await curve(page, 'Flow.40ms', 4000 / 12600), null);
   // Una scala sola per EPAP 4 e IPAP 6, 8 e 10: da 3,52 a 10,48.
-  near(await curve(page, 'Press.2s', 0.1), [100, 100], 'pressione 6');
-  near(await curve(page, 'Press.2s', 0.5), [60, 60], 'pressione 8');
-  for (const fraction of [0.1, 0.5, 0.95]) near(await curve(page, 'Press.2s', fraction, '--epap'), [140, 140], 'EPAP 4');
+  near(await curve(page, 'Press.2s', 0.1), [103, 103], 'pressione 6');
+  near(await curve(page, 'Press.2s', 0.5), [57, 57], 'pressione 8');
+  for (const fraction of [0.1, 0.5, 0.95]) near(await curve(page, 'Press.2s', fraction, '--epap', 80), [150, 150], 'EPAP 4');
   assert.equal(await curve(page, 'Press.2s', 4000 / 12600, '--epap'), null);
   assert.equal(await curve(page, 'Flow.40ms', 0.1, '--epap'), null);
   assert.equal(await page.locator('.signal[data-signal="Press.2s"] .legend').textContent(), 'IPAPEPAP');
   assert.equal(await page.locator('.signal[data-signal="Flow.40ms"] .legend').count(), 0);
-  near(await curve(page, 'Press.2s', 0.95), [20, 20], 'pressione 10');
+  near(await curve(page, 'Press.2s', 0.95), [10, 10], 'pressione 10');
 
   // La linea dell'evento a 600 s sta sopra il flusso.
   assert.ok((await Promise.all([-1, 0, 1].map(px => curve(page, 'Flow.40ms', 600 / 12600 + px / 1100, '--event')))).some(Boolean));
@@ -152,8 +153,8 @@ for (const scale of [1, 2]) both(`dalla barra al flusso, poi fino ai campioni, a
   await page.locator('#span').selectOption('10');
   await settle(page);
   assert.equal(await text(page, 'range'), '22:00:00 - 22:00:10');
-  near(await curve(page, 'Flow.40ms', 0.1), [20, 20], 'flusso su');
-  near(await curve(page, 'Flow.40ms', 0.3), [140, 140], 'flusso giù');
+  near(await curve(page, 'Flow.40ms', 0.1), [28, 28], 'flusso su');
+  near(await curve(page, 'Flow.40ms', 0.3), [132, 132], 'flusso giù');
 }, {scale});
 
 test('zoom: trascinare, spostare, frecce, annulla, Esc ed eventi', async () => {
@@ -203,6 +204,27 @@ test('zoom: trascinare, spostare, frecce, annulla, Esc ed eventi', async () => {
     [from, to] = (await range()).split(' - ').map(t => Number(t.slice(-6).replace(',', '.')));
     assert.ok(Math.abs(to - from - 0.2) < 0.0015, await range());
   });
+});
+
+both('ogni evento ha il simbolo del suo tipo, nell\'elenco e sul grafico', async page => {
+  await openNight(page, '2026-12-20');
+  const shapes = await page.locator('#events button').evaluateAll(list => list.map(b => {
+    const svg = b.querySelector('svg.event-symbol');
+    return `${svg.dataset.shape} ${svg.dataset.filled}`;
+  }));
+  assert.deepEqual(shapes.slice(0, 2), ['triangle-up true', 'square true']);
+  // Il primo evento, l'apnea ostruttiva alle 22:10 (600 s), ha il triangolo in cima al grafico.
+  const {x} = await xAt(page, 'Flow.40ms', 600 / 12600), box = await plot(page, 'Flow.40ms').boundingBox();
+  const [painted, expected] = await plot(page, 'Flow.40ms').evaluate((host, x) => {
+    const canvas = host.querySelector('canvas'), dpr = devicePixelRatio;
+    const probe = document.createElement('i');
+    probe.style.color = 'var(--testo)';
+    host.append(probe);
+    const colour = getComputedStyle(probe).color.match(/\d+/g).slice(0, 3).map(Number);
+    probe.remove();
+    return [[...canvas.getContext('2d').getImageData(Math.round(x * dpr), Math.round(17 * dpr), 1, 1).data].slice(0, 3), colour];
+  }, x - box.x);
+  assert.ok(painted.every((v, i) => Math.abs(v - expected[i]) < 40), `${painted} invece di ${expected}`);
 });
 
 test('il cursore dice il campione, le curve non si ridisegnano, nelle lacune restano linea e ora', async () => {
@@ -327,7 +349,7 @@ both('segnali scelti e riordinati si ritrovano alla riapertura', async (page, en
   await drag(page, 'Flow.40ms', 0.9, 1);
   await page.locator('#signals input[value="Press.2s"]').check();
   await settle(page);
-  near(await curve(page, 'Press.2s', 0.5), [20, 20], 'solo pressione 10');
+  near(await curve(page, 'Press.2s', 0.5), [10, 10], 'solo pressione 10');
 
   // Una notte senza flusso non ne perde il posto.
   await page.locator('#night-next').click();
@@ -363,8 +385,8 @@ test('un originale perso è nominato e il resto si vede', async () => {
     assert.equal(problems[2], 'Dati mancanti dalle 23:15:00 alle 00:45:00: all\'import c\'erano.');
     assert.equal(await text(page, 'events-note'), 'Eventi non disponibili.');
     assert.equal(await curve(page, 'Flow.40ms', 0.5), null);
-    near(await curve(page, 'Flow.40ms', 0.1), [20, 140], 'flusso rimasto');
-    near(await curve(page, 'Press.2s', 0.5), [60, 60], 'pressione');
+    near(await curve(page, 'Flow.40ms', 0.1), [28, 132], 'flusso rimasto');
+    near(await curve(page, 'Press.2s', 0.5), [57, 57], 'pressione');
   });
 });
 
@@ -444,7 +466,7 @@ test('due zoom di fila: vale il secondo, e in vista a linee la lacuna resta vuot
     await settle(page);
     assert.equal(await text(page, 'range'), '22:48:00 - 23:48:00');
     near(await curve(page, 'Press.2s', 0.1), [80, 80], 'pressione 6');
-    near(await curve(page, 'Press.2s', 0.6), [20, 20], 'pressione 8');
+    near(await curve(page, 'Press.2s', 0.6), [10, 10], 'pressione 8');
     // Le 23:07:30, a metà della lacuna.
     assert.equal(await curve(page, 'Press.2s', 0.325), null);
 
@@ -505,7 +527,7 @@ test('senza EPAP la pressione resta sola, e l\'EPAP ha anche il suo grafico', as
     await page.locator('#signals input[value="EprPress.2s"]').check();
     await settle(page);
     near(await curve(page, 'EprPress.2s', 0.5), [80, 80], 'EPAP da sola');
-    near(await curve(page, 'Press.2s', 0.5, '--epap'), [140, 140], 'EPAP sovrapposta');
+    near(await curve(page, 'Press.2s', 0.5, '--epap'), [150, 150], 'EPAP sovrapposta');
     assert.match((await hover(page, 'Press.2s', 0.5))['EprPress.2s'], / · 4 cmH2O$/);
   }, {files: [...sample(), other(), alone]});
 });
@@ -632,8 +654,8 @@ both('una notte Philips: intervalli, eventi, statistiche e impostazioni', async 
   await page.locator('#span').selectOption('120');
   await settle(page);
   // Pressione 8 per un minuto, poi 10: due tratti orizzontali, niente che li unisca.
-  near(await curve(page, 'PRS1.Pressure', 0.25), [140, 140], 'pressione 8');
-  near(await curve(page, 'PRS1.Pressure', 0.75), [20, 20], 'pressione 10');
+  near(await curve(page, 'PRS1.Pressure', 0.25), [150, 150], 'pressione 8');
+  near(await curve(page, 'PRS1.Pressure', 0.75), [10, 10], 'pressione 10');
   assert.ok((await Promise.all([-2, -1, 0, 1, 2].map(px => curve(page, 'PRS1.Pressure', 0.5 + px / 1100)))).every(c => !c || c[1] - c[0] < 5));
   // Dentro un solo intervallo si vede ancora.
   await page.locator('#span').selectOption('10');
@@ -665,7 +687,7 @@ test('Philips: la sessione senza riepilogo è segnalata e i suoi eventi si raggi
     await page.locator('#events button').nth(3).click();
     await settle(page);
     assert.equal(await text(page, 'range'), '22:59:23 - 23:01:23');
-    near(await curve(page, 'PRS1.Pressure', 0.6), [140, 140], 'pressione 8');
+    near(await curve(page, 'PRS1.Pressure', 0.6), [150, 150], 'pressione 8');
     // Aperta prima una notte con il solo flusso, le altre mostrano comunque pressione e perdite.
     await page.evaluate(() => localStorage.setItem('sleep-guardian:night', '{"shown":["Flow.40ms"],"order":["Flow.40ms","Press.2s"]}'));
     await openApp(page, env);

@@ -30,9 +30,9 @@ function map(ctx,{view:{bins},width,css,top}){
 // Il totale si legge a sinistra (0-9), le componenti a destra (0-1). Una colonna vuota interrompe la curva.
 function curves(ctx,{view:{bins},width,css,top,base},series){
  const y=v=>base-v*(base-top),x=i=>LEFT+(i+.5)*width/bins.length;
- for(let i=0;i<4;i++){
-  ctx.fillStyle=css.getPropertyValue('--line');ctx.fillRect(LEFT,y(i/3),width,1);
-  ctx.fillStyle=css.color;ctx.textAlign='right';ctx.fillText(number(i*3),LEFT-6,y(i/3)+4);ctx.fillText(number(i/3),LEFT+width-2,y(i/3)+(i===3?12:-4));
+ for(const v of [0,.5,1]){
+  ctx.fillStyle=css.getPropertyValue('--line');ctx.fillRect(LEFT,y(v),width,1);
+  ctx.fillStyle=css.color;ctx.textAlign='right';ctx.fillText(number(v*9),LEFT-6,y(v)+4);ctx.fillText(number(v),LEFT+width-2,y(v)+(v===1?12:-4));
  }
  ROWS.forEach(([key],row)=>{
   if(!series.includes(key))return;

@@ -4,6 +4,7 @@ import {createPlot} from './plot.js';
 import {createGlasgowPlot,chosen} from './glasgow-plot.js';
 import {createNotes} from './notes.js';
 import {number,duration,clock,dateTitle,dateLong,eventName,unitName,glasgowText,shiftText,sensorName,NAMES} from './format.js';
+import {createEventSymbol} from './symbols.js';
 import {offsetText,clockText,milliseconds} from './alignment.js';
 import {settingRows,rawRows} from './settings.js';
 import {COMPONENTS} from '../engine/glasgow.js';
@@ -188,21 +189,23 @@ export function createNight({archive,onClose,glasgow,onHide,onExclude,onAlign}){
    timing(li,recording,name);
    li.append(button('Nascondi',`Nascondi ${name}`,()=>{if(confirm('Nascondere questa registrazione? Gli originali restano nell\'archivio.'))onHide(id);}));
    // Eventi e pause, in ordine di tempo: ognuno porta ai due minuti attorno.
-   const jumps=[...events.map(e=>[e.time,eventOf(e)]),...pauses.list.map(p=>[p.start,`pausa di ${number((p.end-p.start)/1000)} s`])].sort(([a],[b])=>a-b);
+   const jumps=[...events.map(e=>[e.time,eventOf(e),e.type]),...pauses.list.map(p=>[p.start,`pausa di ${number((p.end-p.start)/1000)} s`])].sort(([a],[b])=>a-b);
    if(jumps.length){
     const list=document.createElement('ul');list.className='sensor-events';
-    list.append(...jumps.map(([time,text])=>item(button(`${clock(time)} · ${text}`,'',()=>go(time-60000,120000)))));
+    list.append(...jumps.map(([time,text,type])=>item(marked(button(`${clock(time)} · ${text}`,'',()=>go(time-60000,120000)),type))));
     li.append(list);
    }
    return li;
   }));
  }
+ // Il simbolo del tipo davanti al testo; le pause non ne hanno.
+ function marked(element,type){if(type!==undefined)element.prepend(createEventSymbol(type));return element;}
  // Gli eventi del ventilatore stanno su tutti i grafici, quelli di un sensore solo sui suoi.
  const marksOf=name=>night.sensors.filter(r=>r.channels.some(c=>name===`sensor:${c.unit}:${c.name}`)).flatMap(r=>r.events);
  function events(){
   $('events-note').textContent=!night.events?'Eventi non disponibili.':night.partialEvents?'Elenco incompleto: mancano gli eventi di una parte della notte.':night.events.length?'':'Nessun evento registrato.';
   $('events').replaceChildren(...(night.events??[]).map(({time,duration,text})=>
-   item(button(`${clock(time)} · ${eventName(text)}${duration?` · ${number(duration)} s`:''}`,'',()=>go(time-60000,120000)))));
+   item(marked(button(`${clock(time)} · ${eventName(text)}${duration?` · ${number(duration)} s`:''}`,'',()=>go(time-60000,120000)),text))));
  }
 
  // Dal catalogo: la notte intera, qualunque sia lo zoom.

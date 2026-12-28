@@ -138,3 +138,4 @@ p.warning, li.warning, div.warning { padding-left: var(--spazio-3); }
   main > fieldset, .view > details, .view > fieldset, #latest, #night > details, #night > fieldset, #night-body > details, #plots { padding: var(--spazio-4); }
   #latest dt + dd, #night-title { font-size: 26px; line-height: 34px; }
 }
+.event-symbol { flex: none; margin-right: var(--spazio-2); vertical-align: baseline; }
