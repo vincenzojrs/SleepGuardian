@@ -9,6 +9,7 @@ const zlib = require('node:zlib');
 const {createHash} = require('node:crypto');
 const {DatabaseSync} = require('node:sqlite');
 const {tempDir} = require('./server-helpers.js');
+const {memoryBackend} = require('./memory-backend.js');
 const {extractV1} = require('../tools/v1.js');
 const {sdFiles, NIGHT, SUMMARY_ONLY, DELETED} = require('./v1-publication.js');
 
@@ -197,9 +198,9 @@ test('readPublication rilascia orfani, verifica ogni blob una sola volta e origi
   const photoStub = stubs.get('blobs/' + sha(PHOTO));
   assert.equal(photoStub.reads, 1, 'il blob deve essere letto una sola volta in verifica');
 
-  const blob = await found.blob({__ref: sha(PHOTO), type: 'image/jpeg'});
+  const blob = await found.file({__ref: sha(PHOTO), type: 'image/jpeg'});
   assert.equal(blob.type, 'image/jpeg');
-  assert.equal(photoStub.reads, 1, 'publication.blob() non deve rileggere i byte');
+  assert.equal(photoStub.reads, 1, 'publication.file() non deve rileggere i byte');
   assert.deepEqual(Buffer.from(await blob.arrayBuffer()), PHOTO);
 
   // originals() accetta il record coerente senza rileggere il blob verificato.
@@ -277,41 +278,7 @@ test('convert su molti file Philips con PROP, doppia versione, file rotto e cana
   if (!globalThis.navigator?.locks)
     Object.defineProperty(globalThis, 'navigator', {value: {...globalThis.navigator, locks: {request: (_name, run) => run()}}, configurable: true});
 
-  // Archivio minimale in memoria con conteggio delle chiamate a importSources.
-  const data = {revision: 0, device: '', serial: '', sources: [], pending: new Map(), blobs: new Map(),
-    catalog: new Map(), glasgow: new Map(), polar: new Map(), notes: new Map(), media: new Map()};
-  const rawArchive = createArchive({
-    lock: 'test:migrate-batch:' + ID,
-    state: async () => ({revision: data.revision, device: data.device, serial: data.serial}),
-    catalog: async (filter = {}) => [...data.catalog.values()].filter(n => (!filter.from || n.key >= filter.from) && (!filter.to || n.key <= filter.to)),
-    sources: async () => data.sources,
-    begin: async () => { const op = 'op-' + data.pending.size + '-' + data.revision; data.pending.set(op, []); return op; },
-    save: async (op, source, bytes) => { data.blobs.set(source.sha256, Buffer.from(bytes)); data.pending.get(op).push({...source, operation: op}); },
-    load: async (op, filePath) => {
-      const row = [...data.sources, ...(data.pending.get(op) ?? [])].find(s => s.operation === op && s.path === filePath);
-      const buf = data.blobs.get(row.sha256);
-      return buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength);
-    },
-    commit: async (op, {expected, device, serial, stale = [], polar}, nights) => {
-      for (const s of data.pending.get(op) ?? []) data.sources.push(s);
-      data.pending.delete(op);
-      for (const key of stale) data.glasgow.delete(key);
-      for (const n of nights) data.catalog.set(n.key, n);
-      if (polar) data.polar.set(polar.id, polar);
-      Object.assign(data, {revision: expected + 1, device, serial});
-    },
-    discard: async op => { data.pending.delete(op); },
-    glasgow: async () => [...data.glasgow.values()],
-    saveGlasgow: async (expected, row) => { data.glasgow.set(row.key, row); },
-    excluded: async () => [],
-    annotations: async () => [...data.notes.values()],
-    saveAnnotation: async (_expected, row, files) => {
-      for (const {sha256, blob} of files) data.media.set(sha256, Buffer.from(await blob.arrayBuffer()));
-      data.notes.set(row.id, {...row, revision: 1});
-    },
-    media: async sha256 => new Blob([data.media.get(sha256)]),
-    polar: async () => [],
-  });
+  const rawArchive = createArchive(memoryBackend());
   const importCalls = [];
   const scratch = {...rawArchive, importSources: (list, opts) => { importCalls.push(list.map(x => x.path)); return rawArchive.importSources(list, opts); }};
 
@@ -375,4 +342,46 @@ test('through gestisce Uint8Array, subarray, ArrayBuffer, Blob, input vuoto e da
   const emptyPacked = await through(new Uint8Array(0), new CompressionStream('deflate'));
   assert.equal((await through(emptyPacked, new DecompressionStream('deflate'))).byteLength, 0);
   await assert.rejects(through(new Uint8Array([1, 2, 3]), new DecompressionStream('deflate')));
+});
+
+test('un file che cambia dopo il controllo ferma la migrazione', async () => {
+  const {readPublication} = await modules();
+  const {convert} = await import('../archive/migrate.js');
+  const {createArchive} = await import('../archive/archive.js');
+  const {sampleNight} = require('./synthetic/sample-night.js');
+  const card = Buffer.from('non valido');
+  // Una notte leggibile e un file che l'import rifiuta.
+  const sd = [...sampleNight().filter(f => /(BRP|PLD)\.edf$/.test(f.path)), {path: 'DATALOG/20261220/a.edf', data: card}];
+  const records = Object.fromEntries(sd.map((f, i) => {
+    const id = `${sha(f.data)}:${f.path}`;
+    return [id, {id, name: f.path.split('/').at(-1), logicalPath: f.path, imported: i + 1, blob: {__ref: sha(f.data), type: ''}}];
+  }));
+  const held = publication(3, {...RECORDS, files: records});
+  for (const f of sd) held.set('blobs/' + sha(f.data), Buffer.from(f.data));
+  const manifest = JSON.parse(held.get(`versions/${ID}.json`));
+  manifest.blobs.push(...new Set(sd.map(f => sha(f.data))));
+  const raw = Buffer.from(JSON.stringify(manifest));
+  held.set(`versions/${ID}.json`, raw);
+  held.set('latest.json', Buffer.from(JSON.stringify({id: ID, schema: 3, manifest: sha(raw)})));
+  // La cartella la sincronizza il cloud: il contenuto può cambiare mentre si guarda l'anteprima.
+  const disk = new Map(held);
+  const files = [...held.keys()].map(name => {
+    const now = () => new Blob([disk.get(name)]);
+    return {path: 'cartella/' + name, file: {get size() { return now().size; }, arrayBuffer: () => now().arrayBuffer(), slice: (a, b, type) => now().slice(a, b, type)}};
+  });
+  const found = await readPublication(files);
+  const scratch = () => createArchive(memoryBackend());
+
+  disk.set('blobs/' + sha(PHOTO), Buffer.from('foto alterata!'));
+  await assert.rejects(convert(scratch(), found), {code: 'DAMAGED'});
+  disk.set('blobs/' + sha(PHOTO), PHOTO);
+
+  // Il file non importato entra tra gli extra con i byte di quel momento, non con un rimando al disco.
+  const {extras} = await convert(scratch(), found);
+  disk.delete('blobs/' + sha(card));
+  const kept = extras.find(e => e.path === 'V1/files/DATALOG/20261220/a.edf');
+  assert.deepEqual(Buffer.from(await kept.blob.arrayBuffer()), card);
+
+  disk.set('blobs/' + sha(card), Buffer.from('cambiato!!'));
+  await assert.rejects(convert(scratch(), found), {code: 'DAMAGED'});
 });

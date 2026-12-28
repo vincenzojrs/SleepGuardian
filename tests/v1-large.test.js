@@ -6,8 +6,9 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const zlib = require('node:zlib');
-const {createHash, randomUUID} = require('node:crypto');
+const {createHash} = require('node:crypto');
 const {tempDir} = require('./server-helpers.js');
+const {memoryBackend} = require('./memory-backend.js');
 
 const sha = bytes => createHash('sha256').update(bytes).digest('hex');
 const created = [];
@@ -17,57 +18,6 @@ function makeTemp() {
   const dir = tempDir();
   created.push(dir);
   return dir;
-}
-
-function memoryArchive(createArchive) {
-  if (!globalThis.navigator?.locks)
-    Object.defineProperty(globalThis, 'navigator', {value: {...globalThis.navigator, locks: {request: (_name, run) => run()}}, configurable: true});
-  const data = {revision: 0, device: '', serial: '', sources: [], pending: new Map(), blobs: new Map(),
-    catalog: new Map(), glasgow: new Map(), polar: new Map(), notes: new Map(), media: new Map()};
-  return createArchive({
-    lock: 'test:v1-large:' + randomUUID(),
-    state: async () => ({revision: data.revision, device: data.device, serial: data.serial}),
-    catalog: async (filter = {}) => [...data.catalog.values()].filter(n => (!filter.from || n.key >= filter.from) && (!filter.to || n.key <= filter.to)),
-    sources: async () => data.sources,
-    begin: async () => { const op = randomUUID(); data.pending.set(op, []); return op; },
-    save: async (op, source, bytes) => {
-      data.blobs.set(source.sha256, Buffer.from(bytes));
-      data.pending.get(op).push({...source, operation: op});
-    },
-    load: async (op, filePath, _signal, range) => {
-      const row = [...data.sources, ...(data.pending.get(op) ?? [])].find(s => s.operation === op && s.path === filePath);
-      const buf = data.blobs.get(row.sha256);
-      return (range ? buf.subarray(range.at, range.at + range.length) : buf).buffer.slice(
-        range ? buf.byteOffset + range.at : buf.byteOffset,
-        (range ? buf.byteOffset + range.at + range.length : buf.byteOffset + buf.byteLength));
-    },
-    commit: async (op, {expected, device, serial, stale = [], polar}, nights) => {
-      if (data.revision !== expected) throw Error('CONFLICT');
-      for (const s of data.pending.get(op) ?? []) data.sources.push(s);
-      data.pending.delete(op);
-      for (const key of stale) data.glasgow.delete(key);
-      for (const n of nights) data.catalog.set(n.key, n);
-      if (polar) data.polar.set(polar.id, polar);
-      Object.assign(data, {revision: expected + 1, device, serial});
-    },
-    discard: async op => { data.pending.delete(op); },
-    glasgow: async () => [...data.glasgow.values()],
-    saveGlasgow: async (expected, row) => {
-      if (data.revision !== expected) throw Error('CONFLICT');
-      data.glasgow.set(row.key, row);
-    },
-    excluded: async () => [],
-    annotations: async night => {
-      const all = [...data.notes.values()];
-      return night === undefined ? all : all.filter(n => n.night === night);
-    },
-    saveAnnotation: async (_expected, row, files) => {
-      for (const {sha256, blob} of files) data.media.set(sha256, Buffer.from(await blob.arrayBuffer()));
-      data.notes.set(row.id, {...row, revision: 1});
-    },
-    media: async sha256 => new Blob([data.media.get(sha256)]),
-    polar: async () => [...data.polar.values()],
-  });
 }
 
 function folderFiles(root) {
@@ -133,7 +83,7 @@ test('readPublication e convert migrano l archivio sintetico senza errori ne dif
   assert.equal(pub.schema, 3);
   assert.ok(pub.records.files.every(f => !('parsed' in f)));
 
-  const scratch = memoryArchive(createArchive);
+  const scratch = createArchive(memoryBackend());
   const {report} = await convert(scratch, pub);
   assert.deepEqual(report.unconverted, []);
   assert.deepEqual(report.differences, []);

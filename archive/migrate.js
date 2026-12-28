@@ -28,7 +28,7 @@ export async function originals(publication){
    const ref=record.blob;
    const single=!ref?.__blobChunks&&!ref?.__deflateChunks&&typeof ref?.__ref==='string'&&!publication.unverified&&publication.verifiedBlobs?.has(ref.__ref);
    if(single&&expected&&expected!==ref.__ref)throw fail('DAMAGED',`Un originale della v1 non corrisponde alla sua impronta (${record.name}): non si migra niente.`);
-   const blob=await publication.blob(ref);
+   const blob=await (single?publication.file??publication.blob:publication.blob)(ref);
    const sha256=single?ref.__ref:await hex(await blob.arrayBuffer());
    if(!single&&expected&&sha256!==expected)throw fail('DAMAGED',`Un originale della v1 non corrisponde alla sua impronta (${record.name}): non si migra niente.`);
    found.push({path:logical(record),name:record.name,imported:record.imported,sha256,file:new File([blob],record.name)});
@@ -192,7 +192,10 @@ export async function convert(scratch,publication,{onProgress}={}){
  for(const entry of entries){
   const sha256=entry.sha256??await hex(await entry.file.arrayBuffer());
   if(stored.has(sha256)){kept++;continue;}
-  add('files/'+entry.path,entry.file);
+  // Ciò che non è entrato si rilegge e si tiene in memoria: un file cambiato nel frattempo ferma tutto.
+  const bytes=await entry.file.arrayBuffer().catch(()=>null);
+  if(!bytes||await hex(bytes)!==sha256)throw fail('DAMAGED',`Un originale della v1 è cambiato durante la migrazione (${entry.path}): non si migra niente.`);
+  add('files/'+entry.path,new Blob([bytes]));
   // Un file della scheda che non è entrato si dice sempre, anche senza un motivo.
   if(/\.(edf|tgt)$/i.test(entry.file.name)||isPhilips(entry.file.name))unconverted.push({what:entry.path,message:reason(entry.path)??'Non importato.'});
  }

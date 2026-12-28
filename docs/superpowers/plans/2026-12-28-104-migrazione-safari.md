@@ -112,7 +112,7 @@
 
 - [ ] Tutti i comandi di `.github/workflows/verify.yml` verdi dalla radice del worktree (`node --test tests/*.test.js`, `node tools/check-v1.js`, `caffeinate -dis node --test tests/browser/*.test.js`, `bash tools/check-docker.sh`).
 - [ ] Misure prima/dopo su ~3 GB in WebKit registrate nella PR.
-- [ ] Revisione indipendente sul commit finale con `ponytail-review`, poi PR con `Closes #104`.
+- [ ] Revisione indipendente sul commit finale con `ponytail-review`, poi PR collegata a `#104`, senza `Closes` finché manca la prova in Safari vero.
 
 ## Misure e scelte del 2026-12-29
 
@@ -128,3 +128,5 @@ Archivio sintetico di 360 notti e 2.819 MB, WebKit di Playwright, una sorgente a
 - **Lotti tolti** (approvato dal proprietario come regola di scelta): peggioravano il picco e potevano cambiare il risultato. `card()` resta com'era.
 - **Guasto non riprodotto:** anche il codice di prima completa in WebKit di Playwright, che non è Safari. Nessun avviso nel riquadro (Task 3).
 - **Manca:** una prova in Safari vero con la cartella sintetica. Fino ad allora la PR non chiude la issue #104.
+
+- **Correzione dalla revisione:** contro il Task 2, punto 4, `publication.blob()` rilegge e ricontrolla come prima; solo `publication.file()` resta sul disco, per gli originali della scheda, e i file non importati si rileggono e confrontano. Senza, un file cambiato dal cloud dopo la verifica non fermava più la migrazione.

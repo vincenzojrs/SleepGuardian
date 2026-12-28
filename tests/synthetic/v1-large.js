@@ -7,7 +7,7 @@ import path from 'node:path';
 import zlib from 'node:zlib';
 
 const require = createRequire(import.meta.url);
-const {writeEDF, writeEVE} = require('./edf.js');
+const {writeEVE} = require('./edf.js');
 const {writePolar} = require('./polar.js');
 const {therapyFile, summaryFile, stamp, EVENTS} = require('./sample-night.js');
 const {emptyOutside} = require('../../tools/generate.js');
@@ -23,21 +23,6 @@ function edfStamp(ms) {
   const d = new Date(ms), two = n => String(n).padStart(2, '0');
   return `${two(d.getUTCDate())}.${two(d.getUTCMonth() + 1)}.${two(d.getUTCFullYear() % 100)}`
     + `${two(d.getUTCHours())}.${two(d.getUTCMinutes())}.${two(d.getUTCSeconds())}`;
-}
-
-function makeTemplate(kind, start, seconds) {
-  if (seconds % 60 === 0) return therapyFile(kind, 0, start, seconds);
-  const recordSeconds = 2;
-  const specs = kind === 'BRP'
-    ? [['Flow.40ms', 'L/s', 25, i => (i % 100 < 50 ? 0.5 : -0.5)], ['Press.40ms', 'cmH2O', 25, () => 6]]
-    : [['MaskPress.2s', 'cmH2O', 0.5, () => 6], ['Press.2s', 'cmH2O', 0.5, () => 6],
-      ['EprPress.2s', 'cmH2O', 0.5, () => 4], ['Leak.2s', 'L/s', 0.5, () => 0.1],
-      ['RespRate.2s', 'bpm', 0.5, () => 15], ['TidVol.2s', 'L', 0.5, () => 0.5],
-      ['MinVent.2s', 'L/min', 0.5, () => 7.5], ['Snore.2s', '', 0.5, () => 0], ['FlowLim.2s', '', 0.5, () => 0]];
-  return writeEDF({start, recordSeconds, signals: specs.map(([label, unit, rate, fn]) => ({
-    label, unit, samples: rate * recordSeconds,
-    values: Float64Array.from({length: seconds * rate}, (_, i) => fn(i)),
-  }))});
 }
 
 // Campioni parsed realistici costruiti una sola volta come frammento JSON per mantenere veloce il generatore.
@@ -98,8 +83,8 @@ export async function writeLargeV1(dir, options = {}) {
   };
 
   const records = {files: {}, markers: {}, external: {}, tombstones: {}, analysis: {}, preferences: {}};
-  const brpTemplate = makeTemplate('BRP', LAST, seconds);
-  const pldTemplate = makeTemplate('PLD', LAST, seconds);
+  const brpTemplate = therapyFile('BRP', 0, LAST, seconds);
+  const pldTemplate = therapyFile('PLD', 0, LAST, seconds);
   const parsedJson = withParsed ? parsedSnippet(LAST, seconds) : null;
   const keys = [];
 

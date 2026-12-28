@@ -149,5 +149,7 @@ export async function readPublication(files,{onProgress}={}){
   if(!file)throw fail('MISSING',`Nella cartella della v1 manca un file (blobs/${key}): aspetta che il cloud finisca di sincronizzare.`);
   return file;
  };
- return {schema,records,verifiedBlobs,blob:attachments(async key=>getBlob(key))};
+ // blob() rilegge e ricontrolla: la cartella la sincronizza il cloud e può cambiare dopo la verifica.
+ // file() lascia i byte sul disco, per gli originali della scheda: convert() ne confronta poi l'impronta.
+ return {schema,records,verifiedBlobs,blob:attachments(key=>checked('blobs/'+key,key)),file:attachments(async key=>getBlob(key))};
 }
