@@ -124,6 +124,7 @@ Archivio sintetico di 360 notti e 2.819 MB, WebKit di Playwright, una sorgente a
 | Con import a lotti | 5.649 MB | 71 s | completata |
 | Senza lotti | 3.927 MB | 60 s | completata |
 | Finale (senza lotti) | 3.924 MB | 61 s | completata |
+| Dopo la correzione della revisione | 4.294 MB | 62 s | completata |
 
 - **Lotti tolti** (approvato dal proprietario come regola di scelta): peggioravano il picco e potevano cambiare il risultato. `card()` resta com'era.
 - **Guasto non riprodotto:** anche il codice di prima completa in WebKit di Playwright, che non è Safari. Nessun avviso nel riquadro (Task 3).
