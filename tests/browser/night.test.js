@@ -222,7 +222,7 @@ both('ogni evento ha il simbolo del suo tipo, nell\'elenco e sul grafico', async
     host.append(probe);
     const colour = getComputedStyle(probe).color.match(/\d+/g).slice(0, 3).map(Number);
     probe.remove();
-    return [[...canvas.getContext('2d').getImageData(Math.round(x * dpr), Math.round(17 * dpr), 1, 1).data].slice(0, 3), colour];
+    return [[...canvas.getContext('2d').getImageData(Math.round(x * dpr), Math.round(6 * dpr), 1, 1).data].slice(0, 3), colour];
   }, x - box.x);
   assert.ok(painted.every((v, i) => Math.abs(v - expected[i]) < 40), `${painted} invece di ${expected}`);
 });
@@ -850,7 +850,7 @@ both('le curve Glasgow si scelgono e si ritrovano, e si interrompono nella pausa
   await openNight(page, '2026-12-20');
   await mapped(page);
   const kind = page.getByLabel('Tipo di grafico Glasgow'), series = () => page.locator('.signal[data-signal="glasgow"] input:checked').evaluateAll(list => list.map(e => e.value));
-  await kind.selectOption('curves');
+  await kind.getByRole('button', {name: 'Curve'}).click();
   await settle(page);
   assert.deepEqual(await series(), ['overall', 'flatTop', 'topHeavy']);
   // Top Heavy a 1 e il totale a 3 su 9, da 270 px (zero) a 10 px (massimo). Nella pausa niente.
@@ -867,7 +867,7 @@ both('le curve Glasgow si scelgono e si ritrovano, e si interrompono nella pausa
   await openApp(page, env);
   await openNight(page, '2026-12-20');
   await page.waitForFunction(() => /^Ogni punto/.test(document.querySelector('.signal[data-signal="glasgow"] [role=status]')?.textContent));
-  assert.equal(await kind.inputValue(), 'curves');
+  assert.equal(await kind.locator('[aria-pressed=true]').textContent(), 'Curve');
   assert.deepEqual(await series(), ['overall', 'flatTop', 'noPause']);
   for (const name of ['Totale', 'Flat Top', 'No Pause']) await page.getByLabel(name).uncheck();
   await settle(page);
@@ -947,8 +947,8 @@ test('cambiando tipo due volte di fila vale l\'ultima scelta, non l\'ultima risp
   await mapped(page);
   await page.evaluate(() => { window.hold = ({method}) => method === 'getGlasgowBins'; });
   const kind = page.getByLabel('Tipo di grafico Glasgow');
-  await kind.selectOption('curves');
-  await kind.selectOption('map');
+  await kind.getByRole('button', {name: 'Curve'}).click();
+  await kind.getByRole('button', {name: 'Mappa'}).click();
   await page.waitForFunction(() => window.held.length === 2);
   const draws = await page.evaluate(() => { window.held.pop()(); return window.draws; });
   await settle(page);
@@ -1016,7 +1016,7 @@ test('a calcolo in corso la media mobile di Glasgow è detta provvisoria', async
     await openApp(page, env);
     await page.waitForFunction(() => window.held.length >= 3);
     assert.equal(await text(page, 'glasgow-status'), 'Calcolo di Glasgow: mancano 2 notti.');
-    await page.locator('#smoothing').selectOption('7');
+    await page.locator('#smoothing').getByRole('button', {name: '7 giorni'}).click();
     assert.equal(await text(page, 'glasgow-status'), 'Calcolo di Glasgow: mancano 2 notti. Le medie mobili sono provvisorie.');
   } finally { await env.close(); }
 });

@@ -2,6 +2,7 @@
 // Il grafico Glasgow della notte: una mappa con una striscia per il totale e una per componente, oppure le curve. Assi, cursore e selezione sono quelli dei segnali.
 import {createPlot,LEFT} from './plot.js';
 import {number} from './format.js';
+import {createSelector} from './ui.js';
 import {COMPONENTS} from '../engine/glasgow.js';
 const ROWS=[['overall','Totale'],...COMPONENTS],ROW=26,HEIGHT=ROWS.length*ROW+40;
 // Il totale va da 0 a 9, le componenti da 0 a 1.
@@ -52,12 +53,13 @@ export function createGlasgowPlot({choice,onChoice,...handlers}){
  const element=document.createElement('div'),hint=document.createElement('p');
  const plot=createPlot({...handlers,height:HEIGHT,paint:(ctx,space)=>{if(space.view.bins)choice.mode==='map'?map(ctx,space):curves(ctx,space,choice.series);}});
  let shown=null;
- const select=document.createElement('select'),kind=document.createElement('label'),list=document.createElement('fieldset');
- select.ariaLabel='Tipo di grafico Glasgow';select.append(new Option('Mappa','map'),new Option('Curve','curves'));select.value=choice.mode;
- select.onchange=()=>{choice.mode=select.value;list.hidden=choice.mode==='map';onChoice();};
+ const kind=document.createElement('div'),list=document.createElement('fieldset');
+ const select=createSelector({label:'Tipo di grafico Glasgow',options:[['map','Mappa'],['curves','Curve']],value:choice.mode,
+  onChange:mode=>{choice.mode=mode;list.hidden=mode==='map';onChoice();}});
  list.className='series';list.ariaLabel='Curve Glasgow';list.hidden=choice.mode==='map';
  list.append(...ROWS.map(([key,name],row)=>{
   const label=document.createElement('label'),input=document.createElement('input'),swatch=document.createElement('span');
+   label.className='ap-casella';
   input.type='checkbox';input.value=key;input.checked=choice.series.includes(key);
   input.onchange=()=>{choice.series=ROWS.map(([k])=>k).filter(k=>k===key?input.checked:choice.series.includes(k));onChoice();};
   swatch.className='swatch';swatch.style.background=`var(--glasgow-${row})`;
@@ -68,7 +70,7 @@ export function createGlasgowPlot({choice,onChoice,...handlers}){
  const explain=({bins,note})=>note??(!bins.some(b=>b.count)?'Nessuna inspirazione inizia in questo intervallo.'
   :choice.mode==='map'?'Più intenso: più respiri con quel difetto. Grigio: nessuna inspirazione.'
   :choice.series.length?'Ogni punto è la media dei respiri vicini. Totale a sinistra (0-9), componenti a destra (0-1).':'Scegli almeno una curva.');
- hint.className='hint';hint.role='status';kind.className='hint';kind.append('Grafico ',select);element.append(kind,list,hint,plot.element);
+ hint.className='hint';hint.role='status';kind.className='hint choice';kind.append('Grafico ',select);element.append(kind,list,hint,plot.element);
  return {
   element,notes:plot.notes,get pixels(){return plot.pixels;},
   // Quante colonne chiedere, come nella v1: una curva ha un punto ogni 4 pixel e mai sotto i 30 secondi.

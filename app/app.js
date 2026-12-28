@@ -49,6 +49,7 @@ function excludedList(keys){
  $('excluded').querySelector('legend').textContent=`Notti escluse (${number(keys.length)})`;
  $('excluded').querySelector('ul').replaceChildren(...keys.map(key=>{
   const li=document.createElement('li'),restore=document.createElement('button'),label=dateLong(key);
+  restore.className='ap-btn';
   restore.type='button';restore.textContent='Ripristina';restore.ariaLabel=`Ripristina la notte del ${label}`;restore.onclick=()=>onRestore(key);
   li.append(label+' ',restore);
   return li;

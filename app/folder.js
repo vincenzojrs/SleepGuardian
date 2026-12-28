@@ -59,7 +59,7 @@ export async function createFolderPanel({archive,busy,done,failed}){
   if(state==='remote'){
    say('La cartella ha una versione più recente, fatta su un altro Mac.'+(blocked?' Fino al caricamento le modifiche sono bloccate.':''));
    const sure=document.createElement('input');sure.type='checkbox';
-   const label=element('label',' Ho chiuso Sleep Guardian sull\'altro Mac e il cloud ha finito di sincronizzare');label.prepend(sure);
+   const label=element('label',' Ho chiuso Sleep Guardian sull\'altro Mac e il cloud ha finito di sincronizzare');label.prepend(sure);label.className='ap-casella';
    const [version]=versions,apply=button('Carica la versione dell\'altro Mac',()=>work('load',[version.name],'Versione caricata.'));
    apply.disabled=true;sure.onchange=()=>{apply.disabled=!sure.checked;};
    actions(element('span',`Versione del ${when(version.created)}, ${number(version.nights.length)} notti.`),label,apply,chooseAgain());

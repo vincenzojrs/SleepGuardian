@@ -456,3 +456,27 @@ test('escludendo una notte, chi intanto ha cambiato vista ci resta', () => onApp
   await page.locator('#import:enabled').waitFor();
   await at(page, 'note');
 }));
+
+test('componenti comuni: selettore da tastiera, pulsanti a icona, schede mai annidate, niente scorrimento a 390 px', async () => {
+  const env = await BACKENDS.browser(browser);
+  try {
+    const page = await env.context.newPage();
+    await page.goto(env.origin + '/app/');
+    await page.locator('#welcome-import:enabled').waitFor();
+    assert.equal(await page.locator('.ap-scheda .ap-scheda').count(), 0);
+    assert.equal(await page.locator('button:not(.ap-btn):not(.ap-selettore button):not(.ap-menu button)').count(), 0);
+    // Il selettore si usa da tastiera e dice la scelta.
+    const smoothing = page.locator('#smoothing');
+    assert.equal(await smoothing.getAttribute('aria-label'), 'Media mobile');
+    await smoothing.evaluate(e => { for (let at = e; at; at = at.parentElement) at.hidden = false; });
+    await smoothing.getByRole('button', {name: '7 giorni'}).focus();
+    await page.keyboard.press('Enter');
+    assert.deepEqual(await smoothing.locator('button').evaluateAll(list => list.map(b => b.ariaPressed)), ['false', 'false', 'true', 'false']);
+    for (const id of ['earlier', 'later', 'night-previous', 'night-next']) {
+      assert.ok(await page.locator('#' + id).getAttribute('aria-label'), id);
+      assert.equal(await page.locator('#' + id).evaluate(b => getComputedStyle(b).width + ' ' + getComputedStyle(b).minHeight), '44px 44px', id);
+    }
+    await page.setViewportSize({width: 390, height: 800});
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= 390));
+  } finally { await env.close(); }
+});

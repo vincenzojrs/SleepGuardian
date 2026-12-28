@@ -62,7 +62,7 @@ export async function createBackupPanel({archive,busy,done,failed}){
  function pick(id,text,folder,chosen){
   const input=document.createElement('input');input.type='file';input.id=id;
   if(folder){input.webkitdirectory=true;input.multiple=true;}else input.accept='.zip';
-  const label=element('label',text+' ');label.append(input);
+  const label=element('label',text+' ');label.className='ap-campo';label.append(input);
   input.onchange=()=>chosen([...input.files].map(file=>({path:file.webkitRelativePath||file.name,file})));
   return label;
  }

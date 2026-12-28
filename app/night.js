@@ -5,6 +5,7 @@ import {createGlasgowPlot,chosen} from './glasgow-plot.js';
 import {createNotes} from './notes.js';
 import {number,duration,clock,dateTitle,dateLong,eventName,unitName,glasgowText,shiftText,sensorName,NAMES} from './format.js';
 import {createEventSymbol} from './symbols.js';
+import {iconSvg} from './ui.js';
 import {offsetText,clockText,milliseconds} from './alignment.js';
 import {settingRows,rawRows} from './settings.js';
 import {COMPONENTS} from '../engine/glasgow.js';
@@ -23,7 +24,7 @@ const SENSOR_EVENTS={marcatore:'Marcatore',wifi_spento:'Wi-Fi spento'};
 const eventOf=({type})=>Object.hasOwn(SENSOR_EVENTS,type)?SENSOR_EVENTS[type]:type;
 const item=text=>{const li=document.createElement('li');li.append(text);return li;};
 export const row=(tag,values)=>{const tr=document.createElement('tr');tr.append(...values.map(v=>{const cell=document.createElement(tag);cell.textContent=v;return cell;}));return tr;};
-function button(text,label,onclick){const b=document.createElement('button');b.type='button';b.textContent=text;if(label)b.ariaLabel=label;b.onclick=onclick;return b;}
+function button(text,label,onclick){const b=document.createElement('button');b.type='button';b.className='ap-btn';b.textContent=text;if(label)b.ariaLabel=label;b.onclick=onclick;return b;}
 
 function saved(){
  try{
@@ -269,6 +270,7 @@ export function createNight({archive,onClose,glasgow,onHide,onExclude,onAlign}){
  function choices(){
   $('signals').replaceChildren(...labels().map(name=>{
    const label=document.createElement('label'),input=document.createElement('input');
+   label.className='ap-casella';
    input.type='checkbox';input.value=name;input.checked=shown.has(name);
    input.onchange=()=>{shown[input.checked?'add':'delete'](name);save();arrange();draw();};
    label.append(input,nameOf(name));
@@ -324,7 +326,7 @@ export function createNight({archive,onClose,glasgow,onHide,onExclude,onAlign}){
   if(cards.has(name))return cards.get(name);
   const element=document.createElement('section'),header=document.createElement('header'),title=document.createElement('h3'),handle=document.createElement('span');
   const handlers={onZoom:(from,to)=>go(from,to-from),onPan:start=>go(start,view.end-view.start,false),onCursor:time=>{cursor=time;follow();},onNote:time=>notes.add(time,time)},plot=name===GLASGOW?createGlasgowPlot({...handlers,choice,onChoice(){save();drawGlasgow();}}):createPlot(handlers);
-  const step=(text,label,by)=>{const b=button(text,`${label}: ${nameOf(name)}`,()=>{const list=visible();move(name,list[list.indexOf(name)+by]);b.focus();});return b;};
+  const step=(icon,label,by)=>{const b=button('',`${label}: ${nameOf(name)}`,()=>{const list=visible();move(name,list[list.indexOf(name)+by]);b.focus();});b.classList.add('ap-btn--icona');b.append(iconSvg(icon));return b;};
   element.className='signal';element.dataset.signal=name;
   handle.className='handle';handle.textContent='::';handle.ariaHidden='true';handle.title='Trascina per riordinare';handle.draggable=true;
   handle.ondragstart=e=>{dragged=name;e.dataTransfer.setData('text/plain',name);e.dataTransfer.effectAllowed='move';};
@@ -332,7 +334,7 @@ export function createNight({archive,onClose,glasgow,onHide,onExclude,onAlign}){
   element.ondragover=e=>{if(dragged){e.preventDefault();element.classList.add('target');}};
   element.ondragleave=e=>{if(!element.contains(e.relatedTarget))element.classList.remove('target');};
   element.ondrop=e=>{if(!dragged)return;e.preventDefault();element.classList.remove('target');move(dragged,name);};
-  header.append(handle,title,step('↑','Sposta su',-1),step('↓','Sposta giù',1));const csv=name===GLASGOW?null:exporter(name);element.append(header,plot.element,...csv?[csv.bar]:[]);
+  header.append(handle,title,step('arrow-up','Sposta su',-1),step('arrow-down','Sposta giù',1));const csv=name===GLASGOW?null:exporter(name);element.append(header,plot.element,...csv?[csv.bar]:[]);
   cards.set(name,{element,plot,title,csv});
   return cards.get(name);
  }

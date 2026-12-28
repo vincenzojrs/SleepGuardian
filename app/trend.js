@@ -12,6 +12,7 @@ const EPISODES=[
  {metric:'flowLimMinutes',label:'Limitazione di flusso sopra soglia',unit:'min',channel:'FlowLim.2s',field:'minutes',input:'flow-threshold'}];
 // Dalle righe delle registrazioni: ci sono solo se qualche notte ha il valore.
 const POLAR=[{metric:'polar:hr',label:'FC media (Polar)',unit:'bpm'},{metric:'polar:rmssd',label:'RMSSD media (Polar)',unit:'ms'}];
+import {createSelector} from './ui.js';
 const STORE='sleep-guardian:trend';
 
 const channelsOf=nights=>[...new Set(nights.flatMap(n=>n.channels))];
@@ -41,6 +42,7 @@ export function createTrend({onOpen,glasgow}){
    ...channels.map(c=>({metric:'mean:'+c,label:`${NAMES[c]??c} - media`,unit:units['mean:'+c]==='index'?'(indice)':unitName(units['mean:'+c])}))];
   $('metrics').replaceChildren(...definitions.map((d,i)=>{
    const label=document.createElement('label'),input=document.createElement('input'),swatch=document.createElement('span');
+   label.className='ap-casella';
    input.type='checkbox';input.value=d.metric;input.checked=chosen.has(d.metric);
    input.onchange=()=>{
     chosen[input.checked?'add':'delete'](d.metric);
@@ -139,7 +141,8 @@ export function createTrend({onOpen,glasgow}){
   take(nights,trend);withoutZeros=excludeZeros;
   return true;
  }
- for(const name of ['from','to','hide-short','smoothing','snore-threshold','flow-threshold'])$(name).onchange=refresh;
+ $('smoothing').replaceWith(createSelector({id:'smoothing',label:'Media mobile',value:'1',onChange:refresh,options:[['1','Nessuna'],['3','3 giorni'],['7','7 giorni'],['14','14 giorni']]}));
+ for(const name of ['from','to','hide-short','snore-threshold','flow-threshold'])$(name).onchange=refresh;
  $('exclude-zeros').onchange=async()=>{
   const mine=turn+1;
   try{if(await reread())refresh();}

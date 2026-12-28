@@ -42,14 +42,14 @@ export function createSensorImport({run,status,busy,done,failed}){
   const tr=document.createElement('tr'),cells=[0,1,2,3].map(()=>tr.appendChild(document.createElement('td')));
   const check=document.createElement('input'),label=document.createElement('label'),name=document.createElement('input'),unit=document.createElement('input');
   check.type='checkbox';check.checked=edit.checked&&!c.error;check.disabled=!!c.error;check.onchange=()=>{edit.checked=check.checked;ready();};
-  label.append(check,c.column);cells[0].append(label);
+  label.className='ap-casella';label.append(check,c.column);cells[0].append(label);
   for(const [input,key,text,cell] of [[name,'name','Nome',cells[1]],[unit,'unit','Unità',cells[2]]]){
    input.value=edit[key];input.ariaLabel=`${text} del canale ${c.column}`;input.disabled=!!c.error;input.oninput=()=>{edit[key]=input.value;ready();};cell.append(input);
   }
   const {count,excluded,absent,min,max}=c.summary;
   cells[3].append(c.error??`${number(count)} campioni da ${number(min)} a ${number(max)}`+(excluded?`, ${number(excluded)} esclusi`:'')+(absent?`, ${number(absent)} assenti`:''));
   if(c.problemCount){
-   const list=document.createElement('ul');list.className='warning';
+   const list=document.createElement('ul');list.className='warning ap-avviso';
    list.append(...c.problems.map(p=>item(`${p.file?p.file+', ':''}riga ${number(p.line)}: ${p.message}`)));
    if(c.problemCount>c.problems.length)list.append(item(`Altri ${number(c.problemCount-c.problems.length)} problemi.`));
    cells[3].append(list);

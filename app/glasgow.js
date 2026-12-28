@@ -15,7 +15,7 @@ export function createGlasgow({onChange}){
  }
  function stop(){worker?.terminate();worker=null;clearTimeout(timer);timer=0;}
  function changed(){clearTimeout(timer);timer=0;report();onChange();}
- $('smoothing').addEventListener('change',report);
+ $('smoothing').parentElement.addEventListener('change',report);
  return {
   // Legge solo ciò che è salvato. Il calcolo parte con resume.
   async load(source,nights){

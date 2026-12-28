@@ -174,7 +174,7 @@ test('i filtri della v1 cambiano notti e valori', async () => {
     await pick(page, 'mean:RespRate.2s', false);
 
     // Tre giorni di calendario: il 13 vede l'11 ma non il 10, il 20 nessun altro.
-    await page.locator('#smoothing').selectOption('3');
+    await page.locator('#smoothing').getByRole('button', {name: '3 giorni'}).click();
     assert.deepEqual(await shown(page), ['10 dicembre 2026 · Uso: 6 h 00', '11 dicembre 2026 · Uso: 4 h 30', '13 dicembre 2026 · Uso: 6 h 00', '20 dicembre 2026 · Uso: 5 h 00']);
     // La media si calcola dopo i filtri.
     await page.locator('#hide-short').check();
@@ -488,8 +488,8 @@ test('un errore del server si dice e i filtri fanno ripartire il calcolo', async
     await page.locator('#hide-short').uncheck();
     await stopped(`Episodi non calcolati, originale non letto, per 90 notti: ${[0, 1, 2, 3, 4].map(i => dateLong(keyOf(i))).join(', ')} e altre.`);
     broken = null;
-    await page.locator('#smoothing').selectOption('3');
-    await page.locator('#smoothing').selectOption('1');
+    await page.locator('#smoothing').getByRole('button', {name: '3 giorni'}).click();
+    await page.locator('#smoothing').getByRole('button', {name: 'Nessuna'}).click();
     await counted(page);
     assert.equal(await press(page, 'End'), `${dateLong(keyOf(0))} · ${EPISODES}1 episodi`);
   });
@@ -595,6 +595,8 @@ test('finché Glasgow si calcola lo dice, poi compare senza disegnare a vista ch
       const mean = (expected(brp(19)).overall + expected(brp(20, 2)).overall) / 2;
       assert.deepEqual((await latest(page))[4], ['Glasgow medio', mean.toLocaleString('it-IT', {useGrouping: 'always', maximumFractionDigits: 2}), 'su 2 notti di 2. Indice sperimentale.']);
       await page.locator('#trend > summary').click();
+      // Le barre si disegnano quando si vedono.
+      await page.locator('#chart').scrollIntoViewIfNeeded();
       await settle(page);
       assert.equal(await draws(page), before_ + 1);
       assert.equal((await day(page, 'End'))[2], `Glasgow: ${gi(brp(20, 2))} su 9`);

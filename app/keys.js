@@ -4,10 +4,10 @@ import {createKeys,unlock} from '../archive/seal.js';
 import {saveKey} from '../archive/keys.js';
 
 function control(name,text){const found=document.createElement(name);found.textContent=text;return found;}
-export function button(text,onclick){const found=control('button',text);found.type='button';found.onclick=onclick;return found;}
+export function button(text,onclick){const found=control('button',text);found.type='button';found.className='ap-btn';found.onclick=onclick;return found;}
 function entry(prefix,text){
  const field=document.createElement('input');field.id=prefix+'-key';field.size=72;field.autocomplete='off';field.spellcheck=false;
- const label=control('label',text);label.append(field);
+ const label=control('label',text);label.className='ap-campo';label.append(field);
  return {field,label};
 }
 

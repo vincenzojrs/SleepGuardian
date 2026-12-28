@@ -26,7 +26,9 @@ export function createLatest({glasgow}){
    ['Notti in archivio',number(rows.length),'escluse quelle tolte']
   ].map(([name,value,note])=>{
    const div=document.createElement('div');
+   div.className='ap-scheda ap-metrica';
    div.append(...[['dt',name],['dd',value],['dd',note]].map(([tag,text])=>{const e=document.createElement(tag);e.textContent=text;return e;}));
+   div.children[1].className='ap-valore';
    return div;
   }));
  }

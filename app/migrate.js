@@ -71,7 +71,7 @@ export async function createMigratePanel({archive,busy,done,failed}){
    await archive.persist();
    const report=await call(source);
    say('Controlla l\'anteprima. Non è ancora cambiato niente; i file della v1 vengono solo letti.');
-   $('migrate-report').replaceChildren(...lines(report).map(([text,kind])=>{const li=document.createElement('li');li.textContent=text;li.className=kind??'';return li;}));
+   $('migrate-report').replaceChildren(...lines(report).map(([text,kind])=>{const li=document.createElement('li');li.textContent=text;li.className=kind==='warning'?'warning ap-avviso':kind??'';return li;}));
    actions(button('Conferma la migrazione',confirm),button('Annulla',cancel));
   }catch(e){stop(e.message);}
  }

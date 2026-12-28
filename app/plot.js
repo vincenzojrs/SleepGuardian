@@ -86,7 +86,7 @@ export function createPlot({onZoom,onPan,onCursor,onNote,height=180,paint=curves
   ctx.strokeStyle=css.getPropertyValue('--event');ctx.setLineDash([4,4]);ctx.beginPath();
   for(const {time} of events)if(time>=start&&time<=end){ctx.moveTo(xOf(time),TOP);ctx.lineTo(xOf(time),base);}
   ctx.stroke();ctx.setLineDash([]);
-  for(const {time,text} of events)if(time>=start&&time<=end)drawEventSymbol(ctx,text,xOf(time),TOP+5,css);
+  for(const {time,text} of events)if(time>=start&&time<=end)drawEventSymbol(ctx,text,xOf(time),TOP-4,css);
   place();
   // La linea resta sul suo istante anche se l'intervallo è cambiato.
   cursor(...mark);
