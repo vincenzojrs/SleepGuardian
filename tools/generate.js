@@ -12,12 +12,18 @@ const {therapyFile, summaryFile, stamp, EVENTS} = require('../tests/synthetic/sa
 const root = path.resolve(__dirname, '..');
 const POLAR_NIGHTS = 10;
 
-// seconds: durata di ogni notte; le prove automatiche la accorciano.
-function generate(dir, nights, {seconds = 28800} = {}) {
+// La cartella di destinazione: fuori dalla repository e vuota.
+function emptyOutside(dir) {
   const out = path.resolve(dir);
-  if (!Number.isInteger(nights) || nights < 1) throw Error('Il numero di notti deve essere un intero positivo');
   if (out === root || out.startsWith(root + path.sep)) throw Error('La cartella è dentro la repository');
   if (fs.existsSync(out) && fs.readdirSync(out).length) throw Error('La cartella non è vuota');
+  return out;
+}
+
+// seconds: durata di ogni notte; le prove automatiche la accorciano.
+function generate(dir, nights, {seconds = 28800} = {}) {
+  if (!Number.isInteger(nights) || nights < 1) throw Error('Il numero di notti deve essere un intero positivo');
+  const out = emptyOutside(dir);
   const write = (name, data) => {
     fs.mkdirSync(path.dirname(path.join(out, name)), {recursive: true});
     fs.writeFileSync(path.join(out, name), data);
@@ -44,7 +50,7 @@ function generate(dir, nights, {seconds = 28800} = {}) {
       files: [{path: 'emg.i16', sha256: createHash('sha256').update(emg).digest('hex'), start_unix_ns: String(BigInt(start - 3600000) * 1000000n), count: seconds * 1000}]}]}));
 }
 
-module.exports = {generate};
+module.exports = {generate, emptyOutside};
 
 if (require.main === module) {
   const [dir, nights] = process.argv.slice(2);
