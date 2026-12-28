@@ -2,6 +2,7 @@
 // Riquadro della cartella sincronizzata: collegarla, pubblicare da sé, caricare e scegliere le versioni (ADR 0006).
 import {loadKey} from '../archive/keys.js';
 import {askKey,newKey,button} from './keys.js';
+import {number,dateLong} from './format.js';
 
 const $=id=>document.getElementById(id);
 const when=iso=>new Date(iso).toLocaleString('it-IT',{dateStyle:'medium',timeStyle:'short'});
@@ -14,7 +15,7 @@ const element=(name,text)=>{const found=document.createElement(name);found.textC
 function onlyIn(version,others){
  const note=n=>JSON.stringify(n),nights=version.nights.filter(k=>others.some(o=>!o.nights.includes(k)));
  const notes=version.notes.filter(n=>others.some(o=>!o.notes.some(m=>note(m)===note(n))));
- return [nights.length&&`notti solo qui: ${nights.join(', ')}`,notes.length&&`note solo qui: ${notes.map(n=>`${n.night} ${n.title||n.text.slice(0,40)||'senza titolo'}`).join(', ')}`].filter(Boolean).join(' · ');
+ return [nights.length&&`notti solo qui: ${nights.map(dateLong).join(', ')}`,notes.length&&`note solo qui: ${notes.map(n=>`${dateLong(n.night)} ${n.title||n.text.slice(0,40)||'senza titolo'}`).join(', ')}`].filter(Boolean).join(' · ');
 }
 
 export async function createFolderPanel({archive,busy,done,failed}){
@@ -61,13 +62,13 @@ export async function createFolderPanel({archive,busy,done,failed}){
    const label=element('label',' Ho chiuso Sleep Guardian sull\'altro Mac e il cloud ha finito di sincronizzare');label.prepend(sure);
    const [version]=versions,apply=button('Carica la versione dell\'altro Mac',()=>work('load',[version.name],'Versione caricata.'));
    apply.disabled=true;sure.onchange=()=>{apply.disabled=!sure.checked;};
-   actions(element('span',`Versione del ${when(version.created)}, ${version.nights.length} notti.`),label,apply,chooseAgain());
+   actions(element('span',`Versione del ${when(version.created)}, ${number(version.nights.length)} notti.`),label,apply,chooseAgain());
   }else if(state==='diverged'){
    say(`Nella cartella ci sono ${versions.length} versioni modificate in parallelo. Scegline una: le altre restano nella cartella, ma ciò che hanno solo loro non passa in quella scelta.`);
    $('sync-versions').replaceChildren(...versions.map(version=>{
     const who=version.name===result.base?'Questo Mac':'Altro Mac';
     if(version.broken)return element('li',`${who}: versione non ancora arrivata per intero. Resta nella cartella.`);
-    const li=element('li',`${who}, ${when(version.created)}, ${version.nights.length} notti. ${onlyIn(version,versions.filter(v=>v!==version&&!v.broken))} `);
+    const li=element('li',`${who}, ${when(version.created)}, ${number(version.nights.length)} notti. ${onlyIn(version,versions.filter(v=>v!==version&&!v.broken))} `);
     // Se è l'unica arrivata per intero ed è già la propria, non c'è niente da scegliere.
     if(version.name!==result.base||versions.some(v=>v!==version&&!v.broken))li.append(button('Scegli questa',()=>work('resolve',[version.name,versions.filter(v=>!v.broken).map(v=>v.name)],'Versione scelta.')));
     return li;

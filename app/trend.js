@@ -2,7 +2,7 @@
 // Trend: metriche, filtri come nella v1 ed episodi calcolati su richiesta.
 import {movingMean} from '../engine/stats.js';
 import {createChart} from './chart.js';
-import {number,duration,unitName,NAMES} from './format.js';
+import {number,duration,dateLong,unitName,NAMES} from './format.js';
 
 const $=id=>document.getElementById(id);
 const EPISODES=[
@@ -88,7 +88,7 @@ export function createTrend({onOpen,glasgow}){
  }
  function readout(){
   const key=hovered??selected;
-  $('readout').textContent=key===null||!active[0]?.index.has(key)?'':[key,...active.map(d=>{
+  $('readout').textContent=key===null||!active[0]?.index.has(key)?'':[dateLong(key),...active.map(d=>{
    const v=d.values[d.index.get(key)];
    return `${d.label}: ${v!==null?text(d,v):d.waiting.has(key)?'in calcolo':'non disponibile'}`;
   })].join(' · ');
@@ -98,8 +98,8 @@ export function createTrend({onOpen,glasgow}){
   const wanted=metrics.filter(d=>d.channel),requests=[...new Map(wanted.map(d=>[d.channel,{channel:d.channel,threshold:threshold(d)}])).values()];
   const missing=kept.filter(({night})=>requests.some(r=>night.channels.includes(r.channel)&&!counted.has(id(night.key,r.channel,r.threshold)))).map(({night})=>night.key);
   const broken=kept.filter(({night})=>requests.some(r=>counted.get(id(night.key,r.channel,r.threshold))?.error)).map(({night})=>night.key);
-  $('episodes').textContent=[failure||missing.length&&`Calcolo degli episodi: mancano ${missing.length} notti.${days>1?' Le medie mobili sono provvisorie.':''}`,
-   broken.length&&`Episodi non calcolati, originale non letto, per ${broken.length} notti: ${broken.slice(-5).reverse().join(', ')}${broken.length>5?' e altre':''}.`].filter(Boolean).join(' ');
+  $('episodes').textContent=[failure||missing.length&&`Calcolo degli episodi: mancano ${number(missing.length)} notti.${days>1?' Le medie mobili sono provvisorie.':''}`,
+   broken.length&&`Episodi non calcolati, originale non letto, per ${number(broken.length)} notti: ${broken.slice(-5).reverse().map(dateLong).join(', ')}${broken.length>5?' e altre':''}.`].filter(Boolean).join(' ');
   if(!missing.length||failure)return stop();
   const signature=JSON.stringify([requests,kept.map(({night})=>night.key)]);
   if(job?.signature===signature)return;

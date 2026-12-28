@@ -54,10 +54,10 @@ for (const name of Object.keys(BACKENDS)) test(`${name}: import dalla cartella, 
     await go(page, 'notti');
     await page.locator('#nights tbody tr').first().waitFor();
     const first = await rows(page);
-    assert.deepEqual(first.map(r => r[0]), ['2026-12-20', '2026-12-19']);
-    assert.deepEqual([first[0][1], first[0][3], first[0][4], first[0][5], first[0][6]], ['3 h 00 min', '4', '6', '7,67', '6']);
+    assert.deepEqual(first.map(r => r[0]), ['20 dicembre 2026', '19 dicembre 2026']);
+    assert.deepEqual([first[0][1], first[0][3], first[0][4], first[0][5], first[0][6]], ['3 h 00', '4', '6', '7,67', '6']);
     assert.match(first[0][2], /^\d+ segnali$/);
-    assert.deepEqual(first[1].slice(1), ['4 h 00 min', 'solo riepilogo', '-', '-', '-', '-', '-']);
+    assert.deepEqual(first[1].slice(1), ['4 h 00', 'solo riepilogo', '-', '-', '-', '-', '-']);
     assert.match(await page.locator('#status').textContent(), /Importate 2 notti nuove/);
     // Il nome del file escluso si vede come testo.
     assert.match(await page.locator('#errors').textContent(), /<IMG SRC=X>\.EDF/);
@@ -75,7 +75,7 @@ for (const name of Object.keys(BACKENDS)) test(`${name}: import dalla cartella, 
     fs.rmSync(later, {recursive: true, force: true});
     const grown = await rows(page);
     assert.deepEqual(grown.slice(1), first);
-    assert.equal(grown[0][0], '2026-12-21');
+    assert.equal(grown[0][0], '21 dicembre 2026');
     // Glasgow finisce di calcolarsi: alla riapertura è già salvato.
     await page.waitForFunction(() => document.getElementById('glasgow-status').textContent === '');
     await page.close();
@@ -131,23 +131,23 @@ for (const name of Object.keys(BACKENDS)) test(`${name}: escludere una notte dal
     };
     await page.goto(env.origin + '/app/');
     await pick();
-    const first = await rows(page), both = 'Ultime 2 notti in archivio, dal 2026-12-19 al 2026-12-20';
+    const first = await rows(page), both = 'Ultime 2 notti in archivio, dal 19 dicembre 2026 al 20 dicembre 2026';
     assert.equal(await latest(page), both);
     await go(page, 'impostazioni');
     assert.equal(await page.locator('#excluded').isVisible(), false);
 
     await openLast();
     await page.locator('#night-exclude').click();
-    assert.match(questions[0], /^Escludere la notte del 2026-12-20\?.*reimportando la scheda SD.*restano nell'archivio/);
+    assert.match(questions[0], /^Escludere la notte del 20 dicembre 2026\?.*reimportando la scheda SD.*restano nell'archivio/);
     // Annullata la conferma non cambia nulla.
     assert.equal(await page.locator('#night').isVisible(), true);
 
     answer = true;
     await page.locator('#night-exclude').click();
-    await status(/Notte del 2026-12-20 esclusa/);
+    await status(/Notte del 20 dicembre 2026 esclusa/);
     assert.equal(await page.locator('#night').isVisible(), false);
     assert.deepEqual(await rows(page), first.slice(1));
-    assert.equal(await latest(page), 'Ultima notte in archivio, 2026-12-19');
+    assert.equal(await latest(page), 'Ultima notte in archivio, 19 dicembre 2026');
     assert.equal(await page.locator('#excluded legend').textContent(), 'Notti escluse (1)');
     assert.equal(await page.evaluate(() => document.activeElement.textContent), 'Ripristina');
     // La notte si è chiusa anche nella sua vista.
@@ -163,7 +163,7 @@ for (const name of Object.keys(BACKENDS)) test(`${name}: escludere una notte dal
     // Tutte escluse: l'elenco resta raggiungibile.
     await openLast();
     await page.locator('#night-exclude').click();
-    await status(/Notte del 2026-12-19 esclusa/);
+    await status(/Notte del 19 dicembre 2026 esclusa/);
     await go(page, 'notti');
     assert.equal(await page.locator('#nights').isVisible(), false);
     await go(page, 'recap');
@@ -171,11 +171,11 @@ for (const name of Object.keys(BACKENDS)) test(`${name}: escludere una notte dal
     await go(page, 'impostazioni');
     assert.equal(await page.locator('#excluded legend').textContent(), 'Notti escluse (2)');
 
-    await page.getByRole('button', {name: 'Ripristina la notte del 2026-12-20'}).click();
-    await status(/Notte del 2026-12-20 ripristinata/);
+    await page.getByRole('button', {name: 'Ripristina la notte del 20 dicembre 2026'}).click();
+    await status(/Notte del 20 dicembre 2026 ripristinata/);
     assert.deepEqual(await rows(page), first.slice(0, 1));
-    await page.getByRole('button', {name: 'Ripristina la notte del 2026-12-19'}).click();
-    await status(/Notte del 2026-12-19 ripristinata/);
+    await page.getByRole('button', {name: 'Ripristina la notte del 19 dicembre 2026'}).click();
+    await status(/Notte del 19 dicembre 2026 ripristinata/);
     assert.deepEqual(await rows(page), first);
     assert.equal(await latest(page), both);
     assert.equal(await page.locator('#excluded').isVisible(), false);
@@ -183,7 +183,7 @@ for (const name of Object.keys(BACKENDS)) test(`${name}: escludere una notte dal
     // La scheda cambia una notte esclusa: l'import lo dice.
     await openLast();
     await page.locator('#night-exclude').click();
-    await status(/Notte del 2026-12-20 esclusa/);
+    await status(/Notte del 20 dicembre 2026 esclusa/);
     const more = fs.mkdtempSync(path.join(os.tmpdir(), 'sg-sd3-'));
     fs.cpSync(card, more, {recursive: true});
     fs.writeFileSync(path.join(more, 'DATALOG/20261220/20261221_030000_PLD.edf'), therapyFile('PLD', 0, Date.UTC(2026, 11, 21, 3), 60));
@@ -201,8 +201,8 @@ for (const name of Object.keys(BACKENDS)) test(`${name}: escludere una notte dal
       assert.equal(await page.getByRole('button', {name: /Ripristina/}).isDisabled(), true);
       release();
     }
-    await page.getByRole('button', {name: 'Ripristina la notte del 2026-12-20'}).click();
-    await status(/Notte del 2026-12-20 ripristinata/);
+    await page.getByRole('button', {name: 'Ripristina la notte del 20 dicembre 2026'}).click();
+    await status(/Notte del 20 dicembre 2026 ripristinata/);
 
     // Un errore si dice e la notte resta.
     await openLast();
@@ -372,7 +372,7 @@ test('backup, sincronizzazione, migrazione e notti escluse stanno in Impostazion
   assert.equal(await page.locator('#welcome').isVisible(), false);
   assert.equal(await page.locator('#all-excluded').isVisible(), true);
   await page.locator('nav a[href="#impostazioni"]').click();
-  for (const key of ['2026-12-20', '2026-12-19']) {
+  for (const key of ['20 dicembre 2026', '19 dicembre 2026']) {
     await page.getByRole('button', {name: 'Ripristina la notte del ' + key}).click();
     await page.waitForFunction(k => new RegExp(`Notte del ${k} ripristinata`).test(document.getElementById('status').textContent), key);
   }

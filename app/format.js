@@ -1,9 +1,31 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Numeri, durate, orari e nomi come li mostra la pagina.
-export const number=v=>Number.isFinite(v)?v.toLocaleString('it-IT',{maximumFractionDigits:2,signDisplay:'negative'}):'-';
-export function duration(hours){const minutes=Math.round(hours*60);return `${Math.floor(minutes/60)} h ${String(minutes%60).padStart(2,'0')} min`;}
+export const number=(v,maxFractionDigits=2)=>Number.isFinite(v)?v.toLocaleString('it-IT',{useGrouping:'always',maximumFractionDigits:maxFractionDigits,signDisplay:'negative'}):'-';
+export function duration(hours){const minutes=Math.round(hours*60);return `${Math.floor(minutes/60)} h ${String(minutes%60).padStart(2,'0')}`;}
 // Ora dell'apparecchio, senza conversioni di fuso.
 export const clock=(time,thousandths=false)=>new Date(time).toISOString().slice(11,thousandths?23:19).replace('.',',');
+export function clockAxis(time,stepMs){
+ if(stepMs>=60000&&time%60000===0)return clock(time).slice(0,5);
+ return clock(time,stepMs<1000);
+}
+const ISO_DAY=/^\d{4}-\d{2}-\d{2}$/;
+const DAY_TITLE=new Intl.DateTimeFormat('it-IT',{weekday:'long',day:'numeric',month:'long',year:'numeric',timeZone:'UTC'});
+const DAY_LONG=new Intl.DateTimeFormat('it-IT',{day:'numeric',month:'long',year:'numeric',timeZone:'UTC'});
+const DAY_SHORT=new Intl.DateTimeFormat('it-IT',{day:'numeric',month:'short',timeZone:'UTC'});
+const DAY_SHORT_YEAR=new Intl.DateTimeFormat('it-IT',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'});
+function dayUtc(key){
+ if(typeof key!=='string'||!ISO_DAY.test(key))return null;
+ const ms=Date.parse(key+'T00:00:00Z');
+ return Number.isFinite(ms)&&new Date(ms).toISOString().slice(0,10)===key?ms:null;
+}
+export function dateTitle(key){
+ const ms=dayUtc(key);
+ if(ms===null)return String(key);
+ const text=DAY_TITLE.format(ms);
+ return text[0].toUpperCase()+text.slice(1);
+}
+export function dateLong(key){const ms=dayUtc(key);return ms===null?String(key):DAY_LONG.format(ms);}
+export function dateShort(key,withYear=false){const ms=dayUtc(key);return ms===null?String(key):(withYear?DAY_SHORT_YEAR:DAY_SHORT).format(ms).replace(/\./g,'');}
 export const NAMES={'Flow.40ms':'Flusso','Press.40ms':'Pressione ad alta risoluzione','MaskPress.2s':'Pressione in maschera','Press.2s':'Pressione IPAP','EprPress.2s':'Pressione EPAP','Leak.2s':'Perdite','RespRate.2s':'Frequenza respiratoria','TidVol.2s':'Volume corrente','MinVent.2s':'Ventilazione al minuto','TgtVent.2s':'Ventilazione obiettivo','Snore.2s':'Russamento','FlowLim.2s':'Limitazione di flusso',
  'PRS1.Flow':'Flusso','PRS1.Pressure':'Pressione impostata','PRS1.EPAP':'EPAP impostata','PRS1.IPAP':'IPAP impostata','PRS1.MaskPressure':'Pressione in maschera','PRS1.TotalLeak':'Perdite totali, sfiato compreso','PRS1.SnoreCount':'Russamenti','PRS1.FlexPressure':'Pressione Flex media','PRS1.AveragePressure':'Pressione media',
  'glasgow':'Glasgow','polar:ecg':'ECG','polar:hr':'Frequenza cardiaca','polar:rr':'Intervalli R-R','polar:hrv':'HRV (RMSSD, candidato)'};

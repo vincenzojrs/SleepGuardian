@@ -1,0 +1,81 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+'use strict';
+const {test, before} = require('node:test');
+const assert = require('node:assert/strict');
+const {execFileSync} = require('node:child_process');
+const path = require('node:path');
+const {pathToFileURL} = require('node:url');
+
+let fmt;
+before(async () => { fmt = await import('../app/format.js'); });
+
+test('number raggruppa le migliaia da 4 cifre e gestisce segni, decimali e non finiti', () => {
+  assert.equal(fmt.number(1825), '1.825');
+  assert.equal(fmt.number(-1100), '-1.100');
+  assert.equal(fmt.number(9.3), '9,3');
+  assert.equal(fmt.number(1234.567, 3), '1.234,567');
+  assert.equal(fmt.number(0), '0');
+  assert.equal(fmt.number(-0), '0');
+  assert.equal(fmt.number(NaN), '-');
+  assert.equal(fmt.number(Infinity), '-');
+  assert.equal(fmt.number(null), '-');
+  assert.equal(fmt.number(undefined), '-');
+});
+
+test('duration usa il formato breve senza min', () => {
+  assert.equal(fmt.duration(7 + 2 / 60), '7 h 02');
+  assert.equal(fmt.duration(6 + 54 / 60), '6 h 54');
+  assert.equal(fmt.duration(0.067), '0 h 04');
+  assert.equal(fmt.duration(0), '0 h 00');
+});
+
+test('dateTitle, dateLong e dateShort formattano in italiano UTC senza punto sul mese', () => {
+  assert.equal(fmt.dateTitle('2026-12-25'), 'Venerdì 25 dicembre 2026');
+  assert.equal(fmt.dateTitle('2026-01-01'), 'Giovedì 1 gennaio 2026');
+  assert.equal(fmt.dateLong('2026-12-25'), '25 dicembre 2026');
+  assert.equal(fmt.dateShort('2026-12-25'), '25 dic');
+  assert.equal(fmt.dateShort('2026-12-25', true), '25 dic 2026');
+
+  for (let month = 1; month <= 12; month++) {
+    const key = `2026-${String(month).padStart(2, '0')}-05`;
+    assert.equal(fmt.dateShort(key).includes('.'), false, `nessun punto su ${key}`);
+  }
+
+  for (const bad of ['non-valida', '2026-02-30', '2026-13-01', '']) {
+    assert.equal(fmt.dateTitle(bad), bad);
+    assert.equal(fmt.dateLong(bad), bad);
+    assert.equal(fmt.dateShort(bad), bad);
+    assert.equal(fmt.dateShort(bad, true), bad);
+  }
+});
+
+test('le date restano uguali con un fuso orario occidentale o orientale', () => {
+  const url = pathToFileURL(path.resolve(__dirname, '../app/format.js')).href;
+  for (const tz of ['America/New_York', 'Asia/Tokyo']) {
+    const out = execFileSync(process.execPath, [
+      '--input-type=module',
+      '-e',
+      `import * as f from ${JSON.stringify(url)}; console.log(JSON.stringify([f.dateTitle('2026-12-25'), f.dateLong('2026-12-25'), f.dateShort('2026-12-25'), f.dateShort('2026-12-25', true)]));`
+    ], {env: {...process.env, TZ: tz}, encoding: 'utf8'});
+    assert.deepEqual(JSON.parse(out), [
+      'Venerdì 25 dicembre 2026',
+      '25 dicembre 2026',
+      '25 dic',
+      '25 dic 2026',
+    ], `TZ=${tz}`);
+  }
+});
+
+test('clockAxis adatta la precisione al passo dell\'asse e lascia invariata clock', () => {
+  const base = Date.UTC(2026, 11, 20, 22, 0, 0);
+  assert.equal(fmt.clockAxis(base, 3600000), '22:00');
+  assert.equal(fmt.clockAxis(base + 30000, 3600000), '22:00:30');
+  assert.equal(fmt.clockAxis(base, 15000), '22:00:00');
+  assert.equal(fmt.clockAxis(base + 15000, 15000), '22:00:15');
+  assert.equal(fmt.clockAxis(base + 500, 500), '22:00:00,500');
+  assert.equal(fmt.clockAxis(base, 500), '22:00:00,000');
+
+  assert.equal(fmt.clock(base), '22:00:00');
+  assert.equal(fmt.clock(Date.UTC(2026, 11, 20, 22, 5, 3)), '22:05:03');
+  assert.equal(fmt.clock(Date.UTC(2026, 11, 20, 22, 5, 3, 40), true), '22:05:03,040');
+});

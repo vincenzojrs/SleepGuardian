@@ -3,7 +3,7 @@
 import {createPlot} from './plot.js';
 import {createGlasgowPlot,chosen} from './glasgow-plot.js';
 import {createNotes} from './notes.js';
-import {number,duration,clock,eventName,unitName,glasgowText,shiftText,sensorName,NAMES} from './format.js';
+import {number,duration,clock,dateTitle,dateLong,eventName,unitName,glasgowText,shiftText,sensorName,NAMES} from './format.js';
 import {offsetText,clockText,milliseconds} from './alignment.js';
 import {settingRows,rawRows} from './settings.js';
 import {COMPONENTS} from '../engine/glasgow.js';
@@ -93,7 +93,7 @@ export function createNight({archive,onClose,glasgow,onHide,onExclude,onAlign}){
   const chosen=nights.some(n=>n.key===key)?key:best;
   $('align-times').textContent=[`Orologio del ventilatore: dalle ${clock(start)} alle ${clock(end)}`,`fuso ${zone}`,shiftText(shift),offsetText(offset),
    nights.length?'':'con questo scarto nessuna notte si sovrappone'].filter(Boolean).join(' · ');
-  $('align-night').replaceChildren(...nights.map(n=>new Option(`${n.key} · in comune circa ${duration(n.overlapSeconds/3600)}`,n.key,n.key===chosen,n.key===chosen)));
+  $('align-night').replaceChildren(...nights.map(n=>new Option(`${dateLong(n.key)} · in comune circa ${duration(n.overlapSeconds/3600)}`,n.key,n.key===chosen,n.key===chosen)));
   $('align-confirm').disabled=!nights.length;
  }
  function correct(recording,name,from){
@@ -112,7 +112,7 @@ export function createNight({archive,onClose,glasgow,onHide,onExclude,onAlign}){
   if(signal.aborted)return;
   if(!found.nights.length)return void($('night-status').textContent='Con i tempi iniziali nessuna notte si sovrappone: non è cambiato nulla.');
   const target=found.nights.some(n=>n.key===key)?key:found.night;
-  if(confirm(`Ripristinare i tempi iniziali${target===key?'':` e spostare la registrazione alla notte del ${target}`}?`))apply(recording.id,{offset:0,night:target});
+  if(confirm(`Ripristinare i tempi iniziali${target===key?'':` e spostare la registrazione alla notte del ${dateLong(target)}`}?`))apply(recording.id,{offset:0,night:target});
  }
  // I comandi sull'orario di una registrazione, accanto a "Nascondi".
  function timing(li,recording,name){
@@ -133,7 +133,7 @@ export function createNight({archive,onClose,glasgow,onHide,onExclude,onAlign}){
  async function open(wanted,focus=true,keep=null){
   wipe();key=wanted;
   const {signal}=opening=new AbortController(),i=keys.indexOf(key);
-  $('night').hidden=false;$('night-title').textContent='Notte del '+key;if(focus)$('night-title').focus();
+  $('night').hidden=false;$('night-title').textContent=dateTitle(key);if(focus)$('night-title').focus();
   $('night-previous').disabled=i<=0;$('night-next').disabled=i===keys.length-1;
   $('night-status').textContent='Lettura della notte.';
   try{night=await ask(signal,'getNight',key);}
@@ -182,8 +182,8 @@ export function createNight({archive,onClose,glasgow,onHide,onExclude,onAlign}){
   $('sensor-list').replaceChildren(...night.sensors.map(recording=>{
    const {id,start,end,zone,shift,source,anchor,channels,events,warnings,offset,change,pauses={count:0,list:[]}}=recording,name=`${source.name} delle ${clock(start)}`;
    const origin=anchor.kind==='manual'?'ora inserita a mano':anchor.deviationMs?`le due ore del logger differiscono di ${number(anchor.deviationMs)} ms`:'';
-   const summary=channels.map(c=>`${c.name}: media ${number(c.summary.mean)} ${unitName(c.unit)}`+(c.summary.excluded?`, ${c.summary.excluded} campioni esclusi`:'')+(c.problemCount?`, ${c.problemCount} righe scartate o illeggibili`:''));
-   const more=pauses.count>pauses.list.length?`pause: ${pauses.count}, in elenco le prime ${pauses.list.length}`:'';
+   const summary=channels.map(c=>`${c.name}: media ${number(c.summary.mean)} ${unitName(c.unit)}`+(c.summary.excluded?`, ${number(c.summary.excluded)} campioni esclusi`:'')+(c.problemCount?`, ${number(c.problemCount)} righe scartate o illeggibili`:''));
+   const more=pauses.count>pauses.list.length?`pause: ${number(pauses.count)}, in elenco le prime ${number(pauses.list.length)}`:'';
    const li=item([source.name,`${clock(start)} - ${clock(end)}`,`fuso ${change?.zone??zone}`,shiftText(shift),offsetText(offset),clockText(change),origin,...summary,more,...warnings].filter(Boolean).join(' · ')+' ');
    timing(li,recording,name);
    li.append(button('Nascondi',`Nascondi ${name}`,()=>{if(confirm('Nascondere questa registrazione? Gli originali restano nell\'archivio.'))onHide(id);}));
@@ -242,7 +242,7 @@ export function createNight({archive,onClose,glasgow,onHide,onExclude,onAlign}){
   if(found.error)return 'Glasgow non calcolato. '+found.error;
   const warnings=found.warnings.map(glasgowText).join(' ');
   if(found.status!=='ok')return `Glasgow non disponibile: ${glasgowText(found.reason)} ${warnings}`.trim();
-  return `Glasgow ${number(found.overall)} su 9 · ${found.inspirations} inspirazioni · analizzate ${duration(found.seconds/3600)} di ${duration(night.usage)} di uso. ${warnings}`.trim();
+  return `Glasgow ${number(found.overall)} su 9 · ${number(found.inspirations)} inspirazioni · analizzate ${duration(found.seconds/3600)} di ${duration(night.usage)} di uso. ${warnings}`.trim();
  }
  function clearSettings(note){
   $('settings-note').textContent=note;$('raw-settings').hidden=true;
@@ -435,7 +435,7 @@ export function createNight({archive,onClose,glasgow,onHide,onExclude,onAlign}){
  $('night-close').onclick=close;
  // Senza segnali vale la notte intera, o il mezzogiorno del suo giorno.
  $('note-add').onclick=()=>{const noon=Date.parse(key+'T12:00:00Z'),start=view?.start??night.origin??noon;notes.add(start,view?.end??night.end??start);};
- $('night-exclude').onclick=()=>{if(confirm(`Escludere la notte del ${key}? Non comparirà più, nemmeno reimportando la scheda SD. I suoi dati restano nell'archivio e puoi ripristinarla da Impostazioni.`))onExclude(key);};
+ $('night-exclude').onclick=()=>{if(confirm(`Escludere la notte del ${dateLong(key)}? Non comparirà più, nemmeno reimportando la scheda SD. I suoi dati restano nell'archivio e puoi ripristinarla da Impostazioni.`))onExclude(key);};
  $('night-previous').onclick=()=>open(keys[keys.indexOf(key)-1]);
  $('night-next').onclick=()=>open(keys[keys.indexOf(key)+1]);
  $('align-offset').onchange=()=>{if(aligning)lookAlignment();};

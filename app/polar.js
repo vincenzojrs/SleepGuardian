@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Scelta di una registrazione Polar: anteprima, conferma della notte e import.
-import {clock,duration,shiftText,polarText} from './format.js';
+import {clock,duration,dateLong,shiftText,polarText} from './format.js';
 import {alignmentFields,offsetText,droppedText,changeText} from './alignment.js';
 
 const $=id=>document.getElementById(id);
@@ -28,10 +28,10 @@ export function createPolarImport({run,status,busy,done,failed}){
   }catch(e){if(mine===turn)status(polarText(e.message));return;}
   const {start,end,shift,change,offset,dropped,known,night,nights}=found,open=change&&!change.choice;
   $('polar-times').textContent=[`Orologio del ventilatore: dalle ${clock(start)} alle ${clock(end)}`,shiftText(shift),offsetText(offset),droppedText(dropped),
-   open?changeText(change):'',known?`già collegata alla notte del ${known.night}: si aggiorna`:''].filter(Boolean).join(' · ');
+   open?changeText(change):'',known?`già collegata alla notte del ${dateLong(known.night)}: si aggiorna`:''].filter(Boolean).join(' · ');
   fields.show(found);
   const chosen=nights.some(n=>n.key===known?.night)?known.night:night;
-  $('polar-night').replaceChildren(...nights.length?nights.map(n=>new Option(`${n.key} · in comune circa ${duration(n.overlapSeconds/3600)}`,n.key,n.key===chosen,n.key===chosen))
+  $('polar-night').replaceChildren(...nights.length?nights.map(n=>new Option(`${dateLong(n.key)} · in comune circa ${duration(n.overlapSeconds/3600)}`,n.key,n.key===chosen,n.key===chosen))
    :[new Option('nessuna notte si sovrappone','')]);
   $('polar-confirm').disabled=!nights.length||!!open;status('');
  }
@@ -50,7 +50,7 @@ export function createPolarImport({run,status,busy,done,failed}){
    await ask('importPolar',{...asked,zone,night},({done,total})=>status(`Import Polar: file ${done+1} di ${total}. Tieni aperta la pagina.`));
    try{localStorage.setItem(ZONE,zone);}catch{}
    close();
-   await done(`Registrazione Polar collegata alla notte del ${night}.`);
+   await done(`Registrazione Polar collegata alla notte del ${dateLong(night)}.`);
   }catch(e){lock(false);failed(polarText(e.message));}
  };
  return {disabled(value){for(const input of inputs)input.disabled=value;}};

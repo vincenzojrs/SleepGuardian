@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Riquadro della migrazione dalla v1: cartella sincronizzata o file di backup, anteprima, conferma. Solo su un archivio vuoto (ADR 0008).
 import {button} from './keys.js';
+import {number,dateLong} from './format.js';
 
 const $=id=>document.getElementById(id);
 // Un archivio di prova per volta, in una sola scheda. Contiene dati sanitari: se è rimasto, si toglie.
@@ -10,18 +11,18 @@ const PHASES={records:'Lettura dei dati della v1',blobs:'Controllo dei file',imp
 
 function lines(report){
  const {unverified,nights,originals,notes,attachments,polar,sensors,excluded,sleep,unconverted,differences,compared}=report;
- const value=v=>v===null?'assente':v.toLocaleString('it-IT',{maximumFractionDigits:3});
+ const value=v=>v===null?'assente':number(v,3);
  return [
   ...(unverified?[['Questo backup del browser non ha un\'impronta: si controllano gli originali della scheda, non note e registrazioni. Verifica che non manchi niente.','warning']]:[]),
-  [nights.length?`Notti: ${nights.length}, dal ${nights[0]} al ${nights.at(-1)}.`:'Notti: nessuna.'],
-  [`File originali della scheda: ${originals}.`],
-  [`Note: ${notes}, con ${attachments} allegati.`],
-  [`Registrazioni Polar: ${polar}. Canali di altri sensori: ${sensors}.`],
-  [excluded.length?`Notti cancellate nella v1, che restano escluse: ${excluded.join(', ')}.`:'Nessuna notte cancellata nella v1.'],
-  ...(sleep?[[`Risultati della stima del sonno: ${sleep}, conservati nell'archivio e non mostrati.`]]:[]),
+  [nights.length?`Notti: ${number(nights.length)}, dal ${dateLong(nights[0])} al ${dateLong(nights.at(-1))}.`:'Notti: nessuna.'],
+  [`File originali della scheda: ${number(originals)}.`],
+  [`Note: ${number(notes)}, con ${number(attachments)} allegati.`],
+  [`Registrazioni Polar: ${number(polar)}. Canali di altri sensori: ${number(sensors)}.`],
+  [excluded.length?`Notti cancellate nella v1, che restano escluse: ${excluded.map(dateLong).join(', ')}.`:'Nessuna notte cancellata nella v1.'],
+  ...(sleep?[[`Risultati della stima del sonno: ${number(sleep)}, conservati nell'archivio e non mostrati.`]]:[]),
   ...unconverted.map(u=>[`Non convertito, resta conservato nell'archivio: ${u.what}. ${u.message}`,'warning']),
-  [compared?`Notti confrontate con Glasgow e medie salvate dalla v1: ${compared}.`:'La v1 non aveva Glasgow o medie salvate: nessun confronto.'],
-  ...differences.map(d=>[d.v1===null?`La notte del ${d.night}, presente nella v1, non c'è.`:`Diverso dalla v1, notte del ${d.night}: ${d.what} era ${value(d.v1)}, ora ${value(d.now)}.`,'warning']),
+  [compared?`Notti confrontate con Glasgow e medie salvate dalla v1: ${number(compared)}.`:'La v1 non aveva Glasgow o medie salvate: nessun confronto.'],
+  ...differences.map(d=>[d.v1===null?`La notte del ${dateLong(d.night)}, presente nella v1, non c'è.`:`Diverso dalla v1, notte del ${dateLong(d.night)}: ${d.what} era ${value(d.v1)}, ora ${value(d.now)}.`,'warning']),
  ];
 }
 

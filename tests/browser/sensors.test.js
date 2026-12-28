@@ -244,7 +244,7 @@ both('lo scarto si vede nell\'anteprima, si corregge dalla notte senza perdere l
   await page.locator('#align-confirm:enabled').waitFor();
   assert.equal(await page.locator('#align-night').inputValue(), '2026-12-21');
   await page.locator('#align-confirm').click();
-  await status(page, /nella notte del 2026-12-21/);
+  await status(page, /nella notte del 21 dicembre 2026/);
   await settle(page);
   assert.equal(await page.locator('#night-sensors').isVisible(), false);
 });

@@ -125,8 +125,8 @@ for (const scale of [1, 2]) both(`dalla barra al flusso, poi fino ai campioni, a
   assert.equal(await page.locator('#view-recap').isVisible(), false);
   assert.equal(await page.locator('#nights-list').isVisible(), false);
   assert.equal(await page.evaluate(() => document.activeElement.id), 'night-title');
-  assert.equal(await text(page, 'night-title'), 'Notte del 2026-12-20');
-  assert.equal(await text(page, 'night-summary'), '3 h 00 min di uso · 3 tratti · dalle 22:00:00 alle 01:30:00, ora dell\'apparecchio');
+  assert.equal(await text(page, 'night-title'), 'Domenica 20 dicembre 2026');
+  assert.equal(await text(page, 'night-summary'), '3 h 00 di uso · 3 tratti · dalle 22:00:00 alle 01:30:00, ora dell\'apparecchio');
   assert.equal(await text(page, 'range'), '22:00:00 - 01:30:00');
   assert.deepEqual(await signals(page), DEFAULTS);
   // Canvas largo quanto la vista, con i pixel dello schermo.
@@ -268,9 +268,9 @@ both('cambiando notte i grafici si svuotano e la risposta di prima non entra', a
   await page.locator('#span').selectOption('3600');
   await settle(page);
   await page.locator('#night-next').click();
-  await page.waitForFunction(() => /0 h 10 min/.test(document.getElementById('night-summary').textContent));
+  await page.waitForFunction(() => /0 h 10/.test(document.getElementById('night-summary').textContent));
   await settle(page);
-  assert.equal(await text(page, 'night-title'), 'Notte del 2026-12-21');
+  assert.equal(await text(page, 'night-title'), 'Lunedì 21 dicembre 2026');
   const cancelled = await page.evaluate(() => window.posted.filter(m => m.cancel).map(m => window.posted.find(p => p.id === m.cancel).method));
   assert.ok(cancelled.includes('getSignalWindow'));
   const drawn = await page.evaluate(() => window.draws);
@@ -290,11 +290,11 @@ both('cambiando notte i grafici si svuotano e la risposta di prima non entra', a
   await settle(page);
   assert.equal(await page.locator('#night-body').isVisible(), false);
   await page.locator('#night-previous').click();
-  await page.waitForFunction(() => /4 h 00 min/.test(document.getElementById('night-summary').textContent));
+  await page.waitForFunction(() => /4 h 00/.test(document.getElementById('night-summary').textContent));
   await page.evaluate(() => { window.held.splice(0).forEach(f => f()); });
   await settle(page);
-  assert.equal(await text(page, 'night-title'), 'Notte del 2026-12-19');
-  assert.equal(await text(page, 'night-summary'), '4 h 00 min di uso');
+  assert.equal(await text(page, 'night-title'), 'Sabato 19 dicembre 2026');
+  assert.equal(await text(page, 'night-summary'), '4 h 00 di uso');
   assert.match(await text(page, 'night-status'), /solo il riepilogo/);
   assert.equal(await page.locator('#night-body').isVisible(), false);
   await page.locator('#night-close').click();
@@ -376,7 +376,7 @@ test('se il server si ferma si dice, e quando torna la notte si apre', async () 
     await page.waitForFunction(() => /non risponde/.test(document.getElementById('night-status').textContent));
     await env.context.unroute('**/api/**');
     await page.locator('#night-previous').click();
-    await page.waitForFunction(() => /3 h 00 min/.test(document.getElementById('night-summary').textContent));
+    await page.waitForFunction(() => /3 h 00/.test(document.getElementById('night-summary').textContent));
   });
 });
 
@@ -390,7 +390,7 @@ both('dopo un import la notte aperta si rilegge', async page => {
   try {
     await page.locator('#folder').setInputFiles(card);
     await page.waitForFunction(() => /aggiornate 1/.test(document.getElementById('status').textContent));
-    await page.waitForFunction(() => /0 h 20 min/.test(document.getElementById('night-summary').textContent));
+    await page.waitForFunction(() => /0 h 20/.test(document.getElementById('night-summary').textContent));
     await settle(page);
     assert.equal(await text(page, 'range'), '22:00:00 - 22:20:00');
     assert.match((await hover(page, 'Press.2s', 0.5))['Press.2s'], / · IPAP 11 cmH2O · EPAP 4 cmH2O$/);
@@ -501,7 +501,7 @@ test('senza EPAP la pressione resta sola, e l\'EPAP ha anche il suo grafico', as
     assert.equal(await page.locator('.legend').count(), 0);
     assert.match((await hover(page, 'Press.2s', 0.5))['Press.2s'], /^\S+ · 9 cmH2O$/);
     await page.locator('#night-previous').click();
-    await page.waitForFunction(() => /2026-12-21/.test(document.getElementById('night-title').textContent) && document.querySelector('.legend'));
+    await page.waitForFunction(() => /21 dicembre 2026/.test(document.getElementById('night-title').textContent) && document.querySelector('.legend'));
     await page.locator('#signals input[value="EprPress.2s"]').check();
     await settle(page);
     near(await curve(page, 'EprPress.2s', 0.5), [80, 80], 'EPAP da sola');
@@ -581,7 +581,7 @@ both('statistiche della notte intera, con gli zeri esclusi solo a richiesta', as
   assert.deepEqual(await table(), whole);
   // Il solo riepilogo non ha statistiche.
   await page.locator('#night-previous').click();
-  await page.waitForFunction(() => /4 h 00 min/.test(document.getElementById('night-summary').textContent));
+  await page.waitForFunction(() => /4 h 00/.test(document.getElementById('night-summary').textContent));
   assert.equal(await page.locator('#night-stats').isVisible(), false);
 });
 
@@ -623,7 +623,7 @@ both('una notte Philips: intervalli, eventi, statistiche e impostazioni', async 
   await page.locator('#open-night').click();
   await page.waitForFunction(() => document.getElementById('night-summary').textContent);
   await settle(page);
-  assert.equal(await text(page, 'night-summary'), '0 h 04 min di uso · 2 tratti · dalle 22:00:00 alle 23:02:00, ora dell\'apparecchio');
+  assert.equal(await text(page, 'night-summary'), '0 h 04 di uso · 2 tratti · dalle 22:00:00 alle 23:02:00, ora dell\'apparecchio');
   assert.deepEqual(await signals(page), ['PRS1.Flow', 'PRS1.Pressure', 'PRS1.TotalLeak']);
   assert.equal(await text(page, 'events-note'), 'Elenco incompleto: mancano gli eventi di una parte della notte.');
   assert.deepEqual(await page.locator('#events button').allTextContents(), ['22:00:23 · Apnea ostruttiva', '22:01:27 · Ipopnea', '22:01:40 · Respiro periodico · 8 s']);
@@ -678,14 +678,14 @@ test('Philips: la sessione senza riepilogo è segnalata e i suoi eventi si raggi
   }, {files: philipsCard({more: [['0000002B', '002', philipsEvents(later)], ['00000001', '005', flow(60, {start: later.start - 90000, id: 1})]]})});
 });
 
-const itNumber = v => v.toLocaleString('it-IT', {maximumFractionDigits: 2});
+const itNumber = v => v.toLocaleString('it-IT', {useGrouping: 'always', maximumFractionDigits: 2});
 const glasgowDone = page => page.waitForFunction(() => document.getElementById('glasgow-status').textContent === '');
 
 both('la notte mostra il totale, le nove componenti e quanto è stato analizzato', async page => {
   await glasgowDone(page);
   await openNight(page, '2026-12-21');
   const row = expected(brp(21, 1));
-  assert.match(await text(page, 'glasgow-note'), new RegExp(`^Glasgow ${itNumber(row.overall)} su 9 · ${row.inspirations} inspirazioni · analizzate 0 h 05 min di 0 h 05 min di uso\\.`));
+  assert.match(await text(page, 'glasgow-note'), new RegExp(`^Glasgow ${itNumber(row.overall)} su 9 · ${itNumber(row.inspirations)} inspirazioni · analizzate 0 h 05 di 0 h 05 di uso\\.`));
   assert.deepEqual(await rows(page, 'glasgow'), Object.values(row.components).map((v, i) => [
     ['Skew', 'Spike', 'Flat Top', 'Top Heavy', 'Multi Peak', 'No Pause', 'Inspir Rate', 'Multi Breath', 'Variable Amp'][i], itNumber(v)]));
   // Una notte di solo PLD non ha flusso.
@@ -723,7 +723,7 @@ test('i numeri di Glasgow compaiono nella notte aperta quando arrivano, mai quel
     await glasgowDone(page);
     assert.ok((await text(page, 'glasgow-note')).startsWith(`Glasgow ${itNumber(expected(brp(21, 1)).overall)} su 9`));
     await page.locator('#night-previous').click();
-    await page.waitForFunction(() => document.getElementById('night-title').textContent.endsWith('2026-12-20') && document.getElementById('night-summary').textContent);
+    await page.waitForFunction(() => document.getElementById('night-title').textContent.endsWith('20 dicembre 2026') && document.getElementById('night-summary').textContent);
     assert.ok((await text(page, 'glasgow-note')).startsWith(`Glasgow ${itNumber(expected(brp(20)).overall)} su 9`));
   } finally { await env.close(); }
 });
@@ -870,7 +870,7 @@ both('le statistiche per respiro sono della notte intera, anche con il grafico n
   assert.deepEqual(await rows(page, 'glasgow-breaths'), [['Difetti per inspirazione', '3', '3', '3', '3', '3']]);
   // Una notte di solo PLD non le ha.
   await page.locator('#night-previous').click();
-  await page.waitForFunction(() => /0 h 10 min/.test(document.getElementById('night-summary').textContent));
+  await page.waitForFunction(() => /0 h 10/.test(document.getElementById('night-summary').textContent));
   await settle(page);
   assert.equal(await page.locator('#glasgow-breaths').isVisible(), false);
   assert.equal(await text(page, 'glasgow-breaths-note'), '');
@@ -1029,7 +1029,7 @@ both('la fascia si collega dalla pagina, si vede nella notte e si nasconde', asy
 
   await openNight(page, '2026-12-20');
   assert.deepEqual(await signals(page), [...DEFAULTS, 'polar:ecg', 'polar:hr', 'polar:rr', 'polar:hrv']);
-  assert.match(await page.locator('#polar-list li').textContent(), /^22:00:00 - 22:09:00 · fuso Europe\/Rome · .*FC media 60 bpm · RMSSD media 32 ms · in comune con il ventilatore circa 0 h 09 min Correggi l\'orario Nascondi$/);
+  assert.match(await page.locator('#polar-list li').textContent(), /^22:00:00 - 22:09:00 · fuso Europe\/Rome · .*FC media 60 bpm · RMSSD media 32 ms · in comune con il ventilatore circa 0 h 09 Correggi l\'orario Nascondi$/);
   // Notte intera: l'ECG non si legge e lo dice, il battito c'è.
   assert.ok(await curve(page, 'polar:hr', 0.02));
   // Appena prima dell'avviso scritto nel grafico, che è grigio come la curva.
@@ -1123,7 +1123,7 @@ test('una finestra ECG in ritardo non compare sulla notte scelta dopo', async ()
     await page.locator('#span').selectOption('120');
     await page.waitForFunction(() => window.held.length);
     await page.locator('#night-next').click();
-    await page.waitForFunction(() => document.getElementById('night-title').textContent.endsWith('2026-12-21') && document.getElementById('night-summary').textContent);
+    await page.waitForFunction(() => document.getElementById('night-title').textContent.endsWith('21 dicembre 2026') && document.getElementById('night-summary').textContent);
     await page.evaluate(() => { window.hold = null; window.held.splice(0).forEach(run => run()); });
     await settle(page);
     assert.deepEqual(await signals(page), ['Press.2s', 'Leak.2s', 'FlowLim.2s']);

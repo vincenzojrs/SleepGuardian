@@ -278,7 +278,7 @@ for (const [name, backend] of Object.entries(BACKENDS)) {
       await panel.waitFor();
       await page.locator('#migrate-folder').setInputFiles(published.compressed);
       await confirm.waitFor();
-      assert.match(await page.locator('#migrate-report').innerText(), /Notti: 2, dal 2026-12-20 al 2026-12-22\.[\s\S]*Note: 3, con 5 allegati\./);
+      assert.match(await page.locator('#migrate-report').innerText(), /Notti: 2, dal 20 dicembre 2026 al 22 dicembre 2026\.[\s\S]*Note: 3, con 5 allegati\./);
       await panel.getByRole('button', {name: 'Annulla'}).click();
       await page.getByText('Annullato: niente è cambiato.').first().waitFor();
       assert.equal((await env.dump(page)).sources.length, 0);
