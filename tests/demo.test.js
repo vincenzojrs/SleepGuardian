@@ -53,3 +53,14 @@ test('stessi byte a ogni esecuzione, anche per Polar e sensore', () => {
   };
   assert.deepEqual(make(), make());
 });
+
+test('le medie per notte cambiano anche fuori dal periodo peggiore', () => {
+  const card = demoCard({seconds: 7200}), means = {};
+  for (const key of card.keys.filter(k => !card.worse.includes(k)).slice(-10))
+    for (const [label, {segments}] of Object.entries(night(card.files(key))[0].channels)) {
+      const values = segments.flatMap(s => [...s.values]);
+      (means[label] ??= []).push(values.reduce((a, b) => a + b) / values.length);
+    }
+  for (const label of ['Leak.2s', 'RespRate.2s', 'Snore.2s', 'FlowLim.2s'])
+    assert.ok(Math.max(...means[label]) > 1.08 * Math.min(...means[label]), label);
+});

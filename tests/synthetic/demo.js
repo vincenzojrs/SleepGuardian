@@ -37,7 +37,7 @@ function segments(key, seconds) {
 
 // Onda lenta intorno a base, diversa per notte e segnale.
 const slow = (n, k, i, base, swing, period) =>
-  base + swing * Math.sin(2 * Math.PI * (i / period + random(n, k))) + swing / 4 * Math.sin(i / 7 + k);
+  base + swing * (random(n, k + 30) - 0.5 + Math.sin(2 * Math.PI * (i / period + random(n, k)))) + swing / 4 * Math.sin(i / 7 + k);
 
 function therapy(kind, key, {start, seconds}) {
   const n = ago(key), bad = worseNight(key) ? 1 : 0, press = 7 + 2 * random(n, 3) + bad;
