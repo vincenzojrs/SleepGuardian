@@ -79,3 +79,18 @@ test('clockAxis adatta la precisione al passo dell\'asse e lascia invariata cloc
   assert.equal(fmt.clock(Date.UTC(2026, 11, 20, 22, 5, 3)), '22:05:03');
   assert.equal(fmt.clock(Date.UTC(2026, 11, 20, 22, 5, 3, 40), true), '22:05:03,040');
 });
+
+test('davanti a 8 e 11 la preposizione si apostrofa', () => {
+  assert.equal(fmt.datePrep('del', '2026-12-08'), "dell'8 dicembre 2026");
+  assert.equal(fmt.datePrep('dal', '2026-12-11'), "dall'11 dicembre 2026");
+  assert.equal(fmt.datePrep('al', '2026-12-08'), "all'8 dicembre 2026");
+  assert.equal(fmt.datePrep('del', '2026-12-18'), 'del 18 dicembre 2026');
+  assert.equal(fmt.datePrep('al', '2026-12-01'), 'al 1 dicembre 2026');
+});
+
+test('i campi grezzi non perdono i decimali negli elenchi', async () => {
+  const {rawRows} = await import('../app/settings.js');
+  const text = values => JSON.stringify(rawRows({vendor: 'ResMed', summary: {X: values}}));
+  assert.match(text([10.55, 1000.25, 0.5]), /10,55, 1\.000,25, 0,5/);
+  assert.doesNotThrow(() => text(Array.from({length: 200}, () => 1.5)));
+});

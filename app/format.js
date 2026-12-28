@@ -25,6 +25,11 @@ export function dateTitle(key){
  return text[0].toUpperCase()+text.slice(1);
 }
 export function dateLong(key){const ms=dayUtc(key);return ms===null?String(key):DAY_LONG.format(ms);}
+// "dell'8", "all'11": davanti a otto e undici la preposizione si apostrofa.
+export function datePrep(prep,key){
+ const day=Number(String(key).slice(8));
+ return (day===8||day===11?{del:"dell'",dal:"dall'",al:"all'"}[prep]:prep+' ')+dateLong(key);
+}
 export function dateShort(key,withYear=false){const ms=dayUtc(key);return ms===null?String(key):(withYear?DAY_SHORT_YEAR:DAY_SHORT).format(ms).replace(/\./g,'');}
 export const NAMES={'Flow.40ms':'Flusso','Press.40ms':'Pressione ad alta risoluzione','MaskPress.2s':'Pressione in maschera','Press.2s':'Pressione IPAP','EprPress.2s':'Pressione EPAP','Leak.2s':'Perdite','RespRate.2s':'Frequenza respiratoria','TidVol.2s':'Volume corrente','MinVent.2s':'Ventilazione al minuto','TgtVent.2s':'Ventilazione obiettivo','Snore.2s':'Russamento','FlowLim.2s':'Limitazione di flusso',
  'PRS1.Flow':'Flusso','PRS1.Pressure':'Pressione impostata','PRS1.EPAP':'EPAP impostata','PRS1.IPAP':'IPAP impostata','PRS1.MaskPressure':'Pressione in maschera','PRS1.TotalLeak':'Perdite totali, sfiato compreso','PRS1.SnoreCount':'Russamenti','PRS1.FlexPressure':'Pressione Flex media','PRS1.AveragePressure':'Pressione media',

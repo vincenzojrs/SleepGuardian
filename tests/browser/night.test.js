@@ -206,6 +206,14 @@ test('zoom: trascinare, spostare, frecce, annulla, Esc ed eventi', async () => {
   });
 });
 
+both('con una notte aperta non si scorre di lato, anche a 390 px e al buio', async page => {
+  await openNight(page, '2026-12-20');
+  await page.emulateMedia({colorScheme: 'dark'});
+  await page.setViewportSize({width: 390, height: 800});
+  await settle(page);
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390);
+});
+
 both('ogni evento ha il simbolo del suo tipo, nell\'elenco e sul grafico', async page => {
   await openNight(page, '2026-12-20');
   const shapes = await page.locator('#events button').evaluateAll(list => list.map(b => {

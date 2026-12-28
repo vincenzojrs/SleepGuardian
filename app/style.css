@@ -20,7 +20,7 @@ body { margin: 0; min-height: 100vh; }
 .view, #night, #night-body { gap: var(--spazio-4); }
 /* Vuoto resta annunciabile, senza occupare spazio. */
 #status:empty, #note-error:empty { position: absolute; padding: 0; border: 0; background: none; }
-footer { max-width: var(--larghezza-pagina); margin: 0 auto; padding: var(--spazio-7) var(--spazio-5) var(--spazio-9); font-size: 14px; color: var(--testo-secondario); }
+footer { overflow-wrap: anywhere; max-width: var(--larghezza-pagina); margin: 0 auto; padding: var(--spazio-7) var(--spazio-5) var(--spazio-9); font-size: 14px; color: var(--testo-secondario); }
 h1, h2, h3, p { margin: 0; }
 h3 { font-size: 16px; font-weight: 600; }
 .ap-scheda { min-width: 0; margin: 0; }
@@ -35,6 +35,8 @@ details details > summary { font-size: 16px; }
 ::file-selector-button { min-height: var(--spazio-8); margin-right: var(--spazio-3); padding: 0 var(--spazio-4); border: 1px solid var(--bordo-comando); border-radius: var(--raggio-pillola); background: var(--superficie); color: var(--testo); font: inherit; cursor: pointer; }
 /* Campi senza un'etichetta propria, come quelli nella tabella dei canali. */
 input, select, textarea { min-height: var(--spazio-8); padding: 0 var(--spazio-3); border: 1px solid var(--bordo-campo); border-radius: var(--raggio-scheda); background: var(--superficie); color: var(--testo); font: inherit; max-width: 100%; }
+input:disabled, select:disabled { color: var(--testo-secondario); }
+input:disabled::file-selector-button { background: var(--filetto); border-color: var(--filetto); color: var(--testo-secondario); cursor: default; }
 input[type="file"] { padding: 0; border: 0; border-radius: var(--raggio-pillola); background: none; font-size: 14px; color: var(--testo-secondario); }
 input[type="checkbox"] { width: 18px; height: 18px; min-height: 0; margin: 0; accent-color: var(--accento); }
 
@@ -66,6 +68,7 @@ td { white-space: nowrap; }
 ul.ap-avviso { padding-left: 32px; }
 
 /* Grafici */
+.event-symbol { flex: none; margin-right: var(--spazio-2); vertical-align: baseline; }
 .swatch { display: inline-block; flex: none; width: 0.8em; height: 0.8em; background: hsl(calc(var(--i) * 137.508 + 210) var(--series)); }
 /* Le prime due metriche, quelle scelte all'inizio, stanno nella palette. */
 #metrics label:nth-child(1) .swatch { background: var(--accento); }
@@ -109,4 +112,3 @@ ul.ap-avviso { padding-left: 32px; }
 @media (max-width: 640px) {
   footer { padding-left: var(--spazio-4); padding-right: var(--spazio-4); }
 }
-.event-symbol { flex: none; margin-right: var(--spazio-2); vertical-align: baseline; }

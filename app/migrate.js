@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Riquadro della migrazione dalla v1: cartella sincronizzata o file di backup, anteprima, conferma. Solo su un archivio vuoto (ADR 0008).
 import {button} from './keys.js';
-import {number,dateLong} from './format.js';
+import {number,dateLong,datePrep} from './format.js';
 
 const $=id=>document.getElementById(id);
 // Un archivio di prova per volta, in una sola scheda. Contiene dati sanitari: se è rimasto, si toglie.
@@ -14,7 +14,7 @@ function lines(report){
  const value=v=>v===null?'assente':number(v,3);
  return [
   ...(unverified?[['Questo backup del browser non ha un\'impronta: si controllano gli originali della scheda, non note e registrazioni. Verifica che non manchi niente.','warning']]:[]),
-  [nights.length?`Notti: ${number(nights.length)}, dal ${dateLong(nights[0])} al ${dateLong(nights.at(-1))}.`:'Notti: nessuna.'],
+  [nights.length?`Notti: ${number(nights.length)}, ${datePrep('dal',nights[0])} ${datePrep('al',nights.at(-1))}.`:'Notti: nessuna.'],
   [`File originali della scheda: ${number(originals)}.`],
   [`Note: ${number(notes)}, con ${number(attachments)} allegati.`],
   [`Registrazioni Polar: ${number(polar)}. Canali di altri sensori: ${number(sensors)}.`],
@@ -22,7 +22,7 @@ function lines(report){
   ...(sleep?[[`Risultati della stima del sonno: ${number(sleep)}, conservati nell'archivio e non mostrati.`]]:[]),
   ...unconverted.map(u=>[`Non convertito, resta conservato nell'archivio: ${u.what}. ${u.message}`,'warning']),
   [compared?`Notti confrontate con Glasgow e medie salvate dalla v1: ${number(compared)}.`:'La v1 non aveva Glasgow o medie salvate: nessun confronto.'],
-  ...differences.map(d=>[d.v1===null?`La notte del ${dateLong(d.night)}, presente nella v1, non c'è.`:`Diverso dalla v1, notte del ${dateLong(d.night)}: ${d.what} era ${value(d.v1)}, ora ${value(d.now)}.`,'warning']),
+  ...differences.map(d=>[d.v1===null?`La notte ${datePrep('del',d.night)}, presente nella v1, non c'è.`:`Diverso dalla v1, notte ${datePrep('del',d.night)}: ${d.what} era ${value(d.v1)}, ora ${value(d.now)}.`,'warning']),
  ];
 }
 
@@ -48,7 +48,7 @@ export async function createMigratePanel({archive,busy,done,failed}){
  const call=message=>new Promise((resolve,reject)=>{
   worker.onerror=e=>reject(Error(e.message||'Operazione non avviata.'));
   worker.onmessage=({data:{progress,result,error}})=>{
-   if(progress)say(`${PHASES[progress.phase]}${progress.total?`: ${progress.done+1} di ${progress.total}`:''}. Tieni aperta la pagina.`);
+   if(progress)say(`${PHASES[progress.phase]}${progress.total?`: ${number(progress.done+1)} di ${number(progress.total)}`:''}. Tieni aperta la pagina.`);
    else if(result)resolve(result);else reject(Object.assign(Error(error.message),error));
   };
   worker.postMessage(message);

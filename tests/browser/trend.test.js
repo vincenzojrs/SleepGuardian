@@ -208,7 +208,7 @@ test('il riquadro riassume le ultime 7 notti in archivio, qualunque siano i filt
     night(keyOf(11), 8, {events: {apnea: 4, hypopnea: 4}, channels: flow(0.1)}), night(keyOf(12), 0.5),
     night(keyOf(13), 100, {events: {apnea: 900, hypopnea: 0}, channels: flow(9)}), night(keyOf(14), 100)];
   await withCatalog(nights, async page => {
-    const expected = ['Ultime 7 notti in archivio, dal 8 dicembre 2026 al 20 dicembre 2026',
+    const expected = ['Ultime 7 notti in archivio, dall\'8 dicembre 2026 al 20 dicembre 2026',
       ['Apnee e ipopnee per ora d\'uso', '1', 'su 4 notti di 7. Non è un AHI clinico.'],
       ['Limitazione di flusso media', '0,2', 'su 2 notti di 7'],
       ['Uso medio', '3 h 30', 'su 7 notti di 7'],

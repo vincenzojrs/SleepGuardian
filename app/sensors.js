@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Dati di un sensore esterno: anteprima, mappatura di colonne e unità, conferma dei canali e import.
-import {clock,duration,number,dateLong,shiftText} from './format.js';
+import {clock,duration,number,dateLong,datePrep,shiftText} from './format.js';
 import {alignmentFields,offsetText,droppedText,changeText} from './alignment.js';
 
 const $=id=>document.getElementById(id);
@@ -70,7 +70,7 @@ export function createSensorImport({run,status,busy,done,failed}){
    anchor.deviationMs?`le due ore del logger differiscono di ${number(anchor.deviationMs)} ms: vale la prima`:'',
    events?`eventi: ${number(events)}`:'',
    pauses.count?`pause: ${number(pauses.count)}`:'',
-   known?`già collegata alla notte del ${dateLong(known.night)}: si aggiorna`:''].filter(Boolean).join(' · ');
+   known?`già collegata alla notte ${datePrep('del',known.night)}: si aggiorna`:''].filter(Boolean).join(' · ');
   fields.show(found);
   $('sensor-warnings').replaceChildren(...warnings.map(item));
   show('sensor-zone',!manual);show('sensor-start',manual);show('sensor-rate',kind!=='manifest');show('sensor-time',kind==='plain');show('sensor-unit',kind==='plain');
@@ -97,9 +97,9 @@ export function createSensorImport({run,status,busy,done,failed}){
   const night=$('sensor-night').value,chosen={...options(),night,channels:selected()};
   busy();lock(true);
   try{
-   await ask('importSensor',chosen,({done,total})=>status(`Import del sensore: file ${done+1} di ${total}. Tieni aperta la pagina.`));
+   await ask('importSensor',chosen,({done,total})=>status(`Import del sensore: file ${number(done+1)} di ${number(total)}. Tieni aperta la pagina.`));
    close();
-   await done(`Dati del sensore collegati alla notte del ${dateLong(night)}.`);
+   await done(`Dati del sensore collegati alla notte ${datePrep('del',night)}.`);
   }catch(e){lock(false);failed(e.message);}
  };
  return {disabled(value){for(const input of inputs)input.disabled=value;}};

@@ -17,6 +17,11 @@ export function niceScale(lo,hi,maxTicks=5){
 }
 
 const TIME_STEPS=[50,100,200,500,1000,2000,5000,10000,15000,30000,60000,120000,300000,600000,900000,1800000,3600000,7200000,10800000,21600000];
+// Con i millesimi le etichette sono lunghe: se ne mettono quante ne stanno.
+export function timeAxis(start,end,width){
+ const most=width<400?3:6,found=niceTimeTicks(start,end,most);
+ return found.step<1000?niceTimeTicks(start,end,Math.max(2,Math.min(most,Math.floor(width/110)))):found;
+}
 export function niceTimeTicks(start,end,maxTicks=6){
  const count=step=>Math.floor(end/step)-Math.ceil(start/step)+1;
  const step=TIME_STEPS.find(s=>count(s)<=maxTicks)??TIME_STEPS.at(-1);

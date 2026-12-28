@@ -109,7 +109,7 @@ export async function createFolderPanel({archive,busy,done,failed}){
  async function work(action,args,text){
   busy();clear();say('In corso: tieni aperta la pagina.');
   try{
-   result=await call(action,args,({done,total})=>say(`Caricamento: file ${done+1} di ${total}. Tieni aperta la pagina.`));
+   result=await call(action,args,({done,total})=>say(`Caricamento: file ${number(done+1)} di ${number(total)}. Tieni aperta la pagina.`));
    if(result.published)last=when(new Date().toISOString());
    info=await archive.folder.info();
    // load non dice lo stato: lo si rilegge.

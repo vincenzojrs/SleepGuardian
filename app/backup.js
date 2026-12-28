@@ -121,7 +121,7 @@ export async function createBackupPanel({archive,busy,done,failed}){
    return await new Promise((resolve,reject)=>{
     mine.onerror=e=>reject(Error(e.message||'Operazione non avviata.'));
     mine.onmessage=({data:{progress,result,error}})=>{
-     if(progress)say(`${text} File ${progress.done+1} di ${progress.total}. Tieni aperta la pagina.`);
+     if(progress)say(`${text} File ${number(progress.done+1)} di ${number(progress.total)}. Tieni aperta la pagina.`);
      else if(result)resolve(result);else reject(Object.assign(Error(error.message),error));
     };
     mine.postMessage(message);

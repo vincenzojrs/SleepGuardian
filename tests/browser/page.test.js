@@ -478,5 +478,8 @@ test('componenti comuni: selettore da tastiera, pulsanti a icona, schede mai ann
     }
     await page.setViewportSize({width: 390, height: 800});
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= 390));
+    // Un campo file disattivato si distingue.
+    const look = () => page.locator('#migrate-folder').evaluate(e => { const s = getComputedStyle(e, '::file-selector-button'); e.disabled = !e.disabled; return s.backgroundColor + s.cursor; });
+    assert.notEqual(await look(), await look());
   } finally { await env.close(); }
 });

@@ -11,7 +11,7 @@ import {createFolderPanel} from './folder.js';
 import {createBackupPanel} from './backup.js';
 import {createMigratePanel} from './migrate.js';
 import {createViews} from './views.js';
-import {number,duration,dateLong,unitName} from './format.js';
+import {number,duration,dateLong,datePrep,unitName} from './format.js';
 
 const $=id=>document.getElementById(id);
 const status=text=>$('status').textContent=text;
@@ -97,16 +97,16 @@ async function main(){
  const refocus=()=>($('excluded').querySelector('button')??$('import')).focus();
  onHide=id=>write(()=>archive.hidePolar(id),'Registrazione nascosta. Per ricollegarla importala di nuovo.');
  onAlign=(id,options)=>write(()=>archive.alignRecording(id,options),
-  options.offset?`Scarto salvato: la registrazione è nella notte del ${dateLong(options.night)}.`:`Tempi iniziali ripristinati: la registrazione è nella notte del ${dateLong(options.night)}.`);
+  options.offset?`Scarto salvato: la registrazione è nella notte ${datePrep('del',options.night)}.`:`Tempi iniziali ripristinati: la registrazione è nella notte ${datePrep('del',options.night)}.`);
  // A notte esclusa si va in Impostazioni, se nel frattempo non si è cambiata vista.
  onExclude=async key=>{
   const from=views.current();
   excluding=true;
-  const written=await write(()=>archive.excludeNight(key),`Notte del ${dateLong(key)} esclusa.`);
+  const written=await write(()=>archive.excludeNight(key),`Notte ${datePrep('del',key)} esclusa.`);
   excluding=false;
   if(written&&views.current()===from){views.go('impostazioni');refocus();}
  };
- onRestore=async key=>{if(await write(()=>archive.restoreNight(key),`Notte del ${dateLong(key)} ripristinata.`))refocus();};
+ onRestore=async key=>{if(await write(()=>archive.restoreNight(key),`Notte ${datePrep('del',key)} ripristinata.`))refocus();};
  free();
  // L'avviso sta nel Recap, il backup che avvia si segue in Impostazioni.
  $('backup-reminder').querySelector('button').addEventListener('click',()=>{
@@ -128,7 +128,7 @@ async function main(){
   try{
    status('Import in corso: tieni aperta la pagina.');
    const persisted=await archive.persist();
-   const result=await run('import-worker.js',{files},progress=>status(`${progress.phase==='files'?'Lettura file':'Preparazione notte'} ${progress.done+1} di ${progress.total}`));
+   const result=await run('import-worker.js',{files},progress=>status(`${progress.phase==='files'?'Lettura file':'Preparazione notte'} ${number(progress.done+1)} di ${number(progress.total)}`));
    excluded(result.errors);
    await show(archive);
    status(`Importate ${number(result.added)} notti nuove e aggiornate ${number(result.updated)}, da ${number(result.saved)} file (${number(result.replaced)} sostituiti). Già presenti ${number(result.present)} file. Ignorati ${number(result.ignored)} file estranei, ${number(result.empty)} senza registrazioni, ${number(result.errors.length)} esclusi.`

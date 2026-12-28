@@ -3,7 +3,7 @@
 import {createPlot} from './plot.js';
 import {createGlasgowPlot,chosen} from './glasgow-plot.js';
 import {createNotes} from './notes.js';
-import {number,duration,clock,dateTitle,dateLong,eventName,unitName,glasgowText,shiftText,sensorName,NAMES} from './format.js';
+import {number,duration,clock,dateTitle,dateLong,datePrep,eventName,unitName,glasgowText,shiftText,sensorName,NAMES} from './format.js';
 import {createEventSymbol} from './symbols.js';
 import {iconSvg} from './ui.js';
 import {offsetText,clockText,milliseconds} from './alignment.js';
@@ -114,7 +114,7 @@ export function createNight({archive,onClose,glasgow,onHide,onExclude,onAlign}){
   if(signal.aborted)return;
   if(!found.nights.length)return void($('night-status').textContent='Con i tempi iniziali nessuna notte si sovrappone: non è cambiato nulla.');
   const target=found.nights.some(n=>n.key===key)?key:found.night;
-  if(confirm(`Ripristinare i tempi iniziali${target===key?'':` e spostare la registrazione alla notte del ${dateLong(target)}`}?`))apply(recording.id,{offset:0,night:target});
+  if(confirm(`Ripristinare i tempi iniziali${target===key?'':` e spostare la registrazione alla notte ${datePrep('del',target)}`}?`))apply(recording.id,{offset:0,night:target});
  }
  // I comandi sull'orario di una registrazione, accanto a "Nascondi".
  function timing(li,recording,name){
@@ -440,7 +440,7 @@ export function createNight({archive,onClose,glasgow,onHide,onExclude,onAlign}){
  $('night-close').onclick=close;
  // Senza segnali vale la notte intera, o il mezzogiorno del suo giorno.
  $('note-add').onclick=()=>{const noon=Date.parse(key+'T12:00:00Z'),start=view?.start??night.origin??noon;notes.add(start,view?.end??night.end??start);};
- $('night-exclude').onclick=()=>{if(confirm(`Escludere la notte del ${dateLong(key)}? Non comparirà più, nemmeno reimportando la scheda SD. I suoi dati restano nell'archivio e puoi ripristinarla da Impostazioni.`))onExclude(key);};
+ $('night-exclude').onclick=()=>{if(confirm(`Escludere la notte ${datePrep('del',key)}? Non comparirà più, nemmeno reimportando la scheda SD. I suoi dati restano nell'archivio e puoi ripristinarla da Impostazioni.`))onExclude(key);};
  $('night-previous').onclick=()=>open(keys[keys.indexOf(key)-1]);
  $('night-next').onclick=()=>open(keys[keys.indexOf(key)+1]);
  $('align-offset').onchange=()=>{if(aligning)lookAlignment();};

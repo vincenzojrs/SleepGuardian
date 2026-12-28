@@ -28,7 +28,7 @@ export function settingRows({vendor,settings}){
 }
 // Tutti i campi, come li dà l'apparecchio.
 export function rawRows({vendor,summary,sessions}){
- const text=v=>Array.isArray(v)?v.map(number).join(', '):typeof v==='number'?number(v):String(v);
+ const text=v=>Array.isArray(v)?v.map(x=>number(x)).join(', '):typeof v==='number'?number(v):String(v);
  if(vendor!=='Philips')return Object.entries(summary).map(([field,v])=>[field,text(v)]);
  return sessions.flatMap(({id,start,settings,rawSettings})=>[...Object.entries(settings),...Object.entries(rawSettings)].map(([field,v])=>[`${clock(start)} · sessione ${id}`,field,text(v)]));
 }

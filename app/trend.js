@@ -3,6 +3,7 @@
 import {movingMean} from '../engine/stats.js';
 import {createChart} from './chart.js';
 import {number,duration,dateLong,unitName,NAMES} from './format.js';
+import {createSelector} from './ui.js';
 
 const $=id=>document.getElementById(id);
 const EPISODES=[
@@ -12,7 +13,6 @@ const EPISODES=[
  {metric:'flowLimMinutes',label:'Limitazione di flusso sopra soglia',unit:'min',channel:'FlowLim.2s',field:'minutes',input:'flow-threshold'}];
 // Dalle righe delle registrazioni: ci sono solo se qualche notte ha il valore.
 const POLAR=[{metric:'polar:hr',label:'FC media (Polar)',unit:'bpm'},{metric:'polar:rmssd',label:'RMSSD media (Polar)',unit:'ms'}];
-import {createSelector} from './ui.js';
 const STORE='sleep-guardian:trend';
 
 const channelsOf=nights=>[...new Set(nights.flatMap(n=>n.channels))];

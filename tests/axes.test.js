@@ -32,3 +32,11 @@ test('niceTimeTicks usa multipli esatti del passo', () => {
   // Un intervallo più corto del passo più piccolo mostra i due estremi.
   assert.deepEqual(axes.niceTimeTicks(1010, 1040).ticks, [1010, 1040]);
 });
+
+test('timeAxis mette meno orari quando le etichette sono lunghe e lo spazio poco', () => {
+  const start = Date.UTC(2026, 11, 20, 22, 59, 7);
+  assert.ok(axes.timeAxis(start, start + 1250, 628).ticks.length <= 5);
+  assert.ok(axes.timeAxis(start, start + 600, 488).ticks.length <= 4);
+  assert.deepEqual(axes.timeAxis(start, start + 3600000, 1100), axes.niceTimeTicks(start, start + 3600000, 6));
+  assert.deepEqual(axes.timeAxis(start, start + 3600000, 320), axes.niceTimeTicks(start, start + 3600000, 3));
+});

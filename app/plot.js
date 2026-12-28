@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Il grafico di un segnale in un intervallo. Cursore e selezione stanno sopra il canvas: la curva non si ridisegna.
 import {number,clockAxis} from './format.js';
-import {niceScale,niceTimeTicks} from './axes.js';
+import {niceScale,timeAxis} from './axes.js';
 import {drawEventSymbol} from './symbols.js';
 export const LEFT=60;
 const RIGHT=12,TOP=10;
@@ -75,7 +75,7 @@ export function createPlot({onZoom,onPan,onCursor,onNote,height=180,paint=curves
   canvas.width=Math.round(w*dpr);canvas.height=Math.round(height*dpr);
   ctx.setTransform(dpr,0,0,dpr,0,0);ctx.font='14px '+css.fontFamily;ctx.fillStyle=css.color;
   ctx.textAlign='center';
-  const {step,ticks}=niceTimeTicks(start,end,width()<400?3:6);
+  const {step,ticks}=timeAxis(start,end,width());
   for(const time of ticks){
    // Le etichette agli estremi restano dentro il canvas.
    const text=clockAxis(time,step),half=ctx.measureText(text).width/2;
