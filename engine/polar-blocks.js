@@ -8,7 +8,16 @@ export const ROWS=16384;
 const MARGIN=100;
 
 export const hex=async bytes=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),x=>x.toString(16).padStart(2,'0')).join('');
-export const through=(bytes,transform)=>new Response(new Blob([bytes]).stream().pipeThrough(transform)).arrayBuffer();
+export const through=(bytes,transform)=>{
+ // Evita new Blob([bytes]) così WebKit non trattiene i buffer nel BlobRegistry;
+ // DecompressionStream in Node richiede Uint8Array e non ArrayBuffer nudo.
+ const source=typeof bytes?.stream==='function'?bytes.stream():new ReadableStream({start(c){
+  const view=ArrayBuffer.isView(bytes)?new Uint8Array(bytes.buffer,bytes.byteOffset,bytes.byteLength):new Uint8Array(bytes);
+  if(view.byteLength)c.enqueue(view);
+  c.close();
+ }});
+ return new Response(source.pipeThrough(transform)).arrayBuffer();
+};
 const parse=async(blob,zone,signal)=>(await channels({blobs:{'000_ecg.csv':blob},zone},['ecg'],signal)).ecg;
 
 // -> {ecg:{header, blocks:[{at, length, sha256, first, last}]}, stored, edges}. at e length sono nel file compresso.

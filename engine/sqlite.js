@@ -2,8 +2,8 @@
 // Lettore minimo di SQLite, sola lettura: le righe di una tabella con rowid. Serve alle pubblicazioni v1 di schema 1.
 const broken=()=>Error('Database SQLite illeggibile.');
 
-// -> [[valore, ...], ...] nell'ordine delle colonne.
-export function readTable(bytes,name){
+// -> generatore che produce [valore, ...] nell'ordine delle colonne, una riga alla volta.
+export function* iterateTable(bytes,name){
  const view=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength),text=new TextDecoder('utf-8',{fatal:true});
  if(bytes.length<100||text.decode(bytes.subarray(0,15))!=='SQLite format 3'||view.getUint32(56)!==1)throw broken();
  const size=view.getUint16(16)===1?65536:view.getUint16(16),usable=size-bytes[20];
@@ -43,23 +43,26 @@ export function readTable(bytes,name){
   }
   return out;
  }
- function walk(n,found){
+ function* walk(n){
   const start=page(n),head=start+(n===1?100:0),type=bytes[head],cells=view.getUint16(head+3);
   if(type!==5&&type!==13)throw broken();
   for(let i=0;i<cells;i++){
    let at=start+view.getUint16(head+(type===5?12:8)+i*2);
-   if(type===5)walk(view.getUint32(at),found);
+   if(type===5)yield* walk(view.getUint32(at));
    else{
     let length;[length,at]=varint(at);[,at]=varint(at);
     if(length>bytes.length)throw broken();
-    found.push(values(payload(at,length)));
+    yield values(payload(at,length));
    }
   }
-  if(type===5)walk(view.getUint32(head+8),found);
-  return found;
+  if(type===5)yield* walk(view.getUint32(head+8));
  }
- const table=walk(1,[]).find(([type,found])=>type==='table'&&found===name);
+ let table;
+ for(const row of walk(1))if(row[0]==='table'&&row[1]===name){table=row;break;}
  if(!table)throw broken();
  seen.clear();
- return walk(table[3],[]);
+ yield* walk(table[3]);
 }
+
+// -> [[valore, ...], ...] nell'ordine delle colonne.
+export const readTable=(bytes,name)=>[...iterateTable(bytes,name)];

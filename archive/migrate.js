@@ -3,7 +3,7 @@
 // dell'import, poi passa tutta insieme nell'archivio vero con la transazione del ripristino.
 import {fill} from './folder.js';
 import {fail,logicalPath} from './archive.js';
-import {refs} from './v1.js';
+import {refs,pause} from './v1.js';
 import {hex} from '../engine/polar-blocks.js';
 import {isProperties} from '../engine/philips.js';
 import {decodeVectors,retainedDocument} from '../engine/v1-retained.js';
@@ -11,6 +11,8 @@ import {isPhilips} from './reader.js';
 
 export const V1='V1/';
 const SHA=/^([0-9a-f]{64}):/;
+const BATCH_FILES=16;
+const BATCH_BYTES=32*1024*1024;
 const logical=file=>file.logicalPath||file.path||file.name;
 const json=value=>new Blob([JSON.stringify(value)],{type:'application/json'});
 
@@ -18,15 +20,20 @@ const json=value=>new Blob([JSON.stringify(value)],{type:'application/json'});
 export async function originals(publication){
  const found=[],derived=new Map();
  for(const record of publication.records.files){
-  const blob=await publication.blob(record.blob);
   if(record.derived){
+   const blob=await publication.blob(record.blob);
    const name=record.name.replace(/(_retained_\d+\.json)+$/i,''),key=logical(record)+'|'+record.imported+'|'+name;
    if(!derived.has(key))derived.set(key,{path:logical(record),name:/\.\d{3}$|\.b\d\d$/i.test(name)?name:name+'.edf',imported:record.imported,parts:[]});
    derived.get(key).parts.push(await blob.text());
   }else{
-   const sha256=SHA.exec(record.id)?.[1];
-   if(sha256&&await hex(await blob.arrayBuffer())!==sha256)throw fail('DAMAGED',`Un originale della v1 non corrisponde alla sua impronta (${record.name}): non si migra niente.`);
-   found.push({path:logical(record),name:record.name,imported:record.imported,file:new File([blob],record.name)});
+   const expected=SHA.exec(record.id)?.[1];
+   const ref=record.blob;
+   const single=!ref?.__blobChunks&&!ref?.__deflateChunks&&typeof ref?.__ref==='string'&&!publication.unverified&&publication.verifiedBlobs?.has(ref.__ref);
+   if(single&&expected&&expected!==ref.__ref)throw fail('DAMAGED',`Un originale della v1 non corrisponde alla sua impronta (${record.name}): non si migra niente.`);
+   const blob=await publication.blob(ref);
+   const sha256=single?ref.__ref:await hex(await blob.arrayBuffer());
+   if(!single&&expected&&sha256!==expected)throw fail('DAMAGED',`Un originale della v1 non corrisponde alla sua impronta (${record.name}): non si migra niente.`);
+   found.push({path:logical(record),name:record.name,imported:record.imported,sha256,file:new File([blob],record.name)});
   }
  }
  for(const {parts,...entry} of derived.values())found.push({...entry,file:new File([retainedDocument(parts)],entry.name)});
@@ -56,16 +63,43 @@ async function card(scratch,entries,onProgress){
   seen.set(path,round+1);
   (rounds[round]??=[]).push(entry);
  }
+ const split=list=>{
+  const batches=[];
+  let batch=[],bytes=0;
+  for(const entry of list){
+   if(batch.length&&(batch.length>=BATCH_FILES||bytes+entry.file.size>BATCH_BYTES)){
+    batches.push(batch);batch=[];bytes=0;
+   }
+   batch.push(entry);bytes+=entry.file.size;
+  }
+  if(batch.length)batches.push(batch);
+  return batches;
+ };
  const reasons=new Map();
- for(const [round,list] of rounds.entries()){
-  await onProgress?.({phase:'import',done:round,total:rounds.length});
+ // L'import riporta il percorso da DATALOG o dalla cartella dell'apparecchio in giù.
+ const tailOf=path=>[...reasons].find(([tail])=>('/'+path.toUpperCase()).endsWith('/'+tail))?.[1];
+ const grouped=rounds.map(split),total=grouped.reduce((sum,b)=>sum+b.length,0);
+ let done=0;
+ for(const batches of grouped){
   // La v1 tiene un solo PROP anche se la scheda è stata scelta da cartelle diverse: vale pure alla radice.
   const loose=shared.map(entry=>({...entry,path:entry.file.name}));
-  const result=await scratch.importSources([...list,...shared,...loose].map(({path,file})=>({path,file})));
-  for(const {path,message} of result.errors)reasons.set(path.toUpperCase(),message);
+  let carry=[];
+  for(const batch of batches){
+   await onProgress?.({phase:'import',done:done++,total});
+   const current=[...carry,...batch];
+   try{
+    const result=await scratch.importSources([...current,...shared,...loose].map(({path,file})=>({path,file})));
+    for(const {path,message} of result.errors)reasons.set(path.toUpperCase(),message);
+    carry=[];
+   }catch(e){
+    if(e.code!=='NO_NIGHTS')throw e;
+    for(const {path,message} of e.errors??[])reasons.set(path.toUpperCase(),message);
+    carry=current.filter(entry=>!tailOf(entry.path));
+   }
+   await pause();
+  }
  }
- // L'import riporta il percorso da DATALOG o dalla cartella dell'apparecchio in giù.
- return path=>[...reasons].find(([tail])=>('/'+path.toUpperCase()).endsWith('/'+tail))?.[1];
+ return tailOf;
 }
 
 async function notes(scratch,publication,unconverted,keep){
@@ -85,6 +119,7 @@ async function notes(scratch,publication,unconverted,keep){
    unconverted.push({what:`Nota del ${marker.night}: ${marker.title||'senza titolo'}`,message:e.message});
    await keep(marker);
   }
+  if(media.length)await pause();
  }
  return {notes,attachments};
 }
@@ -106,6 +141,7 @@ async function recordings(scratch,publication,unconverted,keep){
     unconverted.push({what:`Registrazione Polar del ${record.night}`,message:e.message});
     await keep(record);
    }
+   await pause();
    continue;
   }
   try{
@@ -122,15 +158,17 @@ async function recordings(scratch,publication,unconverted,keep){
     if(!same)rows.push(`${start+s.values.length*step},`);
    }
    const text=rows.join('\n')+'\n';
+   const digest=await hex(new TextEncoder().encode(text));
    // Il sensore si riconosce dal contenuto: il secondo prenderebbe il posto del primo.
-   if(channels.has(text))throw Error('È uguale al canale di un\'altra notte: ne resta collegato uno solo.');
+   if(channels.has(digest))throw Error('È uguale al canale di un\'altra notte: ne resta collegato uno solo.');
    await scratch.importSensor([new File([text],record.id.replace(/[^\w.-]/g,'_')+'.csv')],
     {zone:'+00:00',rate:same?1/(segments[0].dt*scale):null,time:{column:'timestamp_ms',unit:'ms'},channels:[{column:'value',name:channel.label,unit:channel.unit??''}],night:record.night});
-   channels.add(text);sensors++;
+   channels.add(digest);sensors++;
   }catch(e){
    unconverted.push({what:`Canale esterno del ${record.night}`,message:e.message});
    await keep(record);
   }
+  await pause();
  }
  return {polar,sensors};
 }
@@ -181,7 +219,7 @@ export async function convert(scratch,publication,{onProgress}={}){
  const stored=new Set((await scratch.backend.sources()).map(s=>s.sha256));
  let kept=0;
  for(const entry of entries){
-  const sha256=await hex(await entry.file.arrayBuffer());
+  const sha256=entry.sha256??await hex(await entry.file.arrayBuffer());
   if(stored.has(sha256)){kept++;continue;}
   add('files/'+entry.path,entry.file);
   // Un file della scheda che non è entrato si dice sempre, anche senza un motivo.

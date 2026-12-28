@@ -159,3 +159,220 @@ test('derivati di più cancellazioni: un solo file per originale, con tutte le p
     blob: async ref => new Blob([JSON.stringify(ref)])});
   assert.deepEqual(found.map(f => f.name), ['X_BRP.edf']);
 });
+
+// File stub conforme a File: conta arrayBuffer() e mantiene slice/stream reali.
+function countedFile(data, type = '') {
+  const real = new Blob([data], {type});
+  const stub = {
+    reads: 0,
+    size: real.size,
+    type: real.type,
+    arrayBuffer() { stub.reads++; return real.arrayBuffer(); },
+    slice(start, end, contentType) { return real.slice(start, end, contentType); },
+    stream() { return real.stream(); },
+  };
+  return stub;
+}
+
+test('readPublication rilascia orfani, verifica ogni blob una sola volta e originals rifiuta SHA discordi', async () => {
+  const {readPublication} = await modules();
+  const {originals} = await import('../archive/migrate.js');
+  const fileId = sha(PHOTO) + ':a.edf';
+  const held = publication(3, {
+    ...RECORDS,
+    files: {[fileId]: {id: fileId, name: 'a.edf', logicalPath: 'DATALOG/20261220/a.edf', imported: 1, blob: {__ref: sha(PHOTO), type: 'image/jpeg'}}},
+  });
+  const orphans = ['versions/' + 'b'.repeat(32) + '.json', 'objects/' + 'c'.repeat(64), 'blobs/' + 'd'.repeat(64)];
+  for (const name of orphans) held.set(name, Buffer.from('orfano'));
+  const stubs = new Map();
+  const files = [...held].map(([name, data]) => {
+    const file = countedFile(data);
+    stubs.set(name, file);
+    return {path: 'cartella/' + name, file};
+  });
+
+  const found = await readPublication(files);
+  assert.ok(found.verifiedBlobs instanceof Set && found.verifiedBlobs.has(sha(PHOTO)));
+  for (const name of orphans) assert.equal(stubs.get(name).reads, 0, name);
+  const photoStub = stubs.get('blobs/' + sha(PHOTO));
+  assert.equal(photoStub.reads, 1, 'il blob deve essere letto una sola volta in verifica');
+
+  const blob = await found.blob({__ref: sha(PHOTO), type: 'image/jpeg'});
+  assert.equal(blob.type, 'image/jpeg');
+  assert.equal(photoStub.reads, 1, 'publication.blob() non deve rileggere i byte');
+  assert.deepEqual(Buffer.from(await blob.arrayBuffer()), PHOTO);
+
+  // originals() accetta il record coerente senza rileggere il blob verificato.
+  const okEntries = await originals(found);
+  assert.equal(okEntries.length, 1);
+  assert.equal(photoStub.reads, 1);
+
+  // Un record con impronta diversa da __ref deve fallire con DAMAGED anche senza rileggere.
+  const mismatched = {...found, records: {...found.records, files: [
+    {id: '0'.repeat(64) + ':a.edf', name: 'a.edf', logicalPath: 'DATALOG/20261220/a.edf', imported: 1, blob: {__ref: sha(PHOTO), type: ''}},
+  ]}};
+  await assert.rejects(originals(mismatched), {code: 'DAMAGED'});
+  assert.equal(photoStub.reads, 1);
+
+  // Con publication.unverified (backup browser SG-30) originals() rilegge e verifica comunque i byte.
+  const unverifiedStub = countedFile(Buffer.from('alterato'));
+  const unverified = {
+    unverified: true,
+    verifiedBlobs: new Set([sha(PHOTO)]),
+    records: {files: [{id: sha(PHOTO) + ':a.edf', name: 'a.edf', logicalPath: 'a.edf', imported: 1, blob: {__ref: sha(PHOTO), type: ''}}]},
+    blob: async () => unverifiedStub.slice(0, unverifiedStub.size, ''),
+  };
+  await assert.rejects(originals(unverified), {code: 'DAMAGED'});
+
+  // Blob alterato su disco continua a fallire in readPublication.
+  const bad = publication(3);
+  bad.set('blobs/' + sha(PHOTO), Buffer.from('corrotto'));
+  await assert.rejects(open(bad), {code: 'DAMAGED'});
+});
+
+test('__deflateChunks ricompone piu pezzi con source_sha256 e rifiuta quelli alterati', async () => {
+  const {attachments} = await modules();
+  const part1 = Buffer.from('prima parte ECG '), part2 = Buffer.from('seconda parte ECG');
+  const z1 = zlib.deflateSync(part1), z2 = zlib.deflateSync(part2);
+  const store = new Map([[sha(z1), new Blob([z1])], [sha(z2), new Blob([z2])]]);
+  const get = attachments(async key => store.get(key));
+  const ref = {
+    type: 'text/csv',
+    source_sha256: sha(Buffer.concat([part1, part2])),
+    __deflateChunks: [
+      {__ref: sha(z1), size: part1.length, sha256: sha(part1)},
+      {__ref: sha(z2), size: part2.length, sha256: sha(part2)},
+    ],
+  };
+  const out = await get(ref);
+  assert.equal(out.type, 'text/csv');
+  assert.equal(await out.text(), 'prima parte ECG seconda parte ECG');
+  await assert.rejects(get({...ref, source_sha256: '0'.repeat(64)}), {code: 'DAMAGED'});
+});
+
+test('schema 1 legge via iterateTable e segnala onProgress durante i record', async () => {
+  const {iterateTable, readTable, readPublication} = await modules();
+  assert.equal(typeof iterateTable, 'function');
+  const rows = Array.from({length: 40}, (_, i) => ['markers', 'm' + i, packed({id: 'm' + i, night: '2026-12-20', time: i, title: 'N' + i, note: '',
+    media: i === 0 ? [{name: 'a.jpg', blob: {__ref: sha(PHOTO), type: 'image/jpeg'}}] : []})]);
+  const database = legacy(rows);
+  assert.deepEqual([...iterateTable(new Uint8Array(database), 'records')], readTable(new Uint8Array(database), 'records'));
+
+  const manifest = Buffer.from(JSON.stringify({id: ID, database: sha(database), blobs: [sha(PHOTO)]}));
+  const held = new Map([['blobs/' + sha(PHOTO), PHOTO], [`versions/${ID}.sqlite`, database], [`versions/${ID}.json`, manifest],
+    ['latest.json', Buffer.from(JSON.stringify({id: ID}))]]);
+  const progress = [];
+  const found = await readPublication(chosen(held), {onProgress: p => progress.push(p)});
+  assert.equal(found.records.markers.length, 40);
+  const recordEvents = progress.filter(p => p.phase === 'records');
+  assert.equal(recordEvents.length, 40);
+  assert.ok(progress.findIndex(p => p.phase === 'blobs') > progress.findLastIndex(p => p.phase === 'records'));
+});
+
+test('convert a lotti su molti file Philips con PROP, doppia versione, file rotto e canali sensore duplicati', async () => {
+  const {convert} = await import('../archive/migrate.js');
+  const {createArchive} = await import('../archive/archive.js');
+  const {summary, start: PHILIPS_START} = require('./synthetic/philips.js');
+  const {philipsCard, flow, DEVICE} = require('./synthetic/philips-card.js');
+  if (!globalThis.navigator?.locks)
+    Object.defineProperty(globalThis, 'navigator', {value: {...globalThis.navigator, locks: {request: (_name, run) => run()}}, configurable: true});
+
+  // Archivio minimale in memoria con conteggio delle chiamate a importSources.
+  const data = {revision: 0, device: '', serial: '', sources: [], pending: new Map(), blobs: new Map(),
+    catalog: new Map(), glasgow: new Map(), polar: new Map(), notes: new Map(), media: new Map()};
+  const rawArchive = createArchive({
+    lock: 'test:migrate-batch:' + ID,
+    state: async () => ({revision: data.revision, device: data.device, serial: data.serial}),
+    catalog: async (filter = {}) => [...data.catalog.values()].filter(n => (!filter.from || n.key >= filter.from) && (!filter.to || n.key <= filter.to)),
+    sources: async () => data.sources,
+    begin: async () => { const op = 'op-' + data.pending.size + '-' + data.revision; data.pending.set(op, []); return op; },
+    save: async (op, source, bytes) => { data.blobs.set(source.sha256, Buffer.from(bytes)); data.pending.get(op).push({...source, operation: op}); },
+    load: async (op, filePath) => {
+      const row = [...data.sources, ...(data.pending.get(op) ?? [])].find(s => s.operation === op && s.path === filePath);
+      const buf = data.blobs.get(row.sha256);
+      return buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength);
+    },
+    commit: async (op, {expected, device, serial, stale = [], polar}, nights) => {
+      for (const s of data.pending.get(op) ?? []) data.sources.push(s);
+      data.pending.delete(op);
+      for (const key of stale) data.glasgow.delete(key);
+      for (const n of nights) data.catalog.set(n.key, n);
+      if (polar) data.polar.set(polar.id, polar);
+      Object.assign(data, {revision: expected + 1, device, serial});
+    },
+    discard: async op => { data.pending.delete(op); },
+    glasgow: async () => [...data.glasgow.values()],
+    saveGlasgow: async (expected, row) => { data.glasgow.set(row.key, row); },
+    excluded: async () => [],
+    annotations: async () => [...data.notes.values()],
+    saveAnnotation: async (_expected, row, files) => {
+      for (const {sha256, blob} of files) data.media.set(sha256, Buffer.from(await blob.arrayBuffer()));
+      data.notes.set(row.id, {...row, revision: 1});
+    },
+    media: async sha256 => new Blob([data.media.get(sha256)]),
+    polar: async () => [],
+  });
+  const importCalls = [];
+  const scratch = {...rawArchive, importSources: (list, opts) => { importCalls.push(list.map(x => x.path)); return rawArchive.importSources(list, opts); }};
+
+  // 18 sessioni Philips (36+ file, quindi piu di un lotto da 16), seconda versione di 0000002A.005 e un file non leggibile.
+  const baseCard = philipsCard();
+  const extraSessions = Array.from({length: 17}, (_, i) => {
+    const opts = {start: PHILIPS_START + (i + 1) * 86400, id: 43 + i};
+    const name = opts.id.toString(16).toUpperCase().padStart(8, '0');
+    return [
+      {path: `${DEVICE}P0/${name}.001`, data: summary({on: 0, use: 120, ...opts})},
+      {path: `${DEVICE}P0/${name}.005`, data: flow(120, opts)},
+    ];
+  }).flat();
+  const v1Files = [...baseCard, ...extraSessions,
+    {path: `${DEVICE}P0/0000002A.005`, data: flow(180), imported: 100},
+    {path: `${DEVICE}P0/ROTTO.005`, data: Buffer.from('non valido'), imported: 200},
+  ];
+  const blobs = new Map();
+  const fileRecords = v1Files.map((f, i) => {
+    const bytes = Buffer.from(f.data), key = sha(bytes);
+    blobs.set(key, bytes);
+    return {id: `${key}:${f.path}`, name: f.path.split('/').at(-1), logicalPath: f.path, imported: f.imported ?? i + 1, blob: {__ref: key, type: ''}};
+  });
+  const channel = {id: 's1', night: '2024-01-01', offset: 0, ppm: 0, channel: {label: 'Test', unit: 'mV',
+    segments: [{start: PHILIPS_START * 1000, dt: 1, values: {__float: [1, 2, 3, 4]}}]}};
+  const pub = {
+    schema: 3,
+    verifiedBlobs: new Set(blobs.keys()),
+    records: {
+      files: fileRecords,
+      markers: [],
+      external: [channel, {...channel, id: 's2', night: '2024-01-02'}],
+      tombstones: [], analysis: [], preferences: [],
+    },
+    blob: async ref => new Blob([blobs.get(ref.__ref)], {type: ref.type ?? ''}),
+  };
+
+  const {report, extras} = await convert(scratch, pub);
+  assert.ok(importCalls.length >= 3, 'attesi almeno 3 lotti (round 0 a lotti + round 1)');
+  for (const call of importCalls) assert.ok(call.some(p => p.endsWith('PROP.TXT')), 'PROP.TXT deve essere presente in ogni lotto');
+  assert.equal(report.nights.length, 18);
+  assert.equal(report.sensors, 1);
+  assert.equal(report.unconverted.length, 2, 'file rotto e canale duplicato');
+  assert.ok(extras.some(e => e.path === 'V1/files/' + DEVICE + 'P0/ROTTO.005'));
+  // Vale la seconda versione (180 s = 900 campioni a 5 Hz), non la prima (120 s = 600).
+  const firstNight = await scratch.getNight('2024-01-01');
+  assert.equal(firstNight.stats['PRS1.Flow'].all.count, 900);
+});
+
+test('through gestisce Uint8Array, subarray, ArrayBuffer, Blob, input vuoto e dati corrotti', async () => {
+  const {through} = await import('../engine/polar-blocks.js');
+  const raw = Buffer.from('campione sintetico per compressione');
+  const padded = Buffer.concat([Buffer.from('XXXX'), raw, Buffer.from('YYYY')]);
+  const sub = new Uint8Array(padded.buffer, padded.byteOffset + 4, raw.length);
+  const packed = await through(sub, new CompressionStream('deflate'));
+  assert.ok(packed instanceof ArrayBuffer);
+  for (const input of [packed, new Uint8Array(packed), new Blob([packed])]) {
+    const out = await through(input, new DecompressionStream('deflate'));
+    assert.deepEqual(Buffer.from(out), raw);
+  }
+  const emptyPacked = await through(new Uint8Array(0), new CompressionStream('deflate'));
+  assert.equal((await through(emptyPacked, new DecompressionStream('deflate'))).byteLength, 0);
+  await assert.rejects(through(new Uint8Array([1, 2, 3]), new DecompressionStream('deflate')));
+});
