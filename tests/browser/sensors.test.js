@@ -407,3 +407,27 @@ both('la pagina del sensore: ventilatore e sensore sullo stesso asse, canali con
   await page.locator('#sensor-cancel').click();
   assert.ok(await page.locator('#view-note').isVisible());
 });
+
+test('a 390 px l\'anteprima del sensore non fa scorrere la pagina di lato', () => withPage('browser', async (page, choose) => {
+  await page.setViewportSize({width: 390, height: 800});
+  await choose(emg());
+  await ready(page);
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390);
+}));
+
+test('un import aperto sopra la notte torna a 1296 px', () => withPage('browser', async (page, choose) => {
+  await page.setViewportSize({width: 1920, height: 900});
+  const widths = () => page.evaluate(() => ['main', '.ap-testata > div'].map(s => document.querySelector(s).clientWidth));
+  await openNight(page);
+  await choose(emg());
+  await ready(page);
+  assert.deepEqual(await widths(), [1296, 1296]);
+  // La voce Notti toglie la classe dell'import, ma l'anteprima resta.
+  await page.getByRole('link', {name: 'Notti'}).click();
+  await settle(page);
+  assert.ok(await page.locator('#sensor-preview').isVisible());
+  assert.deepEqual(await widths(), [1296, 1296]);
+  await page.locator('#sensor-cancel').click();
+  await page.evaluate(() => { document.getElementById('import-failed').hidden = false; });
+  assert.deepEqual(await widths(), [1296, 1296]);
+}));

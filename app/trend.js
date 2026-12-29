@@ -114,7 +114,7 @@ export function createTrend({glasgow,onPick}){
   readout();
  }
  // Senza una scelta il calendario segna l'ultima notte, quella che si legge a destra.
- function marked(){return selected??rows.at(-1)?.key;}
+ function marked(){return selected??days.findLast(day=>day.row)?.key;}
  function readout(){
   const key=hovered??selected,i=key===null?-1:days.findIndex(day=>day.key===key),day=days[i];
   $('readout').textContent=!day||!active.length?'':[dateLong(key),...day.excluded?['notte esclusa']:day.short?['sotto 4 ore, nascosta']:!day.row?['nessun dato']:active.map(d=>{

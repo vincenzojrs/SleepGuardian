@@ -30,7 +30,7 @@ function map(ctx,{view:{bins},width,css,top}){
   ctx.textAlign='left';
   ROWS.forEach(([,label],row)=>{
    const y=top+row*ROW;
-   ctx.fillStyle=paper;ctx.fillRect(LEFT,y-2,ctx.measureText(label).width+6,15);
+   ctx.fillStyle=paper;ctx.fillRect(LEFT,y,ctx.measureText(label).width+6,13);
    ctx.fillStyle=css.color;ctx.fillText(label,LEFT,y+10);
   });
  };

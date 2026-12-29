@@ -894,6 +894,14 @@ test('calendario: senza una scelta è evidenziata l\'ultima notte, quella della 
   });
 });
 
+test('calendario: con le notti sotto 4 ore nascoste è evidenziata la stessa della colonna', async () => {
+  await withCatalog([night(keyOf(0), 3), night(keyOf(1), 6), night(keyOf(2), 6)], async page => {
+    await tick(page, '#hide-short');
+    await page.getByRole('button', {name: 'Calendario'}).click();
+    assert.equal(await page.locator('#calendar [aria-pressed="true"]').getAttribute('data-night'), keyOf(1));
+  });
+});
+
 test('calendario: sei settimane per volta, avanti, indietro, prima e ultima notte', async () => {
   await withCatalog(YEARS, async page => {
     await page.getByRole('button', {name: 'Calendario'}).click();

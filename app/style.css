@@ -98,7 +98,7 @@ ul.ap-avviso { padding-left: 32px; }
 .night-main { display: flex; flex-direction: column; gap: var(--spazio-4); min-width: 0; }
 .night-side { overflow-x: auto; padding: var(--spazio-3); }
 /* La notte usa tutta la finestra: la variabile governa pagina, testata, piè di pagina e menu. Non con un import aperto sopra. */
-body:has(#view-notti:not([hidden]) #night:not([hidden])):not(:has(.linking)) { --larghezza-pagina: 100%; }
+body:has(#view-notti:not([hidden]) #night:not([hidden])):not(:has(:is(#sensor-preview, #polar-preview, #import-failed):not([hidden]))) { --larghezza-pagina: 100%; }
 /* Le quattro schede stanno su una riga. */
 #night-tabs { display: flex; flex-wrap: nowrap; }
 #night-tabs button { flex: 1 0 auto; padding: 0 var(--spazio-2); font-size: 14px; }
