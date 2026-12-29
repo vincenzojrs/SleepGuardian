@@ -92,6 +92,8 @@ export function createNight({archive,onClose,glasgow,onHide,onExclude,onAlign}){
  // Da dove vengono i dati di un gruppo.
  const SOURCES={respiro:()=>'scheda SD',cuore:()=>'fascia Polar',sensori:()=>[...new Set(night.sensors.map(r=>r.source.name))].join(', ')};
  const pressures=name=>PRESSURES[name]&&labels().includes(EPAP);
+ // Il nome sopra la curva: con l'EPAP sovrapposta è la pressione di tutte e due.
+ const heading=name=>pressures(name)?'Pressione':nameOf(name);
  // I segnali da chiedere: quelli scelti e l'EPAP da sovrapporre.
  const needed=list=>[...new Set([...list.filter(name=>name!==GLASGOW),...(list.some(pressures)?[EPAP]:[])])];
  // Un segnale che c'era all'import e di cui ora non si legge nessun originale.
@@ -155,7 +157,7 @@ export function createNight({archive,onClose,glasgow,onHide,onExclude,onAlign}){
   night=view=cursor=answered=null;history=[];
   notes.clear();$('night-notes').hidden=$('note-add').hidden=true;
   for(const {plot,csv} of cards.values()){plot.clear();csv?.clear();}
-  $('night-body').hidden=true;$('night-summary').textContent='';$('night-problems').replaceChildren();
+  $('night-body').hidden=true;$('curve-legend').replaceChildren();$('night-summary').textContent='';$('night-problems').replaceChildren();
   $('night-stats').hidden=true;$('stats-empty').hidden=true;eventList.clear();strip.clear();$('night-glasgow').hidden=true;$('night-polar').hidden=true;$('night-sensors').hidden=true;clearSettings('');
  }
  async function open(wanted,focus=true,keep=null){
@@ -385,7 +387,6 @@ export function createNight({archive,onClose,glasgow,onHide,onExclude,onAlign}){
   // 'ecg': vista troppo larga. 'lost': originale illeggibile, con il motivo se c'è. null: il grafico.
   function block(kind,detail){
    state.hidden=!kind;plot.element.hidden=!!kind;
-   const legend=element.querySelector('.legend');if(legend)legend.hidden=!!kind;
    if(!kind)return;
    plot.clear();
    const text=document.createElement('p');
@@ -410,13 +411,8 @@ export function createNight({archive,onClose,glasgow,onHide,onExclude,onAlign}){
     const {element,title,plot}=card(name);
     // Tornando visibile non mostra l'intervallo di quando era stato tolto.
     if(!element.isConnected)plot.clear();
-    title.textContent=`${nameOf(name)} (${unitName(unitOf(name))})`;
-    element.querySelector('.legend')?.remove();
-    if(pressures(name)){
-     const legend=document.createElement('p');legend.className='legend';
-     legend.append(...[[PRESSURES[name],'curve'],['EPAP','epap']].map(([text,color])=>{const span=document.createElement('span');span.className=color;span.textContent=text;return span;}));
-     plot.element.before(legend);
-    }
+    const unit=document.createElement('span');unit.textContent=unitName(unitOf(name));
+    title.replaceChildren(heading(name),' ',unit);
     return element;
    }));
    const inGroup=of(list,group);
@@ -481,8 +477,19 @@ export function createNight({archive,onClose,glasgow,onHide,onExclude,onAlign}){
    if(found.failed)block('lost',found.failed);
    else plot.show({start,end,window:found,overlay:pressures(name)?of(EPAP):null,events:[...events,...marksOf(name)],notes:marks});
   }
+  legend(drawn,of);
   answered=null;follow();
   drawGlasgow();
+ }
+ // In fondo, solo le voci di ciò che si vede.
+ function legend(drawn,of){
+  const windows=drawn.filter(name=>name!==GLASGOW).map(of).filter(found=>!found.failed),pressure=drawn.find(pressures);
+  const some=key=>windows.some(found=>found[key]?.length);
+  $('curve-legend').replaceChildren(...[
+   drawn.some(name=>(name==='Flow.40ms'||name==='PRS1.Flow')&&of(name).extremes)&&['Flusso: minimo e massimo',''],
+   pressure&&[PRESSURES[pressure],'ipap'],pressure&&['EPAP','epap'],
+   some('excluded')&&['Escluso dal controllo di qualità','dotted'],some('missing')&&['Nessun dato','hatched']
+  ].filter(Boolean).map(([text,kind])=>{const span=document.createElement('span');span.className=kind;span.textContent=text;return span;}));
  }
  // Dopo i segnali: la prima volta il dettaglio per respiro va calcolato, e non devono aspettarlo.
  async function drawGlasgow(){
@@ -514,10 +521,15 @@ export function createNight({archive,onClose,glasgow,onHide,onExclude,onAlign}){
   if(!signal.aborted&&cursor!==null&&samples){
    const at=clock(time,view.end-view.start<60000);
    const value=name=>{
-    const found=samples[asked.indexOf(name)],unit=unitOf(name);
-    return found?number(found.value)+(unit==='index'?'':' '+unitName(unit))+(found.excluded?' (escluso dal controllo di qualità)':''):'nessun dato';
+    const found=samples[asked.indexOf(name)];
+    return found?number(found.value)+(found.excluded?' (escluso dal controllo di qualità)':''):'nessun dato';
    };
-   for(const name of list)card(name).plot.cursor(time,name===GLASGOW?at:[at,...pressures(name)?[`${PRESSURES[name]} ${value(name)}`,`EPAP ${value(EPAP)}`]:[value(name)]].join(' · '));
+   const text=name=>{
+    if(!pressures(name))return `${heading(name)} ${value(name)}`;
+    const both=[value(name),value(EPAP)];
+    return `${PRESSURES[name]} / EPAP ${both.every(v=>v==='nessun dato')?both[0]:both.join(' / ')}`;
+   };
+   for(const name of list)card(name).plot.cursor(time,...name===GLASGOW?[at]:[text(name),at]);
   }
   follow();
  }

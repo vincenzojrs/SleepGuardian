@@ -75,7 +75,7 @@ async function hover(page, signal, fraction) {
   const box = await plot(page, signal).boundingBox();
   await page.mouse.move(box.x + 60 + fraction * (box.width - 72), box.y + 80);
   await settle(page);
-  return page.locator(`.signal[data-signal="${signal}"] .cursor`).textContent();
+  return page.locator(`.signal[data-signal="${signal}"] .cursor`).evaluate(e => [...e.children].map(c => c.textContent).join(' · '));
 }
 const signals = page => page.locator('.signal').evaluateAll(list => list.map(e => e.dataset.signal));
 const BINARY = 'sensor:mV:EMG massetere';
@@ -97,7 +97,7 @@ both('un manifest passa dall\'anteprima al grafico, con nome e unità scelti, ev
   await settle(page);
   assert.equal(await page.evaluate(() => document.querySelector('#span [aria-pressed="true"]')?.value ?? 'custom'), '120');
   // All'inizio dell'intervallo c'è il primo campione; a metà non c'è nulla.
-  assert.match(await hover(page, 'sensor:mV:Massetere <b>', 0), /^22:00:00 · 1\.?380 mV$/);
+  assert.match(await hover(page, 'sensor:mV:Massetere <b>', 0), /^22:00:00 · Massetere <b> 1\.?380$/);
   assert.match(await hover(page, 'sensor:mV:Massetere <b>', 0.5), /nessun dato$/);
 });
 
@@ -117,7 +117,7 @@ both('il logger senza ora_mac chiede l\'inizio; la scelta del segnale resta tra 
   assert.match(await text(page, 'sensor-list'), /ora inserita a mano/);
   await page.locator('#span button[value="120"]').click();
   await settle(page);
-  assert.match(await hover(page, label, 0.5), /^22:0\d:\d\d,\d{3} · 1\.?0\d\d mV$|^22:0\d:\d\d · 1\.?0\d\d mV$/);
+  assert.match(await hover(page, label, 0.5), /^22:0\d:\d\d(,\d{3})? · EMG massetere - logger sintetico 1\.?0\d\d$/);
   await page.locator(`.signal[data-signal="${label}"] .handle button`).click();
   await page.locator(`.signal[data-signal="${label}"] .curve-menu button`, {hasText: 'Togli'}).click();
   await openNight(page, '2026-12-21');
@@ -335,11 +335,11 @@ both('un canale binario si importa, mostra panorama e dettaglio e porta alla pau
   assert.match(await pause.textContent(), /^22:01:59/);
   await page.locator('#span button[value="all"]').click();
   await settle(page);
-  assert.match(await hover(page, BINARY, 0), /\d mV/);
+  assert.match(await hover(page, BINARY, 0), /EMG massetere \d/);
   await pause.press('Enter');
   await settle(page);
   assert.equal(await text(page, 'range'), 'Dalle 22:00:59 alle 22:02:59');
-  assert.match(await hover(page, BINARY, .5), /nessun dato|mV/);
+  assert.match(await hover(page, BINARY, .5), /nessun dato|EMG massetere \d/);
   assert.equal(await page.locator('#night-status').textContent(), '');
 });
 

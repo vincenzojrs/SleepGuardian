@@ -93,6 +93,7 @@ const offered = async page => {
   if (await page.locator('#curve-add').isDisabled()) return [];
   return page.locator('#curve-menu button').evaluateAll(list => list.map(b => b.value));
 };
+const legend = page => page.locator('#curve-legend span').allTextContents();
 const plot = (page, signal) => page.locator(`.signal[data-signal="${signal}"] .plot`);
 const signals = page => page.locator('.signal').evaluateAll(list => list.map(e => e.dataset.signal));
 // Il grafico va da 60 a larghezza-12 e da 10 a 150 px.
@@ -103,7 +104,7 @@ async function hover(page, signal, fraction) {
   await settle(page);
   return page.locator('.signal').evaluateAll(list => Object.fromEntries(list.map(e => {
     const line = e.querySelector('.cursor');
-    return [e.dataset.signal, line.hidden ? null : line.textContent];
+    return [e.dataset.signal, line.hidden ? null : [...line.children].map(c => c.textContent).join(' · ')];
   })));
 }
 async function drag(page, signal, from, to, shift) {
@@ -157,8 +158,7 @@ for (const scale of [1, 2]) both(`dalla barra al flusso, poi fino ai campioni, a
   for (const fraction of [0.1, 0.5, 0.95]) near(await curve(page, 'Press.2s', fraction, '--epap', 80), [150, 150], 'EPAP 4');
   assert.equal(await curve(page, 'Press.2s', 4000 / 12600, '--epap'), null);
   assert.equal(await curve(page, 'Flow.40ms', 0.1, '--epap'), null);
-  assert.equal(await page.locator('.signal[data-signal="Press.2s"] .legend').textContent(), 'IPAPEPAP');
-  assert.equal(await page.locator('.signal[data-signal="Flow.40ms"] .legend').count(), 0);
+  assert.deepEqual(await legend(page), ['Flusso: minimo e massimo', 'IPAP', 'EPAP', 'Nessun dato']);
   near(await curve(page, 'Press.2s', 0.95), [10, 10], 'pressione 10');
 
   // La linea dell'evento a 600 s sta sopra il flusso.
@@ -261,13 +261,13 @@ test('il cursore dice il campione, le curve non si ridisegnano, nelle lacune res
       // Il puntatore arriva alla pagina con la sua posizione, da cui si ricava l'istante.
       const seconds = (x - box.x - 60) / (box.width - 72) * 12600, tract = seconds < 3600 ? 0 : seconds < 9900 ? 4500 : 10800;
       const index = Math.round((seconds - tract) / 0.04);
-      assert.equal(value, index % 100 < 50 ? '30 L/min' : '-30 L/min', `${fraction} ${clock}`);
-      assert.equal(shown['Press.2s'], `${clock} · IPAP ${{0: 6, 4500: 8, 10800: 10}[tract]} cmH2O · EPAP 4 cmH2O`);
-      assert.match(shown['FlowLim.2s'], /· 0(,2)?$/);
+      assert.equal(value, index % 100 < 50 ? 'Flusso 30' : 'Flusso -30', `${fraction} ${clock}`);
+      assert.equal(shown['Press.2s'], `${clock} · IPAP / EPAP ${{0: 6, 4500: 8, 10800: 10}[tract]} / 4`);
+      assert.match(shown['FlowLim.2s'], /· Limitazione di flusso 0(,2)?$/);
     }
     // Lacuna tra le 23:00 e le 23:15.
     const gap = await hover(page, 'Press.2s', 4050 / 12600);
-    for (const signal of DEFAULTS) assert.match(gap[signal], signal === 'Press.2s' ? /^23:07:[23]\d · IPAP nessun dato · EPAP nessun dato$/ : signal === 'glasgow' ? /^23:07:[23]\d · nessuna inspirazione$/ : /^23:07:[23]\d · nessun dato$/);
+    for (const signal of DEFAULTS) assert.match(gap[signal], signal === 'Press.2s' ? /^23:07:[23]\d · IPAP \/ EPAP nessun dato$/ : signal === 'glasgow' ? /^23:07:[23]\d · nessuna inspirazione$/ : /^23:07:[23]\d · .+ nessun dato$/);
     const lines = await page.locator('.cursor').evaluateAll(list => new Set(list.map(e => e.style.left)).size);
     assert.equal(lines, 1);
 
@@ -291,18 +291,18 @@ test('una risposta in ritardo del cursore non mette il valore di prima nel punto
     await hover(page, 'Press.2s', 0.5);
     for (const fraction of [0.6, 0.7, 0.95]) await hover(page, 'Press.2s', fraction);
     // Finché non risponde, linea e valore restano insieme dov'erano.
-    const state = () => plot(page, 'Press.2s').locator('.cursor').evaluate(e => [parseFloat(e.style.left), e.textContent.split(' · ')[1]]);
+    const state = () => plot(page, 'Press.2s').locator('.cursor').evaluate(e => [parseFloat(e.style.left), e.lastElementChild.textContent]);
     const width = (await plot(page, 'Press.2s').boundingBox()).width - 72;
     let [left, value] = await state();
     assert.ok(Math.abs(left - 60 - 0.1 * width) < 1);
-    assert.equal(value, 'IPAP 6 cmH2O');
+    assert.equal(value, 'IPAP / EPAP 6 / 4');
     // Una sola domanda in corso, poi solo l'ultima posizione.
     const asked = await page.evaluate(() => { window.hold = null; const n = window.held.length; window.held.splice(0).forEach(f => f()); return n; });
     assert.equal(asked, 1);
     await settle(page);
     [left, value] = await state();
     assert.ok(Math.abs(left - 60 - 0.95 * width) < 1);
-    assert.equal(value, 'IPAP 10 cmH2O');
+    assert.equal(value, 'IPAP / EPAP 10 / 4');
   });
 });
 
@@ -323,7 +323,7 @@ both('cambiando notte i grafici si svuotano e la risposta di prima non entra', a
   await settle(page);
   assert.equal(await page.evaluate(() => window.draws), drawn);
   assert.equal(await text(page, 'range'), 'Dalle 22:00:00 alle 22:10:00');
-  assert.match((await hover(page, 'Press.2s', 0.5))['Press.2s'], / · IPAP 9 cmH2O · EPAP 4 cmH2O$/);
+  assert.match((await hover(page, 'Press.2s', 0.5))['Press.2s'], / · IPAP \/ EPAP 9 \/ 4$/);
   // Nella notte del 21 il flusso non c'è, quindi nemmeno Glasgow, e tornando indietro ricompare al suo posto.
   assert.deepEqual(await signals(page), DEFAULTS.slice(1, -1));
   assert.equal(await text(page, 'events-note'), 'Eventi non disponibili.');
@@ -366,7 +366,7 @@ both('segnali scelti e riordinati si ritrovano alla riapertura', async (page, en
   await settle(page);
   const chosen = ['FlowLim.2s', 'Press.2s', 'Flow.40ms', 'glasgow', 'RespRate.2s'];
   assert.deepEqual(await signals(page), chosen);
-  assert.match((await hover(page, 'RespRate.2s', 0.1))['RespRate.2s'], / · 15 bpm$/);
+  assert.match((await hover(page, 'RespRate.2s', 0.1))['RespRate.2s'], / · Frequenza respiratoria 15$/);
   // Un segnale tolto e rimesso dopo uno zoom mostra l'intervallo di adesso.
   await action(page, 'Press.2s', 'Togli');
   await page.locator('#night-title').press('Escape');
@@ -430,7 +430,7 @@ test('se il server si ferma si dice, e quando torna la notte si apre', async () 
 both('dopo un import la notte aperta si rilegge', async page => {
   await openNight(page, '2026-12-21');
   await page.locator('#span button[value="120"]').click();
-  assert.match((await hover(page, 'Press.2s', 0.5))['Press.2s'], / · IPAP 9 cmH2O · EPAP 4 cmH2O$/);
+  assert.match((await hover(page, 'Press.2s', 0.5))['Press.2s'], / · IPAP \/ EPAP 9 \/ 4$/);
   const card = fs.mkdtempSync(path.join(os.tmpdir(), 'sg-sd-')), file = path.join(card, other().path);
   fs.mkdirSync(path.dirname(file), {recursive: true});
   fs.writeFileSync(file, therapyFile('PLD', 0, START + 86400000, 1200, {'Press.2s': 11}));
@@ -440,7 +440,7 @@ both('dopo un import la notte aperta si rilegge', async page => {
     await page.waitForFunction(() => /0 h 20/.test(document.getElementById('night-summary').textContent));
     await settle(page);
     assert.equal(await text(page, 'range'), 'Dalle 22:00:00 alle 22:20:00');
-    assert.match((await hover(page, 'Press.2s', 0.5))['Press.2s'], / · IPAP 11 cmH2O · EPAP 4 cmH2O$/);
+    assert.match((await hover(page, 'Press.2s', 0.5))['Press.2s'], / · IPAP \/ EPAP 11 \/ 4$/);
   } finally { fs.rmSync(card, {recursive: true, force: true}); }
 });
 
@@ -552,15 +552,15 @@ test('senza EPAP la pressione resta sola, e l\'EPAP ha anche il suo grafico', as
     await page.waitForFunction(() => document.getElementById('night-summary').textContent);
     await settle(page);
     near(await curve(page, 'Press.2s', 0.5), [80, 80], 'solo IPAP');
-    assert.equal(await page.locator('.legend').count(), 0);
-    assert.match((await hover(page, 'Press.2s', 0.5))['Press.2s'], /^\S+ · 9 cmH2O$/);
+    assert.equal((await legend(page)).includes('EPAP'), false);
+    assert.match((await hover(page, 'Press.2s', 0.5))['Press.2s'], /^\S+ · Pressione IPAP 9$/);
     await page.locator('#night-previous').click();
-    await page.waitForFunction(() => /21 dicembre 2026/.test(document.getElementById('night-title').textContent) && document.querySelector('.legend'));
+    await page.waitForFunction(() => /21 dicembre 2026/.test(document.getElementById('night-title').textContent) && /EPAP/.test(document.getElementById('curve-legend').textContent));
     await add(page, 'EprPress.2s');
     await settle(page);
     near(await curve(page, 'EprPress.2s', 0.5), [80, 80], 'EPAP da sola');
     near(await curve(page, 'Press.2s', 0.5, '--epap'), [150, 150], 'EPAP sovrapposta');
-    assert.match((await hover(page, 'Press.2s', 0.5))['EprPress.2s'], / · 4 cmH2O$/);
+    assert.match((await hover(page, 'Press.2s', 0.5))['EprPress.2s'], / · Pressione EPAP 4$/);
   }, {files: [...sample(), other(), alone]});
 });
 
@@ -695,7 +695,7 @@ both('una notte Philips: intervalli, eventi, statistiche e impostazioni', async 
   await page.locator('#later').click();
   await settle(page);
   near(await curve(page, 'PRS1.TotalLeak', 0.5), [80, 80], 'perdite 20');
-  assert.match((await hover(page, 'PRS1.TotalLeak', 0.9))['PRS1.TotalLeak'], / · 20 L\/min$/);
+  assert.match((await hover(page, 'PRS1.TotalLeak', 0.9))['PRS1.TotalLeak'], / · Perdite totali, sfiato compreso 20$/);
 
   await tab(page, 'numeri');
   assert.deepEqual((await statRows(page)).find(([name]) => /^Perdite totali/.test(name)).slice(1), ['L/min', '20', '20', '40', '40', '30']);
@@ -1100,10 +1100,10 @@ both('la fascia si collega dalla pagina, si vede nella notte e si nasconde', asy
   await settle(page);
   assert.ok(await curve(page, 'polar:ecg', 0.5));
   const shown = await hover(page, 'polar:hr', 0.5);
-  assert.match(shown['polar:hr'], /^22:01:00 · 60 bpm$/);
-  assert.match(shown['polar:rr'], /· 1000 ms$|· 1\.000 ms$/);
-  assert.match(shown['polar:hrv'], /· 32 ms$/);
-  assert.match(shown['polar:ecg'], /· -?[\d.]+ µV$/);
+  assert.match(shown['polar:hr'], /^22:01:00 · Frequenza cardiaca 60$/);
+  assert.match(shown['polar:rr'], /· Intervalli R-R 1\.?000$/);
+  assert.match(shown['polar:hrv'], /· HRV \(RMSSD, candidato\) 32$/);
+  assert.match(shown['polar:ecg'], /· ECG -?[\d.]+$/);
 
   page.once('dialog', dialog => dialog.accept());
   await page.getByRole('button', {name: /^Nascondi la registrazione/}).click();
@@ -1137,8 +1137,8 @@ test('un originale della fascia perso si dice nel suo grafico, gli altri restano
     assert.equal(await plot(page, 'polar:ecg').isVisible(), false);
     // Il cursore degli altri segnali funziona ancora.
     const shown = await hover(page, 'Press.2s', 0.5);
-    assert.match(shown['Press.2s'], /IPAP 6 cmH2O/);
-    assert.match(shown['polar:hr'], /60 bpm$/);
+    assert.match(shown['Press.2s'], /IPAP \/ EPAP 6 \/ /);
+    assert.match(shown['polar:hr'], /Frequenza cardiaca 60$/);
     assert.equal(shown['polar:ecg'], null);
     assert.equal(await text(page, 'night-status'), '');
   });
@@ -1566,7 +1566,7 @@ test('un segnale senza più il suo originale resta in elenco e lo dice; gli altr
   assert.equal(await plot(page, 'Flow.40ms').isVisible(), false);
   assert.equal(await box(page, 'Press.2s').isVisible(), false);
   assert.ok(await curve(page, 'Press.2s', 0.5));
-  assert.match((await hover(page, 'Press.2s', 0.5))['Press.2s'], /IPAP 8 cmH2O/);
+  assert.match((await hover(page, 'Press.2s', 0.5))['Press.2s'], /IPAP \/ EPAP 8 \/ 4/);
   assert.equal(await page.locator('.signal[data-signal="Flow.40ms"] .curve-menu button', {hasText: 'CSV della finestra'}).isDisabled(), true);
 }));
 
@@ -1581,4 +1581,28 @@ test('oltre dieci minuti al posto dell\'ECG c\'è il pulsante che ci porta', () 
   assert.equal(await page.evaluate(() => document.querySelector('#span [aria-pressed="true"]').value), '600');
   assert.equal(await box(page, 'polar:ecg').isVisible(), false);
   assert.ok(await plot(page, 'polar:ecg').isVisible());
+}));
+
+test('nome e unità a sinistra di ogni curva; il cursore mette nome e valore sopra, l\'ora sotto', () => withNights('browser', async page => {
+  await openNight(page, '2026-12-20');
+  const title = signal => page.locator(`.signal[data-signal="${signal}"] h3`);
+  assert.equal(await title('Flow.40ms').textContent(), 'Flusso L/min');
+  assert.equal(await title('Press.2s').textContent(), 'Pressione cmH2O');
+  const boxes = async () => [await title('Flow.40ms').boundingBox(), await plot(page, 'Flow.40ms').boundingBox()];
+  let [name, graph] = await boxes();
+  assert.ok(name.x + name.width <= graph.x, 'nome a sinistra');
+  await hover(page, 'Flow.40ms', 0.1);
+  const chips = await plot(page, 'Flow.40ms').locator('.cursor span').all();
+  const [clock, value] = await Promise.all(chips.map(c => c.boundingBox()));
+  assert.match(await chips[1].textContent(), /^Flusso -?\d+$/);
+  assert.ok(value.y + value.height <= clock.y - 100, 'valore sopra, ora sotto');
+  // Ai bordi le etichette restano dentro la finestra del grafico.
+  for (const fraction of [0, 1]) {
+    await hover(page, 'Flow.40ms', fraction);
+    for (const chip of chips) { const b = await chip.boundingBox(), p = await plot(page, 'Flow.40ms').boundingBox(); assert.ok(b.x >= p.x - 1 && b.x + b.width <= p.x + p.width + 1, `bordo ${fraction}`); }
+  }
+  await page.setViewportSize({width: 800, height: 900});
+  await settle(page);
+  [name, graph] = await boxes();
+  assert.ok(name.y + name.height <= graph.y, 'nome sopra');
 }));

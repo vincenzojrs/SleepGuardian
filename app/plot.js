@@ -88,8 +88,8 @@ function curves(ctx,{view:{window,overlay},xOf,width,css,top,base}){
 export function createPlot({onZoom,onPan,onCursor,onNote,height=180,paint=curves}){
  const base=height-30;
  const element=document.createElement('div'),canvas=document.createElement('canvas'),ctx=canvas.getContext('2d');
- const line=document.createElement('div'),label=document.createElement('span'),zoom=document.createElement('div');
- element.className='plot';element.style.setProperty('--height',height+'px');line.className='cursor';zoom.className='zoom';line.append(label);line.hidden=zoom.hidden=true;
+ const line=document.createElement('div'),clockLabel=document.createElement('span'),label=document.createElement('span'),zoom=document.createElement('div');
+ element.className='plot';element.style.setProperty('--height',height+'px');line.className='cursor';clockLabel.className='cursor-time';zoom.className='zoom';line.append(clockLabel,label);line.hidden=zoom.hidden=true;
  element.append(canvas,line,zoom);
  let view=null,drag=null,mark=[null],marks=[];
  const width=()=>element.clientWidth-LEFT-RIGHT;
@@ -131,12 +131,14 @@ export function createPlot({onZoom,onPan,onCursor,onNote,height=180,paint=curves
   }
  }
  function notes(list){if(view){view.notes=list;place();}}
- function cursor(time,text=''){
-  mark=[time,text];
+ function cursor(time,text='',at=''){
+  mark=[time,text,at];
   line.hidden=!view||time===null||time<view.start||time>view.end;
   if(line.hidden)return;
   const x=xOf(time);
-  line.style.left=x+'px';line.classList.toggle('left',x>element.clientWidth/2);label.textContent=text;
+  line.style.left=x+'px';label.textContent=text;label.hidden=!text;clockLabel.textContent=at;
+  // Centrate sulla linea, ma dentro il grafico.
+  for(const chip of [clockLabel,label]){const w=chip.offsetWidth;chip.style.left=Math.max(-x,Math.min(element.clientWidth-w-x-1,-w/2))+'px';}
  }
  function clear(){view=drag=null;place();canvas.width=canvas.width;cursor(null);zoom.hidden=true;}
 
