@@ -1912,3 +1912,62 @@ test('annullare durante la lettura non lascia righe della scelta di prima', asyn
     remove(); again();
   });
 });
+
+// Una registrazione che l'anteprima accetta e l'import no: un valore illeggibile nella FC.
+const unreadable = day => session(day).map(f => f.path === '000_hr.csv'
+  ? {path: f.path, data: Buffer.from(f.data.toString().replace(',60,', ',x,'))} : f);
+const outcomes = async page => (await polarRows(page)).map(r => r[4]);
+const confirmImport = async (page, pattern) => {
+  await page.locator('#polar-confirm:enabled').click();
+  await page.waitForFunction(source => new RegExp(source).test(document.getElementById('status').textContent), pattern.source);
+};
+// Il PAP anche la sera del 22: tre notti per tre registrazioni.
+const threeNights = [...sample(), other(), {path: `DATALOG/20261222/${stamp(START + 2 * 86400000)}_PLD.edf`, data: therapyFile('PLD', 0, START + 2 * 86400000, 600, {'Press.2s': 9})}];
+
+both('le registrazioni selezionate si collegano insieme, e rifarlo non le duplica', async (page) => {
+  const folder = {a: session(20), b: session(21), c: session(22)};
+  const remove = await chooseFolder(page, folder);
+  await read(page);
+  await confirmImport(page, /^Collegate 3 registrazioni Polar\.$/);
+  assert.equal(await page.locator('#polar-preview').isVisible(), false);
+  assert.deepEqual(await linkedTo(page), ['2026-12-20', '2026-12-21', '2026-12-22']);
+  remove();
+  const again = await chooseFolder(page, folder);
+  await read(page);
+  assert.deepEqual(await outcomes(page), Array(3).fill('Già collegata: si aggiorna'));
+  await confirmImport(page, /^Collegate 3 registrazioni Polar\.$/);
+  assert.equal((await linkedTo(page)).length, 3);
+  again();
+}, {files: threeNights});
+
+test('se una registrazione non si legge, le altre si collegano e la pagina lo dice', async () => {
+  await withNights('browser', async page => {
+    const remove = await chooseFolder(page, {a: session(20), b: unreadable(21), c: session(22)});
+    await read(page);
+    await confirmImport(page, /^Collegate 2 di 3 registrazioni/);
+    assert.deepEqual(await outcomes(page), ['Collegata', 'Invalid Polar heart rate value', 'Collegata']);
+    assert.deepEqual(await linkedTo(page), ['2026-12-20', '2026-12-22']);
+    // Resta selezionata solo quella da riprovare.
+    assert.deepEqual(await polarChecks(page), [[false, true], [true, false], [false, true]]);
+    assert.ok(await page.locator('#polar-cancel').isEnabled());
+    remove();
+  }, {files: threeNights});
+});
+
+test('a spazio finito le registrazioni che restano non si provano', async () => {
+  await withNights('browser', async page => {
+    const remove = await chooseFolder(page, {a: session(20), b: session(21), c: session(22)});
+    await read(page);
+    await page.evaluate(() => {
+      const send = window.Worker.prototype.postMessage;
+      window.Worker.prototype.postMessage = function (message, ...rest) {
+        if (message.method !== 'importPolar') return send.call(this, message, ...rest);
+        this.dispatchEvent(new MessageEvent('message', {data: {error: {code: 'NO_SPACE', message: 'Spazio insufficiente nel browser.'}}}));
+      };
+    });
+    await confirmImport(page, /Spazio insufficiente/);
+    assert.deepEqual(await outcomes(page), ['Spazio insufficiente nel browser.', 'Non provata', 'Non provata']);
+    assert.deepEqual(await linkedTo(page), []);
+    remove();
+  }, {files: threeNights});
+});

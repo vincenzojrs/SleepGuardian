@@ -145,8 +145,8 @@ export function createPolarImport({run,status,busy,done,failed}){
    return;
   }
   render();
-  const text=one?last:`Collegate ${number(count)} di ${plural(list.length)} Polar. Le altre sono nell'elenco con il motivo.`;
-  if(count)await done(text);else failed(text);
+  if(count)await done(`Collegate ${number(count)} di ${plural(list.length)} Polar. Le altre sono nell'elenco con il motivo.`);
+  else failed(one||stopped?last:'Nessuna registrazione collegata: i motivi sono nell\'elenco.');
  };
  return {disabled(value){for(const input of inputs)input.disabled=value;}};
 }
