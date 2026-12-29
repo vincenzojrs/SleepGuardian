@@ -60,7 +60,10 @@ export function createPolar(backend,cache){
   const found=await propose(backend,{previous,base,asked:offset,change,start:info.start,end:info.end});
   return {record,id,previous,base,found:{zone:chosen,shift,change,...found}};
  }
- const preview=async(files,options)=>(await inspect(files,options)).found;
+ const preview=async(files,options)=>{
+  const {found,id,previous}=await inspect(files,options);
+  return {...found,id,hidden:!!previous?.hidden};
+ };
 
  const mean=(channel,count)=>{
   let sum=0,n=0;
