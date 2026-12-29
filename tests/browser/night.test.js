@@ -195,7 +195,7 @@ test('zoom: trascinare, spostare, frecce, annulla, Esc ed eventi', async () => {
     // Dieci eventi. Quello alle 23:23:20 (5.000 s) si vede in due minuti, al centro.
     const events = await page.locator('#events button').allTextContents();
     assert.equal(events.length, 10);
-    assert.deepEqual([events[0], events[1], events[5]], ['22:10:00 · Apnea ostruttiva · 12 s', '22:15:00 · Ipopnea · 15 s', '23:23:20 · Apnea ostruttiva · 12 s']);
+    assert.deepEqual([events[0], events[1], events[5]], ['Apnea ostruttiva 22:10:00 12 s', 'Ipopnea 22:15:00 15 s', 'Apnea ostruttiva 23:23:20 12 s']);
     await page.locator('#events button').nth(5).click();
     await settle(page);
     assert.equal(await range(), '23:22:20 - 23:24:20');
@@ -664,7 +664,7 @@ both('una notte Philips: intervalli, eventi, statistiche e impostazioni', async 
   assert.equal(await text(page, 'night-summary'), 'Dalle 22:00 alle 23:02, 0 h 04 di uso in due tratti. Dati: PAP.');
   assert.deepEqual(await signals(page), ['PRS1.Flow', 'PRS1.Pressure', 'PRS1.TotalLeak']);
   assert.equal(await text(page, 'events-note'), 'Elenco incompleto: mancano gli eventi di una parte della notte.');
-  assert.deepEqual(await page.locator('#events button').allTextContents(), ['22:00:23 · Apnea ostruttiva', '22:01:27 · Ipopnea', '22:01:40 · Respiro periodico · 8 s']);
+  assert.deepEqual(await page.locator('#events button').allTextContents(), ['Apnea ostruttiva 22:00:23 ', 'Ipopnea 22:01:27 ', 'Respiro periodico 22:01:40 8 s']);
   assert.equal(await page.locator('#night-problems li').count(), 0);
 
   await page.locator('#span').selectOption('120');
@@ -1313,3 +1313,46 @@ test('pannello a destra con quattro schede, Glasgow sotto i grafici', () => with
   await tab(page, 'eventi');
   assert.equal(await text(page, 'events-note'), 'Eventi non disponibili.');
 }));
+
+both('filtri per tipo, evento precedente e successivo', async page => {
+  await openNight(page, '2026-12-20');
+  const count = () => text(page, 'event-count'), rows = page.locator('#events button');
+  const filters = await page.locator('#event-filters button').allTextContents();
+  assert.equal(filters[0], 'Tutti 10');
+  assert.equal(filters.slice(1).reduce((sum, f) => sum + Number(f.split(' ').at(-1)), 0), 10);
+  assert.equal(await count(), '10 eventi');
+  assert.equal(await page.locator('#event-previous').isDisabled(), true);
+  await page.locator('#event-next').click();
+  await settle(page);
+  assert.equal(await count(), 'Evento 1 di 10');
+  assert.equal(await text(page, 'range'), '22:09:00 - 22:11:00');
+  assert.equal(await page.locator('#event-previous').isDisabled(), true);
+  await rows.nth(5).press('Enter');
+  await settle(page);
+  assert.equal(await count(), 'Evento 6 di 10');
+  assert.equal(await rows.nth(5).getAttribute('aria-current'), 'true');
+  assert.equal(await page.locator('#events [aria-current]').count(), 1);
+  assert.equal(await page.evaluate(() => document.activeElement.getAttribute('aria-current')), 'true');
+  await page.locator('#event-previous').click();
+  await settle(page);
+  assert.equal(await count(), 'Evento 5 di 10');
+  // Uno zoom a mano toglie la selezione.
+  await page.locator('#later').click();
+  await settle(page);
+  assert.equal(await count(), '10 eventi');
+  assert.equal(await page.locator('#events [aria-current]').count(), 0);
+  // Un filtro riduce elenco e conteggio.
+  const [name, total] = filters[1].split(' ');
+  await page.locator('#event-filters button').nth(1).click();
+  assert.equal(await rows.count(), Number(total), name);
+  assert.equal(await count(), `${total} eventi`);
+  assert.equal(await page.locator('#event-filters button').nth(1).getAttribute('aria-pressed'), 'true');
+  // La notte di prima non ha eventi: niente filtri né comandi, e al ritorno il filtro è "Tutti".
+  await page.locator('#night-previous').click();
+  await page.waitForFunction(() => /4 h 00/.test(document.getElementById('night-summary').textContent));
+  assert.equal(await page.locator('#event-filters').isVisible(), false);
+  assert.equal(await page.locator('#event-next').isVisible(), false);
+  await page.locator('#night-next').click();
+  await settle(page);
+  assert.equal(await rows.count(), 10);
+});

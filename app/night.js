@@ -3,7 +3,8 @@
 import {createPlot} from './plot.js';
 import {createGlasgowPlot,chosen} from './glasgow-plot.js';
 import {createNotes} from './notes.js';
-import {number,duration,clock,dateTitle,dateLong,datePrep,eventName,unitName,glasgowText,shiftText,sensorName,nightSummary,NAMES} from './format.js';
+import {createEventList} from './event-list.js';
+import {number,duration,clock,dateTitle,dateLong,datePrep,unitName,glasgowText,shiftText,sensorName,nightSummary,NAMES} from './format.js';
 import {createEventSymbol} from './symbols.js';
 import {iconSvg,createSelector} from './ui.js';
 import {offsetText,clockText,milliseconds} from './alignment.js';
@@ -68,6 +69,8 @@ export function createNight({archive,onClose,glasgow,onHide,onExclude,onAlign}){
   // Un istante si guarda nei due minuti attorno, come un evento.
   go:(start,end)=>{if(view)end>start?go(start,end-start):go(start-60000,120000);},
   onChange(list){marks=list;for(const {plot} of cards.values())plot.notes(list);}});
+
+ const eventList=createEventList({go:time=>view&&go(time-60000,120000)});
 
  const labels=()=>[...night.channels.map(c=>c.label),...night.channels.some(c=>c.label==='Flow.40ms')?[GLASGOW]:[]];
  const rank=label=>{const i=order.indexOf(label);return i<0?order.length:i;};
@@ -136,7 +139,7 @@ export function createNight({archive,onClose,glasgow,onHide,onExclude,onAlign}){
   notes.clear();$('night-notes').hidden=$('note-add').hidden=true;
   for(const {plot,csv} of cards.values()){plot.clear();csv?.clear();}
   $('night-body').hidden=true;$('night-summary').textContent='';$('night-problems').replaceChildren();
-  $('night-stats').hidden=true;$('stats-empty').hidden=true;$('events-note').textContent='';$('events').replaceChildren();$('night-glasgow').hidden=true;$('night-polar').hidden=true;$('night-sensors').hidden=true;clearSettings('');
+  $('night-stats').hidden=true;$('stats-empty').hidden=true;eventList.clear();$('night-glasgow').hidden=true;$('night-polar').hidden=true;$('night-sensors').hidden=true;clearSettings('');
  }
  async function open(wanted,focus=true,keep=null){
   wipe();key=wanted;
@@ -151,7 +154,7 @@ export function createNight({archive,onClose,glasgow,onHide,onExclude,onAlign}){
   figures();
   band();
   sensors();
-  events();
+  eventList.show(night.events,night.partialEvents);
   $('night-notes').hidden=$('note-add').hidden=false;notes.open(night);
   if(night.channels.length){
    $('night-body').hidden=false;
@@ -210,12 +213,6 @@ export function createNight({archive,onClose,glasgow,onHide,onExclude,onAlign}){
  function marked(element,type){if(type!==undefined)element.prepend(createEventSymbol(type));return element;}
  // Gli eventi del ventilatore stanno su tutti i grafici, quelli di un sensore solo sui suoi.
  const marksOf=name=>night.sensors.filter(r=>r.channels.some(c=>name===`sensor:${c.unit}:${c.name}`)).flatMap(r=>r.events);
- function events(){
-  $('events-note').textContent=!night.events?'Eventi non disponibili.':night.partialEvents?'Elenco incompleto: mancano gli eventi di una parte della notte.':night.events.length?'':'Nessun evento registrato.';
-  $('events').replaceChildren(...(night.events??[]).map(({time,duration,text})=>
-   item(marked(button(`${clock(time)} · ${eventName(text)}${duration?` · ${number(duration)} s`:''}`,'',()=>view&&go(time-60000,120000)),text))));
- }
-
  // Dal catalogo: la notte intera, qualunque sia lo zoom.
  function stats(){
   const list=Object.entries(night.stats),values=c=>$('stats-zeros').checked&&c.withoutZeros!==undefined?c.withoutZeros:c.all;
@@ -373,6 +370,7 @@ export function createNight({archive,onClose,glasgow,onHide,onExclude,onAlign}){
   if(remember){history.push(view);history=history.slice(-50);}
   span=Math.min(total,Math.max(SHORTEST,span));start=Math.max(night.origin,Math.min(night.end-span,start));
   view={start,end:start+span};
+  eventList.unpick();eventList.position(span===total?-Infinity:start+span/2);
   $('goto-note').textContent='';
   const whole=span===total,fixed=[...$('span').options].some(o=>Number(o.value)*1000===span);
   $('span').value=whole?'all':fixed?String(span/1000):'custom';

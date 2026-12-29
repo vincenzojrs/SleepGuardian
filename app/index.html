@@ -156,6 +156,11 @@
           </select>
         </label>
         <button id="later" class="ap-btn ap-btn--icona" type="button" aria-label="Avanti nel tempo"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4l5 5-5 5"/></svg></button>
+        <div id="event-nav" hidden>
+          <button id="event-previous" class="ap-btn ap-btn--icona" type="button" aria-label="Evento precedente"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 4 6 9l5 5"/></svg></button>
+          <span id="event-count" aria-live="polite"></span>
+          <button id="event-next" class="ap-btn ap-btn--icona" type="button" aria-label="Evento successivo"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4l5 5-5 5"/></svg></button>
+        </div>
         <form id="goto">
           <label class="ap-campo">Vai all'ora <input id="goto-time" type="time" step="1" required></label>
           <button class="ap-btn" type="submit">Vai</button>
@@ -190,6 +195,7 @@
     <aside class="ap-scheda night-side" aria-label="Dettagli della notte">
     <div id="panel-eventi">
       <p id="events-note"></p>
+      <div id="event-filters" role="group" aria-label="Tipo di evento" hidden></div>
       <ul id="events"></ul>
     </div>
     <div id="panel-numeri" hidden>
