@@ -228,6 +228,67 @@ const choose = async (page, button, files) => {
   const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.locator(button).click()]);
   await chooser.setFiles(files);
 };
+for (const name of Object.keys(BACKENDS)) test(`${name}: eliminare per sempre una notte dalle Impostazioni, da tastiera, e consentire di reimportarla`, async () => {
+  const env = await BACKENDS[name](browser);
+  try {
+    const page = await env.context.newPage(), errors = [];
+    page.on('pageerror', error => errors.push(error.message));
+    await page.goto(env.origin + '/app/');
+    const status = text => page.waitForFunction(t => new RegExp(t).test(document.getElementById('status').textContent), text);
+    const focused = () => page.evaluate(() => document.activeElement.textContent);
+    await page.locator('#folder:enabled').setInputFiles(card);
+    await status('Importate 2 notti nuove');
+    await page.evaluate(async () => { const a = await (await import('/archive/open.js')).openArchive(); await a.excludeNight('2026-12-20'); });
+    await page.reload();
+    await go(page, 'impostazioni');
+    const remove = page.getByRole('button', {name: 'Elimina per sempre la notte del 20 dicembre 2026'});
+
+    // Annullare non cambia niente e il fuoco torna dov'era.
+    await remove.focus();
+    await page.keyboard.press('Enter');
+    const panel = page.locator('#removal');
+    await panel.waitFor();
+    assert.equal(await focused(), 'Annulla');
+    const shown = await panel.textContent();
+    for (const part of ['20 dicembre 2026', 'file della scheda', 'STR.EDF', 'scheda SD']) assert.ok(shown.includes(part), part + ': ' + shown);
+    assert.ok(!shown.includes('cartella sincronizzata') && !shown.includes('backup'), shown);
+    await page.keyboard.press('Enter');
+    await panel.waitFor({state: 'hidden'});
+    assert.equal(await page.locator('#excluded legend').textContent(), 'Notti escluse (1)');
+    assert.equal(await focused(), 'Elimina per sempre');
+
+    await remove.click();
+    await panel.getByRole('button', {name: 'Elimina', exact: true}).click();
+    await status('Notte del 20 dicembre 2026 eliminata per sempre');
+    assert.equal(await page.locator('#excluded').isVisible(), false);
+    assert.equal(await page.locator('#removed legend').textContent(), 'Notti eliminate (1)');
+    assert.equal(await focused(), 'Consenti di reimportarla');
+
+    await page.locator('#folder:enabled').setInputFiles(card);
+    await status('1 eliminata, non reimportata\\.');
+
+    await go(page, 'impostazioni');
+    await page.getByRole('button', {name: 'Consenti di reimportare la notte del 20 dicembre 2026'}).click();
+    await status('si potrà reimportare');
+    assert.equal(await page.locator('#removed').isVisible(), false);
+    await page.locator('#folder:enabled').setInputFiles(card);
+    await status('Importate 1 notti nuove');
+
+    // Un errore si dice e la notte resta esclusa.
+    await page.evaluate(async () => { const a = await (await import('/archive/open.js')).openArchive(); await a.excludeNight('2026-12-20'); });
+    await page.reload();
+    await go(page, 'impostazioni');
+    await remove.click();
+    await panel.waitFor();
+    await page.evaluate(() => { IDBDatabase.prototype.transaction = () => { throw Error('guasto'); }; });
+    await env.server?.stop();
+    await panel.getByRole('button', {name: 'Elimina', exact: true}).click();
+    await status('guasto|non risponde');
+    assert.equal(await page.locator('#excluded legend').textContent(), 'Notti escluse (1)');
+    assert.deepEqual(errors, []);
+  } finally { await env.close(); }
+});
+
 const onApp = async run => {
   const env = await BACKENDS.browser(browser);
   try {
