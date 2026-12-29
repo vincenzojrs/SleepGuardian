@@ -632,7 +632,8 @@ test('un orario fuori dalla notte non sposta la vista e lo dice', async () => {
     // Nella pausa tra le 23:00 e le 23:15 ci si va lo stesso.
     await jump(page, '23:05');
     assert.equal(await text(page, 'range'), 'Dalle 23:04:00 alle 23:06:00');
-    assert.equal(await curve(page, 'Flow.40ms', 0.5), null);
+    // Non al centro, dove c'è la scritta "Nessun dato": il suo grigio è vicino a quello della curva.
+    assert.equal(await curve(page, 'Flow.40ms', 0.25), null);
     // Nel campo le frecce restano sue, Esc vale come dagli altri comandi.
     await page.locator('#goto-time').press('ArrowLeft');
     assert.equal(await text(page, 'range'), 'Dalle 23:04:00 alle 23:06:00');
@@ -707,6 +708,8 @@ both('una notte Philips: intervalli, eventi, statistiche e impostazioni', async 
   assert.deepEqual(await page.locator('#events button').allTextContents(), ['Apnea ostruttiva 22:00:23 ', 'Ipopnea 22:01:27 ', 'Respiro periodico 22:01:40 8 s']);
   assert.equal(await page.locator('#night-problems li').count(), 0);
 
+  // Larghezza dispari: il passaggio da 8 a 10 cade sul bordo di un pixel, non a metà.
+  await page.setViewportSize({width: 1201, height: 720});
   await page.locator('#span button[value="120"]').click();
   await settle(page);
   // Pressione 8 per un minuto, poi 10: due tratti orizzontali, niente che li unisca.
@@ -1431,7 +1434,8 @@ both('durata a pulsanti; indietro, avanti e annulla solo da ingranditi', async p
   assert.deepEqual(await pressed(), ['10 minuti']);
   assert.deepEqual(await zoomed(), [true, true, true, true]);
   assert.equal(await text(page, 'range'), 'Dalle 22:00:00 alle 22:10:00');
-  await drag(page, 'Flow.40ms', 0.2, 0.7);
+  // Quattro minuti e mezzo: una durata che nessun pulsante ha.
+  await drag(page, 'Flow.40ms', 0.2, 0.65);
   assert.deepEqual(await pressed(), []);
   // Il comando usato sparisce tornando alla notte intera: il fuoco resta sulla durata.
   await page.locator('#undo-zoom').click();

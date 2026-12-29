@@ -6,7 +6,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const {chromium} = require('playwright');
-const {BACKENDS} = require('./helpers.js');
+const {BACKENDS, ORIGIN, newContext} = require('./helpers.js');
 const {sampleNight, therapyFile} = require('../synthetic/sample-night.js');
 const {philipsCard} = require('../synthetic/philips-card.js');
 
@@ -540,9 +540,11 @@ test('componenti comuni: selettore da tastiera, pulsanti a icona, schede mai ann
     assert.deepEqual(await span.locator('button').evaluateAll(list => list.map(b => b.ariaPressed)), ['false', 'false', 'true']);
     for (const id of ['event-previous', 'event-next', 'night-previous', 'night-next']) {
       assert.ok(await page.locator('#' + id).getAttribute('aria-label'), id);
-      assert.equal(await page.locator('#' + id).evaluate(b => getComputedStyle(b).width + ' ' + getComputedStyle(b).minHeight), '44px 44px', id);
+      assert.equal(await page.locator('#' + id).evaluate(b => getComputedStyle(b).width + ' ' + getComputedStyle(b).minHeight), '36px 36px', id);
     }
     await page.setViewportSize({width: 390, height: 800});
+    // Su schermo stretto restano alti 44px.
+    assert.equal(await page.locator('#event-next').evaluate(b => getComputedStyle(b).width + ' ' + getComputedStyle(b).minHeight), '44px 44px');
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= 390));
     // Un campo file disattivato si distingue.
     const look = () => page.locator('#migrate-folder').evaluate(e => { const s = getComputedStyle(e, '::file-selector-button'); e.disabled = !e.disabled; return s.backgroundColor + s.cursor; });
@@ -722,4 +724,20 @@ test('la pagina Note legge tutte le note con una richiesta sola', async () => {
     await page.locator('#all-notes li').nth(1).waitFor();
     assert.equal(requests.length, 1, requests.join(' '));
   } finally { await env.close(); }
+});
+
+test('su uno schermo largo al tocco il menu "Aggiungi altri dati" non copre il suo pulsante', async () => {
+  const context = await newContext(browser, {viewport: {width: 1024, height: 768}, hasTouch: true, isMobile: true});
+  try {
+    const page = await context.newPage();
+    await page.goto(ORIGIN + '/app/');
+    await page.locator('#folder:enabled').setInputFiles(card);
+    await page.locator('#add:enabled').tap();
+    await page.locator('#add-menu button').first().waitFor();
+    // La posizione arriva con l'evento toggle, al fotogramma dopo.
+    await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
+    const button = await page.locator('#add').boundingBox(), menu = await page.locator('#add-menu').boundingBox();
+    assert.equal(button.height, 44);
+    assert.ok(menu.y >= button.y + button.height || menu.y + menu.height <= button.y, JSON.stringify({button, menu}));
+  } finally { await context.close(); }
 });

@@ -13,6 +13,7 @@ import {createFolderPanel} from './folder.js';
 import {createBackupPanel} from './backup.js';
 import {createMigratePanel} from './migrate.js';
 import {createViews} from './views.js';
+import {beside} from './ui.js';
 import {createNotesPage} from './notes-page.js';
 import {showFailure,hideFailure} from './failure.js';
 import {number,duration,dateLong,datePrep,unitName} from './format.js';
@@ -23,6 +24,7 @@ const COLUMNS=[['apnea','Apnee'],['hypopnea','Ipopnee'],['mean:Press.2s','Pressi
 const PHILIPS=[['apnea','Apnee'],['hypopnea','Ipopnee'],['mean:PRS1.Pressure','Pressione media'],['mean:PRS1.TotalLeak','Perdite totali medie']];
 
 const views=createViews();
+beside($('add'),$('add-menu'));
 const glasgow=createGlasgow({onChange(){latest.update();trend.update();night.glasgow();}});
 const latest=createLatest({glasgow:glasgow.get,onChange:()=>showColumn()});
 let archive,onHide,onAlign,onExclude,onRestore,onRemove,onAllow,excluding=false;

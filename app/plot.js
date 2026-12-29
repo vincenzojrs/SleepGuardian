@@ -107,7 +107,7 @@ export function createPlot({onZoom,onPan,onCursor,onClick,onSelect,onNote,select
   view=shown;tip.hide();
   const {start,end,events}=view,dpr=devicePixelRatio||1,w=element.clientWidth,css=getComputedStyle(element);
   canvas.width=Math.round(w*dpr);canvas.height=Math.round(height*dpr);
-  ctx.setTransform(dpr,0,0,dpr,0,0);ctx.font='14px '+css.fontFamily;ctx.fillStyle=css.color;
+  ctx.setTransform(dpr,0,0,dpr,0,0);ctx.font='12px '+css.fontFamily;ctx.fillStyle=css.color;
   ctx.textAlign='center';
   const {step,ticks}=timeAxis(start,end,width());
   for(const time of ticks){

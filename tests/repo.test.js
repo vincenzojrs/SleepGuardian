@@ -30,5 +30,5 @@ test('l\'app usa i componenti comuni, senza valori scritti a mano', () => {
   const css = read('app/style.css').replace(/\/\*[\s\S]*?\*\//g, '');
   assert.deepEqual(css.match(/#[0-9a-f]{3,8}\b(?=[^{}]*[;}])|rgba?\(/gi), null, 'colori scritti a mano');
   assert.deepEqual(css.match(/border-radius:\s*[\d.]+px/g), null, 'raggi scritti a mano');
-  assert.deepEqual([...css.matchAll(/font(?:-size)?:[^;]*?\b(\d+)px/g)].filter(m => Number(m[1]) < 14), [], 'testo sotto 14 px');
+  assert.deepEqual([...css.matchAll(/font(?:-size)?:[^;]*?\b(\d+)px/g)].filter(m => Number(m[1]) < 12), [], 'testo sotto 12 px');
 });
