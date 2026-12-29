@@ -156,7 +156,7 @@ export function createNight({archive,onClose,glasgow,onHide,onExclude,onAlign}){
   opening.abort();drawing.abort();closeAlignment();
   night=view=cursor=answered=null;history=[];
   notes.clear();$('night-notes').hidden=$('note-add').hidden=true;
-  for(const {plot,csv} of cards.values()){plot.clear();csv?.clear();}
+  for(const {plot,csv,block} of cards.values()){block(null);plot.clear();csv?.clear();}
   $('night-body').hidden=true;$('curve-legend').replaceChildren();$('night-summary').textContent='';$('night-problems').replaceChildren();
   $('night-stats').hidden=true;$('stats-empty').hidden=true;eventList.clear();strip.clear();$('night-glasgow').hidden=true;$('night-polar').hidden=true;$('night-sensors').hidden=true;clearSettings('');
  }
@@ -175,7 +175,7 @@ export function createNight({archive,onClose,glasgow,onHide,onExclude,onAlign}){
   sensors();
   eventList.show(night.events,night.partialEvents);
   $('night-notes').hidden=$('note-add').hidden=false;notes.open(night);
-  if(labels().length){
+  if(labels().length&&night.origin!==null){
    $('night-body').hidden=false;
    meet();arrange();strip.show(night);
    (keep?go(keep.start,keep.end-keep.start,false):go(night.origin,night.end-night.origin,false)).then(()=>{settings(signal);breaths(signal);});
@@ -359,7 +359,7 @@ export function createNight({archive,onClose,glasgow,onHide,onExclude,onAlign}){
   const cancel=button('Annulla',`Annulla l'esportazione: ${nameOf(name)}`,()=>stop.abort());
   cancel.hidden=true;
   bar.append(cancel,note);
-  return {bar,starters,clear(){note.textContent='';}};
+  return {bar,starters,busy:()=>!cancel.hidden,clear(){note.textContent='';}};
  }
  function card(name){
   if(cards.has(name))return cards.get(name);
@@ -385,8 +385,9 @@ export function createNight({archive,onClose,glasgow,onHide,onExclude,onAlign}){
   element.ondrop=e=>{if(!dragged)return;e.preventDefault();element.classList.remove('target');move(dragged,name);};
   const state=document.createElement('div');state.className='curve-state ap-avviso';state.hidden=true;
   // 'ecg': vista troppo larga. 'lost': originale illeggibile, con il motivo se c'è. null: il grafico.
+  let failed=false;
   function block(kind,detail){
-   state.hidden=!kind;plot.element.hidden=!!kind;
+   failed=kind==='lost'&&!!detail;state.hidden=!kind;plot.element.hidden=!!kind;
    if(!kind)return;
    plot.clear();
    const text=document.createElement('p');
@@ -396,7 +397,7 @@ export function createNight({archive,onClose,glasgow,onHide,onExclude,onAlign}){
    state.replaceChildren(text,...more);
   }
   header.append(handle,title);element.append(header,menu,state,plot.element,...csv?[csv.bar]:[]);
-  cards.set(name,{element,plot,title,csv,actions,up,down,block});
+  cards.set(name,{element,plot,title,csv,actions,up,down,block,get failed(){return failed;}});
   return cards.get(name);
  }
  function arrange(){
@@ -418,7 +419,7 @@ export function createNight({archive,onClose,glasgow,onHide,onExclude,onAlign}){
    const inGroup=of(list,group);
    inGroup.forEach((name,i)=>{
     const {up,down,csv}=card(name);up.disabled=!i;down.disabled=i===inGroup.length-1;
-    for(const starter of csv?.starters??[])starter.disabled=lost(name);
+    for(const starter of csv?.starters??[])starter.disabled=lost(name)||csv.busy();
    });
   }
   offer();
@@ -454,10 +455,15 @@ export function createNight({archive,onClose,glasgow,onHide,onExclude,onAlign}){
   const {signal}=drawing=new AbortController(),{start,end}=view,list=visible(),events=night.events??[];
   // Al posto del grafico un riquadro, per ciò che non si può disegnare.
   const blocked=name=>lost(name)?'lost':name==='polar:ecg'&&end-start>ECG_LIMIT?'ecg':null;
-  for(const name of list)card(name).block(blocked(name));
+  for(const name of list){
+   const kind=blocked(name);
+   if(kind||!card(name).failed)card(name).block(kind);
+  }
   const drawn=list.filter(name=>!blocked(name)),asked=needed(drawn);
   // I grafici sono larghi uguali. L'EPAP sovrapposta può non averne uno suo.
-  const pixels=drawn.length?card(drawn[0]).plot.pixels:0;
+  const measured=drawn.find(name=>!card(name).failed)??drawn[0];
+  if(measured)card(measured).block(null);
+  const pixels=measured?card(measured).plot.pixels:0;
   let windows;
   const read=name=>{
    const found=ask(signal,'getSignalWindow',key,name,start,end,pixels);
@@ -475,7 +481,7 @@ export function createNight({archive,onClose,glasgow,onHide,onExclude,onAlign}){
    if(name===GLASGOW)continue;
    const {plot,block}=card(name),found=of(name);
    if(found.failed)block('lost',found.failed);
-   else plot.show({start,end,window:found,overlay:pressures(name)?of(EPAP):null,events:[...events,...marksOf(name)],notes:marks});
+   else{block(null);plot.show({start,end,window:found,overlay:pressures(name)?of(EPAP):null,events:[...events,...marksOf(name)],notes:marks});}
   }
   legend(drawn,of);
   answered=null;follow();

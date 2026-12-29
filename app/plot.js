@@ -138,7 +138,7 @@ export function createPlot({onZoom,onPan,onCursor,onNote,height=180,paint=curves
   const x=xOf(time);
   line.style.left=x+'px';label.textContent=text;label.hidden=!text;clockLabel.textContent=at;
   // Centrate sulla linea, ma dentro il grafico.
-  for(const chip of [clockLabel,label]){const w=chip.offsetWidth;chip.style.left=Math.max(-x,Math.min(element.clientWidth-w-x-1,-w/2))+'px';}
+  for(const chip of [clockLabel,label]){chip.style.maxWidth=element.clientWidth-2+'px';const w=chip.offsetWidth;chip.style.left=Math.max(-x,Math.min(element.clientWidth-w-x-1,-w/2))+'px';}
  }
  function clear(){view=drag=null;place();canvas.width=canvas.width;cursor(null);zoom.hidden=true;}
 

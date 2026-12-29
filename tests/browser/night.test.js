@@ -1633,3 +1633,63 @@ test('più di tre curve Glasgow salvate: restano le prime tre dell\'elenco', () 
   await openNight(page, '2026-12-21');
   assert.deepEqual(await page.locator('.signal[data-signal="glasgow"] .series input:checked').evaluateAll(list => list.map(e => e.value)), ['overall', 'skew', 'spike']);
 }, {files: [brp(21, 1)]}));
+
+test('a esportazione in corso i CSV di quella curva restano spenti, anche se le curve si spostano', () => withNights('browser', async page => {
+  await openNight(page, '2026-12-20');
+  await fakePicker(page);
+  await page.evaluate(() => { window.hold = m => m.method === 'exportSignal'; });
+  await action(page, 'Flow.40ms', 'CSV del segnale intero');
+  await action(page, 'Leak.2s', 'Sposta su');
+  await settle(page);
+  assert.ok(await page.locator('.signal[data-signal="Flow.40ms"] .curve-menu button', {hasText: 'CSV della finestra'}).isDisabled());
+  await card(page).getByRole('button', {name: 'Annulla l\'esportazione: Flusso'}).click();
+  await exportNote(page, /Esportazione annullata/);
+  assert.equal(await page.locator('.signal[data-signal="Flow.40ms"] .curve-menu button', {hasText: 'CSV della finestra'}).isDisabled(), false);
+}));
+
+test('a 390 px un valore lungo sotto il cursore va a capo e non allarga la pagina', () => withNights('browser', async page => {
+  await page.setViewportSize({width: 390, height: 800});
+  const found = await page.evaluate(async () => {
+    const {createPlot} = await import('/app/plot.js'), plot = createPlot({onZoom() {}, onPan() {}, onCursor() {}, onNote() {}});
+    document.querySelector('main').append(plot.element);
+    plot.show({start: 0, end: 1000, window: {lo: 0, hi: 1, segments: []}, overlay: null, events: [], notes: []});
+    plot.cursor(500, 'HRV (RMSSD, candidato) 32 (escluso dal controllo di qualità)', '22:00:00');
+    const chip = plot.element.querySelector('.cursor span:last-child').getBoundingClientRect(), box = plot.element.getBoundingClientRect();
+    return {out: Math.max(box.left - chip.left, chip.right - box.right), page: document.documentElement.scrollWidth};
+  });
+  assert.ok(found.out <= 1 && found.page <= 390, JSON.stringify(found));
+}));
+
+test('con un originale della fascia perso il suo riquadro resta mentre la vista si sposta', () => withNights('portatile', async (page, env) => {
+  await storeBand(page, env.module);
+  const read = url => page.evaluate(u => fetch(u, {headers: {'X-Sleep-Guardian': '1'}}).then(r => r.json()), url);
+  const hr = band.find(f => f.path.endsWith('000_hr.csv')), rows = await read('/api/polar'), sources = await read('/api/sources');
+  const file = rows[0].files.find(f => f.name === path.basename(hr.path));
+  fs.rmSync(path.join(env.server.dir, 'sources', sources.find(s => s.operation === file.operation && s.path.endsWith('/000_hr.csv')).sha256));
+  await openApp(page, env);
+  await openNight(page, '2026-12-20');
+  await page.locator('#span button[value="600"]').click();
+  await settle(page);
+  assert.ok(await box(page, 'polar:hr').isVisible());
+  await page.evaluate(() => { window.hold = m => m.method === 'getSignalWindow'; });
+  await page.locator('#later').click();
+  assert.ok(await box(page, 'polar:hr').isVisible(), 'il riquadro resta in attesa della risposta');
+  await page.evaluate(() => { window.hold = null; window.held.splice(0).forEach(f => f()); });
+  await settle(page);
+  assert.ok(await box(page, 'polar:hr').isVisible());
+  assert.ok(await curve(page, 'Press.2s', 0.5));
+}));
+
+test('senza orari e senza originali restano il riepilogo e la nota al mezzogiorno di quel giorno', () => withNights('portatile', async (page, env) => {
+  const {DatabaseSync} = require('node:sqlite');
+  const db = new DatabaseSync(path.join(env.server.dir, 'archive.sqlite'), {timeout: 5000});
+  const {payload} = db.prepare("SELECT payload FROM catalog WHERE key = '2026-12-20'").get();
+  db.prepare("UPDATE catalog SET payload = ? WHERE key = '2026-12-20'").run(JSON.stringify({...JSON.parse(payload), intervals: [], usage: 0}));
+  for (const {sha256} of db.prepare("SELECT sha256 FROM sources WHERE path LIKE '%20261220%'").all()) fs.rmSync(path.join(env.server.dir, 'sources', sha256), {force: true});
+  db.close();
+  await openApp(page, env);
+  await openNight(page, '2026-12-20');
+  assert.equal(await page.locator('#night-body').isVisible(), false);
+  await page.locator('#note-add').click();
+  assert.match(await page.locator('#note-start').inputValue(), /^2026-12-20T12:00/);
+}));

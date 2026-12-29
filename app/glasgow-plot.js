@@ -5,9 +5,9 @@ import {number} from './format.js';
 import {createSelector} from './ui.js';
 import {COMPONENTS} from '../engine/glasgow.js';
 const ROWS=[['overall','Totale'],...COMPONENTS],ROW=26,HEIGHT=ROWS.length*ROW+40;
-// Il totale va da 0 a 9, le componenti da 0 a 1.
 // Al massimo tre curve insieme: le distingue il tratto, nell'ordine dell'elenco.
 const STROKES=[['solid',[]],['dashed',[9,5]],['dotted',[2,4]]];
+// Il totale va da 0 a 9, le componenti da 0 a 1.
 const share=(bin,key)=>key==='overall'?bin.overall/9:bin[key];
 
 // Il nome sta sopra la sua striscia: così il margine è quello degli altri grafici e gli orari sono allineati.
