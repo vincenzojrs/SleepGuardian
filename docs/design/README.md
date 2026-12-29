@@ -99,7 +99,7 @@ Chiedi al proprietario prima di disegnare queste parti:
 
 - come distinguere molte metriche insieme nell'andamento: per ora usano tinte spente fuori dai token, in `app/style.css`;
 - logo o simbolo dell'app;
-- gesti sui grafici (cursore, zoom, trascinamenti) come regola comune: per ora vale il comportamento dell'app;
+- gesti sui grafici (cursore, zoom, trascinamenti) come regola comune a tutte le app: in SleepGuardian valgono quelli di [`sleepguardian.md`](sleepguardian.md);
 - tablet: per ora vale la versione per computer, con la colonna laterale sotto;
 - un comando nell'app per scegliere il tema a mano.
 
