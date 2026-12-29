@@ -1,6 +1,6 @@
 # SG-59 Import Polar di più notti - piano
 
-> **Per gli agenti:** eseguire con `executing-plans` o `subagent-driven-development`, con `tdd` e `ponytail`. Passi con caselle (`- [ ]`).
+> **Per gli agenti:** eseguire con `executing-plans` o `subagent-driven-development`, con `tdd` e `ponytail`. Passi con caselle (`- [x]`).
 
 ## In parole semplici
 
@@ -52,8 +52,8 @@ Ramo `docs/sg-59-piano` rinominato in `feat/sg-59-polar-piu-notti`. Ogni task: p
 
 **Produce:** `groupRecordings(entries: {path: string, file}[]) -> {label: string, files: []}[]`, in ordine di `label`. `path` è `webkitRelativePath`, o il nome se vuoto.
 
-- [ ] Prove: due cartelle con `session.json` danno due gruppi con il nome della cartella; ogni `.zip` è un gruppo con il nome del file senza estensione; file sciolti senza percorso danno un gruppo "File scelti"; i file di una cartella senza `session.json` non formano un gruppo; se non c'è nessun `session.json` né ZIP resta un solo gruppo con tutto, così esce l'errore di oggi.
-- [ ] Implementare e verificare con `node --test tests/polar.test.js`.
+- [x] Prove: due cartelle con `session.json` danno due gruppi con il nome della cartella; ogni `.zip` è un gruppo con il nome del file senza estensione; file sciolti senza percorso danno un gruppo "File scelti"; i file di una cartella senza `session.json` non formano un gruppo; se non c'è nessun `session.json` né ZIP resta un solo gruppo con tutto, così esce l'errore di oggi.
+- [x] Implementare e verificare con `node --test tests/polar.test.js`.
 
 ### Task 2: l'elenco
 
@@ -66,9 +66,9 @@ Ramo `docs/sg-59-piano` rinominato in `feat/sg-59-polar-piu-notti`. Ogni task: p
 - Tabella `#polar-list-preview`: casella con Cartella, Orologio del ventilatore, Notte PAP, In comune, Esito.
 - Il fuso vale per tutte le righe; cambiandolo si rilegge l'elenco. Il cambio d'ora rilegge solo la sua riga (`#polar-clock` diventa un campo per riga).
 - Con una riga sola restano `#polar-offset` e `#polar-night`.
-- [ ] Prove: cartella con tre notti (una senza PAP, una già collegata, una nuova) con testi, caselle e pulsante "Collega 2 registrazioni"; riga nascosta non selezionata; riga con cambio d'ora che si sblocca dopo la risposta; doppione; cartella illeggibile; "Annulla" durante la lettura.
-- [ ] Adeguare le prove di oggi su `#polar-times` e sul riquadro.
-- [ ] Implementare e verificare con `node --test tests/browser/night.test.js tests/browser/page.test.js`.
+- [x] Prove: cartella con tre notti (una senza PAP, una già collegata, una nuova) con testi, caselle e pulsante "Collega 2 registrazioni"; riga nascosta non selezionata; riga con cambio d'ora che si sblocca dopo la risposta; doppione; cartella illeggibile; "Annulla" durante la lettura.
+- [x] Adeguare le prove di oggi su `#polar-times` e sul riquadro.
+- [x] Implementare e verificare con `node --test tests/browser/night.test.js tests/browser/page.test.js`.
 
 ### Task 3: collegare le selezionate
 
@@ -78,12 +78,19 @@ Ramo `docs/sg-59-piano` rinominato in `feat/sg-59-polar-piu-notti`. Ogni task: p
 - Tutto riuscito: la pagina si chiude, "Collegate N registrazioni Polar." (con una: il testo di oggi).
 - Qualcosa fallito: la pagina resta, Esito dice "Collegata" o il motivo, per quelle non tentate "Non provata".
 - `NO_SPACE` e `SERVER_GONE` fermano il ciclo.
-- [ ] Prove: tutte riuscite; la seconda di tre fallisce e le altre due sono collegate; spazio finito ferma il ciclo; reimport della stessa cartella non aggiunge righe in `getPolar`.
-- [ ] Implementare e verificare.
+- [x] Prove: tutte riuscite; la seconda di tre fallisce e le altre due sono collegate; spazio finito ferma il ciclo; reimport della stessa cartella non aggiunge righe in `getPolar`.
+- [x] Implementare e verificare.
 
 ### Task 4: confronto e consegna
 
-- [ ] Schermata a 1440 px in `docs/design/confronti/`, con le differenze dal wireframe.
+- [x] Schermata a 1440 px in `docs/design/confronti/`, con le differenze dal wireframe.
 - [ ] Spuntare SG-59 nel piano, suite intera, revisore indipendente con `ponytail-review`, PR che chiude #123. Il merge spetta al proprietario.
 
 **Ritorno:** revert della PR.
+
+## Differenze dal wireframe
+
+- Il titolo sta dentro una scheda, come nella pagina del sensore.
+- La data è breve ("13 dic") e il sottotitolo conta le registrazioni, non le notti.
+- Manca "1 annotazione": arriva con la #94.
+- Con una sola registrazione ci sono anche scarto e notte (decisione 5).
