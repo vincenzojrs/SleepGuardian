@@ -310,6 +310,7 @@ test('il tasto indietro e la ricarica tengono la vista e il grafico; la notte ap
   await page.locator('nav a[href="#notti"]').click();
   assert.equal(await page.locator('#night').isVisible(), true);
   assert.equal(await page.locator('#range').textContent(), range);
+  assert.equal(await page.locator('#night-close').textContent(), 'Torna al recap');
   await page.locator('#night-close').click();
   await at(page, 'recap');
   assert.equal(await page.evaluate(() => document.activeElement.id), 'open-night');
@@ -527,7 +528,8 @@ test('un import non riuscito dice perché, che cosa è rimasto intatto e che cos
 test('Notti, Note e Impostazioni: la tabella apre una notte e dice note ed escluse, le note stanno tutte insieme', () => onApp(async page => {
   await imported(page);
   await page.locator('#folder:enabled').waitFor({state: 'attached'});
-  page.on('dialog', dialog => dialog.accept());
+  let answer = true;
+  page.on('dialog', dialog => answer ? dialog.accept() : dialog.dismiss());
   const nights = page.locator('#nights tbody tr');
   await go(page, 'note');
   await page.locator('#notes-empty').waitFor();
@@ -541,8 +543,40 @@ test('Notti, Note e Impostazioni: la tabella apre una notte e dice note ed esclu
   await page.locator('#note-text').fill('Ho sentito un soffio. '.repeat(20));
   await page.locator('#note-save').click();
   await page.locator('#note-list li').waitFor();
-  // "Torna all'andamento" porta al Recap.
-  await page.locator('#night-close').click();
+  // Si torna da dove si è venuti: la tabella, con il fuoco sulla notte aperta.
+  const close = page.locator('#night-close');
+  assert.equal(await close.textContent(), 'Torna alle notti');
+  await close.click();
+  await at(page, 'notti');
+  assert.equal(await page.locator('#nights-list').isVisible(), true);
+  assert.equal(await page.evaluate(() => document.activeElement.closest('#nights tr')?.rowIndex), 1);
+  // Anche la voce Notti riporta alla tabella, senza perdere una nota non salvata.
+  await nights.first().getByRole('button').click();
+  await page.locator('#note-add').click();
+  await page.locator('#note-title').fill('Da non perdere');
+  answer = false;
+  await go(page, 'notti');
+  assert.equal(await page.locator('#night').isVisible(), true);
+  assert.equal(await close.textContent(), 'Torna alle notti');
+  answer = true;
+  await page.locator('#note-cancel').click();
+  // Cmd o Ctrl+clic apre una scheda, il doppio clic da un'altra vista non chiude la notte.
+  const link = page.locator('nav a[href="#notti"]');
+  await link.click({modifiers: ['ControlOrMeta']});
+  assert.equal(await page.locator('#night').isVisible(), true);
+  await go(page, 'note');
+  await link.dblclick();
+  assert.equal(await page.locator('#night').isVisible(), true);
+  // Sotto la pagina di un sensore la voce chiude quella, non la notte.
+  await page.locator('#sensor-files').setInputFiles({name: 'sensore.csv', mimeType: 'text/csv', buffer: Buffer.from('timestamp_unix_ns,value\n1,1\n')});
+  await page.locator('#sensor-preview').waitFor();
+  assert.equal(await page.locator('#night').isVisible(), false);
+  await go(page, 'notti');
+  assert.equal(await page.locator('#night').isVisible(), true);
+  await page.locator('#sensor-cancel').click();
+  await go(page, 'notti');
+  assert.equal(await page.locator('#nights-list').isVisible(), true);
+  assert.equal(await page.locator('#night').isVisible(), false);
   await go(page, 'note');
   const note = page.locator('#all-notes li');
   await note.waitFor();
@@ -551,7 +585,9 @@ test('Notti, Note e Impostazioni: la tabella apre una notte e dice note ed esclu
   await page.locator('#night-title').waitFor();
   assert.ok(await page.locator('#view-notti').isVisible());
 
-  await page.locator('#night-close').click();
+  assert.equal(await close.textContent(), 'Torna alle note');
+  await close.click();
+  await at(page, 'note');
   await go(page, 'notti');
   await page.locator('#nights tbody tr', {hasText: '1 nota'}).waitFor();
   const count = await nights.count();
