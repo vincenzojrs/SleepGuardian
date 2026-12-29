@@ -3,6 +3,7 @@
 import {openArchive} from '../archive/open.js';
 import {createTrend,catalogMetrics} from './trend.js';
 import {createLatest} from './latest.js';
+import {createLastNight} from './lastnight.js';
 import {createNight,row} from './night.js';
 import {createGlasgow} from './glasgow.js';
 import {createPolarImport} from './polar.js';
@@ -20,16 +21,34 @@ const PHILIPS=[['apnea','Apnee'],['hypopnea','Ipopnee'],['mean:PRS1.Pressure','P
 
 const views=createViews();
 const glasgow=createGlasgow({onChange(){latest.update();trend.update();night.glasgow();}});
-const latest=createLatest({glasgow:glasgow.get});
+const latest=createLatest({glasgow:glasgow.get,onChange:()=>showColumn()});
 let archive,onHide,onAlign,onExclude,onRestore,excluding=false;
 const night=createNight({archive:()=>archive,glasgow:glasgow.get,onClose(){$('nights-list').hidden=false;if(!excluding&&views.current()==='notti'){views.go('recap');$('open-night').focus();}},onHide:id=>onHide(id),onAlign:(id,options)=>onAlign(id,options),onExclude:key=>onExclude(key)});
-const trend=createTrend({glasgow:glasgow.get,onOpen(key){$('nights-list').hidden=true;views.go('notti');night.open(key);}});
+const trend=createTrend({glasgow:glasgow.get,onPick:()=>showColumn()});
+// note: si apre per scriverci.
+async function openNight(key,note){
+ $('nights-list').hidden=true;views.go('notti');
+ await night.open(key);
+ if(note&&!$('note-add').hidden)$('note-add').click();
+}
+const column=createLastNight({archive:()=>archive,onOpen:openNight,onSelect:key=>trend.select(key)});
+// Cambia quando l'archivio o le note vanno riletti.
+let version=0,listed=new Map();
+function showColumn(){
+ const state=latest.state(),keys=state?.rows.map(r=>r.key);
+ if(!state)return column.show(null);
+ const key=keys.includes(trend.selected())?trend.selected():keys.at(-1);
+ column.show({key,keys,night:listed.get(key),row:state.rows[keys.indexOf(key)],metrics:state.metrics,chosen:state.chosen,version});
+}
 
 // Tornando al Recap le note possono essere cambiate.
-addEventListener('hashchange',()=>{if(views.current()==='recap')trend.notes();});
+addEventListener('hashchange',()=>{if(views.current()==='recap'){trend.notes();version++;showColumn();}});
 
 async function show(archive){
- const nights=await archive.listNights(),columns=nights.some(n=>n.channels.some(c=>c.startsWith('PRS1.')))?PHILIPS:COLUMNS;
+ version++;
+ const nights=await archive.listNights();
+ listed=new Map(nights.map(n=>[n.key,n]));
+ const columns=nights.some(n=>n.channels.some(c=>c.startsWith('PRS1.')))?PHILIPS:COLUMNS;
  const read=await archive.getTrend({},[...new Set([...catalogMetrics(nights),...columns.map(([metric])=>metric)])]),{units,rows}=read;
  const heading=([metric,name])=>metric.startsWith('mean:')&&units[metric]?`${name} (${unitName(units[metric])})`:name;
  $('nights').tHead.replaceChildren(row('th',['Notte','Uso','Dati',...columns.map(heading)]));

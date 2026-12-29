@@ -28,16 +28,15 @@ const channelsOf=nights=>[...new Set(nights.flatMap(n=>n.channels))];
 export const catalogMetrics=nights=>['usage','apnea','hypopnea','polar:hr','polar:rmssd',...channelsOf(nights).map(c=>'mean:'+c)];
 
 // onOpen(key): si apre la notte scelta nel grafico. glasgow(key): il risultato di una notte, come in glasgow.js.
-export function createTrend({onOpen,glasgow}){
+export function createTrend({glasgow,onPick}){
  const counted=new Map();
  // from: il primo giorno del periodo, per data. null: si guarda la fine e la si segue.
  let archive,nights=[],rows=[],units={},definitions=[],days=[],active=[],excluded=[],notes={},noteTurn=0,from=null,mode='chart',sources={},hovered=null,selected=null,job=null,timer=0,failure='',turn=0,withoutZeros=false;
- const chart=createCharts({host:$('chart'),onHover:key=>{hovered=key;readout();},onSelect:key=>{selected=key;$('open-night').disabled=key===null;month.select(key);readout();},
+ const chart=createCharts({host:$('chart'),onHover:key=>{hovered=key;readout();},onSelect:key=>{selected=key;month.select(key);readout();onPick();},
   onMove:move,onOrder:(metric,what)=>{menu.move(metric,what);if(!chart.focus(metric))$('metrics-choose').focus();}});
  const month=createCalendar({host:$('calendar'),onSelect:key=>chart.select(key)});
  const overview=createOverview({host:$('overview'),onMove:move});
  const menu=createTrendMenu({onChange:refresh});
- $('open-night').onclick=()=>onOpen(selected);
  // I colori stanno nel foglio di stile: i canvas li prendono da lì.
  matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{if(archive)show();});
  const threshold=d=>Math.max(0,$(d.input).valueAsNumber||0);
@@ -206,6 +205,10 @@ export function createTrend({onOpen,glasgow}){
   },
   notes:()=>archive&&readNotes(),
   stop,resume:refresh,
+  // La notte scelta nel grafico o nel calendario, o null.
+  selected:()=>selected,
+  // Passa a un'altra notte.
+  select:key=>chart.select(key),
   // Sono arrivati risultati Glasgow: si ridisegna solo se si vedono.
   update(){if(menu.chosen().includes('glasgow'))render();}
  };

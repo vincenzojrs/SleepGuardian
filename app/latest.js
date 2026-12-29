@@ -7,7 +7,7 @@ import {beside,iconSvg} from './ui.js';
 const $=id=>document.getElementById(id);
 const STORE='sleep-guardian:recap';
 // Le metriche delle schede. Le prime quattro sono accese all'inizio e sono le sole che entrano nella frase.
-const METRICS={
+export const METRICS={
  events:{name:'Eventi per ora',plain:v=>number(v,1,1),unit:'',after:" l'ora",the:'gli eventi',short:'eventi',plural:true,was:'sono passati',is:'sono',adjective:{more:'più frequenti',less:'meno frequenti'},extra:'Non è un AHI clinico.'},
  leak:{name:'Perdite',plain:v=>number(v,1,1),unit:'L/min',the:'le perdite',short:'perdite',plural:true,was:'sono passate',is:'sono',adjective:{more:'più alte',less:'più basse'}},
  usage:{name:'Uso',plain:duration,unit:'',the:"l'uso",short:'uso',was:'è passato',is:'è',adjective:{more:'più lungo',less:'più breve'}},
@@ -75,8 +75,8 @@ function saved(){
 const make=(tag,text,className)=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=text;if(className)e.className=className;return e;};
 
 // glasgow(key): il risultato di una notte, come in glasgow.js.
-export function createLatest({glasgow}){
- let rows=[],philips=false;
+export function createLatest({glasgow,onChange}){
+ let rows=[],philips=false,current=null;
  const chosen=saved(),button=$('cards-choose'),menu=$('cards-menu');
  button.prepend(iconSvg('gear'));
  beside(button,menu);
@@ -97,12 +97,14 @@ export function createLatest({glasgow}){
   // Almeno una scheda resta.
   for(const input of menu.querySelectorAll('input'))input.disabled=chosen.size===1&&input.checked;
   if(!rows.length)return;
-  const {from,to,metrics}=recap(rows.map(row=>{
+  const mapped=rows.map(row=>{
    const result=glasgow(row.key);
    return {...row,leak:row['mean:Leak.2s']??row['mean:PRS1.TotalLeak']??null,pressure:row['mean:Press.2s']??row['mean:PRS1.Pressure']??null,flow:row['mean:FlowLim.2s']??null,
     // undefined: ancora in calcolo.
     glasgow:result===undefined?undefined:result?.status==='ok'?result.overall:null};
-  }));
+  });
+  const {from,to,metrics}=recap(mapped);
+  current={rows:mapped,metrics,chosen:Object.keys(METRICS).filter(key=>chosen.has(key))};
   const {title,note}=headline(metrics);
   $('latest-title').textContent=title;
   $('latest-note').textContent=note;
@@ -114,8 +116,11 @@ export function createLatest({glasgow}){
    div.append(make('dt',found.name),value,make('dd',found.compare),make('dd',found.note));
    return div;
   }));
+  onChange?.();
  }
  return {
+  // Ciò che si vede nelle schede: {rows, metrics, chosen}, o null con l'archivio vuoto.
+  state:()=>rows.length?current:null,
   // Le righe di getTrend, in ordine di data.
   load(list){rows=list;philips=rows.some(row=>Object.keys(row).some(key=>key.startsWith('mean:PRS1.')));update();},
   update

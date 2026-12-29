@@ -41,7 +41,7 @@ function saved(){
 }
 
 // Domande al worker. Una annullata non risponde più, neanche se la risposta era già in viaggio.
-function createClient(){
+export function createClient(){
  const waiting=new Map();let worker=null,last=0;
  function start(){
   worker=new Worker(new URL('night-worker.js',import.meta.url),{type:'module'});

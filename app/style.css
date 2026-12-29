@@ -147,11 +147,31 @@ button.day[aria-pressed="true"] { border-color: var(--testo); box-shadow: 0 0 0 
 .day-bar i { position: absolute; inset: 0 auto 0 0; background: var(--dato-passato); }
 .day-recent .day-bar i { background: var(--accento); opacity: 0.45; }
 .day-bar b { position: relative; padding-left: var(--spazio-1); font-weight: 600; }
-.day-state { font-size: 13px; color: var(--testo-secondario); }
+.day-state { font-size: 14px; color: var(--testo-secondario); }
 /* Allineate alle barre delle caselle. */
 .week-names, .week-mean { padding-top: 31px !important; vertical-align: top; white-space: nowrap; }
 .week-mean span { font-weight: 600; }
 .week-names span, .week-mean span { margin-bottom: 2px; }
+/* Recap: grafico o calendario a sinistra, la notte scelta a destra. */
+.recap-grid { display: grid; grid-template-columns: minmax(0, 1fr) 320px; align-items: start; gap: var(--spazio-4); }
+#last-night-column { padding: var(--spazio-4); }
+#column-more { width: 100%; }
+.column-head, .column-metric header { display: flex; align-items: center; gap: var(--spazio-2); }
+.column-head h2, .column-metric header span { flex: 1; }
+#column-body > * + *, .column-metric > * + * { margin-top: var(--spazio-2); }
+#column-body > .column-metric { margin-top: var(--spazio-4); }
+.column-mini { display: flex; flex-direction: column; gap: 2px; font-size: 14px; color: var(--testo-secondario); }
+.column-mini:empty { display: none; }
+.column-mini:has(svg) { flex-direction: row; gap: var(--spazio-2); }
+.column-mini > svg { flex: 1; min-width: 0; height: 36px; background: var(--superficie-quieta); }
+.column-mini path { fill: none; stroke: var(--testo); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.column-range { display: flex; flex-direction: column; justify-content: space-between; width: 3em; font-variant-numeric: tabular-nums; }
+.column-events { display: grid; grid-template-columns: 7rem minmax(0, 1fr); align-items: center; gap: var(--spazio-2); }
+.column-track { position: relative; height: 14px; background: var(--superficie-quieta); }
+.column-track i { position: absolute; top: 3px; bottom: 3px; background: var(--dato-passato); }
+.column-track svg { position: absolute; top: 2px; margin: 0; transform: translateX(-50%); }
+.column-note { overflow-wrap: anywhere; }
+@media (max-width: 1000px) { .recap-grid { grid-template-columns: minmax(0, 1fr); } }
 #chart { color: var(--testo-secondario); }
 #chart canvas { display: block; width: 100%; height: 120px; touch-action: pan-y; }
 #chart .chart-axis { height: 24px; }
