@@ -49,7 +49,8 @@ async function openNight(key,note){
 }
 // La voce Notti sopra la notte aperta riporta alla tabella.
 document.querySelector('nav a[href="#notti"]').addEventListener('click',e=>{
- if(views.current()!=='notti'||$('night').hidden)return;
+ // Solo se la notte è in vista: sotto un'altra vista o un pannello la voce fa il suo, e così Cmd+clic e il secondo di un doppio clic.
+ if(!$('night').checkVisibility()||e.metaKey||e.ctrlKey||e.shiftKey||e.detail>1)return;
  e.preventDefault();
  const was=origin;
  from({view:'notti',key:was.key});

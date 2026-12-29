@@ -559,6 +559,21 @@ test('Notti, Note e Impostazioni: la tabella apre una notte e dice note ed esclu
   assert.equal(await page.locator('#night').isVisible(), true);
   assert.equal(await close.textContent(), 'Torna alle notti');
   answer = true;
+  await page.locator('#note-cancel').click();
+  // Cmd o Ctrl+clic apre una scheda, il doppio clic da un'altra vista non chiude la notte.
+  const link = page.locator('nav a[href="#notti"]');
+  await link.click({modifiers: ['ControlOrMeta']});
+  assert.equal(await page.locator('#night').isVisible(), true);
+  await go(page, 'note');
+  await link.dblclick();
+  assert.equal(await page.locator('#night').isVisible(), true);
+  // Sotto la pagina di un sensore la voce chiude quella, non la notte.
+  await page.locator('#sensor-files').setInputFiles({name: 'sensore.csv', mimeType: 'text/csv', buffer: Buffer.from('timestamp_unix_ns,value\n1,1\n')});
+  await page.locator('#sensor-preview').waitFor();
+  assert.equal(await page.locator('#night').isVisible(), false);
+  await go(page, 'notti');
+  assert.equal(await page.locator('#night').isVisible(), true);
+  await page.locator('#sensor-cancel').click();
   await go(page, 'notti');
   assert.equal(await page.locator('#nights-list').isVisible(), true);
   assert.equal(await page.locator('#night').isVisible(), false);
