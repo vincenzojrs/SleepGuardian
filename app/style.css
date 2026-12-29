@@ -5,13 +5,11 @@
   /* Nomi usati dai grafici: il canvas legge questi. */
   --line: var(--filetto); --selected: var(--accento-tenue); --curve: var(--dato-azzurro); --epap: var(--accento-medio); --event: var(--testo); --note: var(--accento);
   --glasgow: var(--accento); --empty: var(--dato-passato); --paper: var(--superficie);
-  /* Provvisori: con molte curve insieme il solo grigio non le distingue. Tinte spente finché SG-43 non decide come separarle. */
+  /* Provvisorio: con molte metriche insieme nell'andamento il solo grigio non le distingue. */
   --series: 20% 40%;
-  --glasgow-0: hsl(177 32% 32%); --glasgow-1: hsl(273 24% 48%); --glasgow-2: hsl(21 38% 46%); --glasgow-3: hsl(209 40% 46%); --glasgow-4: hsl(340 32% 44%); --glasgow-5: hsl(73 32% 34%); --glasgow-6: hsl(247 28% 56%); --glasgow-7: hsl(31 36% 38%); --glasgow-8: hsl(189 36% 40%); --glasgow-9: hsl(210 8% 46%);
 }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="chiaro"]) {
   --series: 22% 68%;
-  --glasgow-0: hsl(177 30% 62%); --glasgow-1: hsl(273 34% 74%); --glasgow-2: hsl(21 46% 66%); --glasgow-3: hsl(209 46% 66%); --glasgow-4: hsl(340 40% 70%); --glasgow-5: hsl(73 30% 60%); --glasgow-6: hsl(247 44% 78%); --glasgow-7: hsl(31 40% 60%); --glasgow-8: hsl(189 34% 56%); --glasgow-9: hsl(210 8% 66%);
 } }
 /* Solo disposizione, grafici e ciò che non può avere una classe: l'aspetto dei comandi è in componenti.css. */
 [hidden] { display: none !important; }
@@ -117,6 +115,11 @@ ul.ap-avviso { padding-left: 32px; }
 
 /* Grafici */
 .event-symbol { flex: none; margin-right: var(--spazio-2); vertical-align: baseline; }
+.stroke[data-stroke] { display: inline-block; width: 1.6em; border-top: 3px solid var(--testo); }
+.stroke[data-stroke="dashed"] { border-top-style: dashed; }
+.stroke[data-stroke="dotted"] { border-top-style: dotted; }
+.stroke[data-stroke=""] { border-color: transparent; }
+.series input:disabled { cursor: default; }
 .swatch { display: inline-block; flex: none; width: 0.8em; height: 0.8em; background: hsl(calc(var(--i) * 137.508 + 210) var(--series)); }
 /* Le prime due metriche, quelle scelte all'inizio, stanno nella palette. */
 #metrics label:nth-child(1) .swatch { background: var(--accento); }

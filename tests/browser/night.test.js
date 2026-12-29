@@ -887,16 +887,35 @@ both('le curve Glasgow si scelgono e si ritrovano, e si interrompono nella pausa
   await kind.getByRole('button', {name: 'Curve'}).click();
   await settle(page);
   assert.deepEqual(await series(), ['overall', 'flatTop', 'topHeavy']);
-  // Top Heavy a 1 e il totale a 3 su 9, da 270 px (zero) a 10 px (massimo). Nella pausa niente.
-  const at = (fraction, color) => curve(page, 'glasgow', fraction, color);
-  const reached = async (color, y, from, to) => { for (let f = from; f < to; f += 0.001) { const found = await at(f, color); if (found && Math.abs(found[0] - y) <= 4) return true; } return false; };
-  assert.ok(await reached('--glasgow-4', 10, 0.02, 0.04), 'Top Heavy');
-  assert.equal(await reached('--glasgow-3', 10, 0.02, 0.04), false, 'Flat Top ha gli stessi valori: sta sotto');
-  assert.ok(await reached('--glasgow-0', 183, 0.02, 0.04), 'totale');
-  for (const f of [0.2, 0.5, 0.8]) for (const color of ['--glasgow-0', '--glasgow-3', '--glasgow-4']) assert.equal(await at(f, color), null);
+  // Totale a 3 su 9 e Top Heavy a 1, da 270 px (zero) a 10 px (massimo). Nella pausa niente.
+  // covered: quante colonne di un tratto hanno la linea a quell'altezza.
+  const covered = (y, from = 0.02, to = 0.2) => plot(page, 'glasgow').evaluate((host, [y, from, to]) => {
+    const canvas = host.querySelector('canvas'), dpr = devicePixelRatio, x = f => Math.round((60 + f * (host.clientWidth - 72)) * dpr);
+    const probe = document.createElement('i');
+    probe.style.color = 'var(--testo)';
+    host.append(probe);
+    const [r, g, b] = getComputedStyle(probe).color.match(/\d+/g).map(Number);
+    probe.remove();
+    const width = x(to) - x(from), {data} = canvas.getContext('2d').getImageData(x(from), (y - 2) * dpr, width, 4 * dpr);
+    const columns = new Set();
+    for (let i = 0; i < data.length; i += 4) if (data[i + 3] > 128 && Math.abs(data[i] - r) + Math.abs(data[i + 1] - g) + Math.abs(data[i + 2] - b) < 60) columns.add(i / 4 % width);
+    return columns.size / width;
+  }, [y, from, to]);
+  const strokes = () => page.locator('.signal[data-signal="glasgow"] .series label').evaluateAll(list => Object.fromEntries(list.filter(l => l.querySelector('.stroke').dataset.stroke).map(l => [l.textContent, l.querySelector('.stroke').dataset.stroke])));
+  assert.deepEqual(await strokes(), {Totale: 'solid', 'Flat Top': 'dashed', 'Top Heavy': 'dotted'});
+  const solid = await covered(183, 0.01, 0.06);
+  assert.ok(solid > 0.95, `totale continuo ${solid}`);
+  for (const f of [0.2, 0.5, 0.8]) assert.equal(await covered(183, f, f + 0.005), 0, `pausa ${f}`);
+  // Tre è il massimo: le altre si spengono e si dice perché.
+  assert.ok(await page.getByLabel('No Pause').isDisabled());
+  const full = page.locator('.signal[data-signal="glasgow"] .full');
+  assert.match(await full.textContent(), /^Al massimo 3 curve insieme/);
   await page.getByLabel('Top Heavy').uncheck();
   await settle(page);
-  assert.ok(await reached('--glasgow-3', 10, 0.02, 0.04), 'Flat Top');
+  assert.equal(await page.getByLabel('No Pause').isDisabled(), false);
+  assert.equal(await full.isVisible(), false);
+  const dashed = await covered(10, 0.01, 0.06);
+  assert.ok(dashed > 0.4 && dashed < 0.85, `tratteggio ${dashed}`);
   await page.getByLabel('No Pause').check();
   await openApp(page, env);
   await openNight(page, '2026-12-20');
@@ -1606,3 +1625,11 @@ test('nome e unità a sinistra di ogni curva; il cursore mette nome e valore sop
   [name, graph] = await boxes();
   assert.ok(name.y + name.height <= graph.y, 'nome sopra');
 }));
+
+test('più di tre curve Glasgow salvate: restano le prime tre dell\'elenco', () => withNights('browser', async page => {
+  await page.evaluate(() => localStorage.setItem('sleep-guardian:night', '{"shown":["glasgow"],"order":["glasgow"],"glasgow":{"mode":"curves","series":["noPause","overall","variableAmp","skew","spike"]}}'));
+  await openApp(page, {origin: new URL(page.url()).origin});
+  await glasgowDone(page);
+  await openNight(page, '2026-12-21');
+  assert.deepEqual(await page.locator('.signal[data-signal="glasgow"] .series input:checked').evaluateAll(list => list.map(e => e.value)), ['overall', 'skew', 'spike']);
+}, {files: [brp(21, 1)]}));
