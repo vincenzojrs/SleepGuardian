@@ -883,6 +883,17 @@ test('calendario: settimane da lunedì a domenica con la media, stesse metriche 
   });
 });
 
+test('calendario: senza una scelta è evidenziata l\'ultima notte, quella della colonna', async () => {
+  await withCatalog(MONTH, async page => {
+    await page.getByRole('button', {name: 'Calendario'}).click();
+    const marked = () => page.locator('#calendar [aria-pressed="true"]').evaluateAll(list => list.map(b => b.dataset.night));
+    assert.deepEqual(await marked(), [keyOf(0)]);
+    await page.getByRole('button', {name: 'Grafico', exact: true}).click();
+    await page.getByRole('button', {name: 'Calendario'}).click();
+    assert.deepEqual(await marked(), [keyOf(0)]);
+  });
+});
+
 test('calendario: sei settimane per volta, avanti, indietro, prima e ultima notte', async () => {
   await withCatalog(YEARS, async page => {
     await page.getByRole('button', {name: 'Calendario'}).click();
