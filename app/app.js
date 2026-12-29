@@ -41,9 +41,9 @@ function showColumn(){
  const state=latest.state();
  if(!state)return column.show(null);
  // Le frecce della colonna vanno solo sulle notti che il grafico mostra.
- const seen=new Set(trend.nights()),all=state.rows.map(r=>r.key),keys=seen.size?all.filter(key=>seen.has(key)):all;
+ const seen=new Set(trend.nights()),all=state.rows.map(r=>r.key),shown=all.filter(key=>seen.has(key)),keys=shown.length?shown:all;
  const key=keys.includes(trend.selected())?trend.selected():keys.at(-1);
- column.show({key,keys,night:listed.get(key),row:state.rows[all.indexOf(key)],philips:state.philips,metrics:state.metrics,chosen:state.chosen,version});
+ column.show({key,keys,latest:all.at(-1),night:listed.get(key),row:state.rows[all.indexOf(key)],philips:state.philips,metrics:state.metrics,chosen:state.chosen,version});
 }
 
 const allNotes=createNotesPage({archive:()=>archive,onOpen:key=>openNight(key,false)});
@@ -203,7 +203,7 @@ async function main(){
   }catch(e){
    excluded(e.errors??[]);status(e.message);trend.resume();glasgow.resume();
    // Un errore senza codice viene dal worker caduto, non dall'archivio. Chi intanto ha cambiato vista ci resta.
-   if(!saved&&views.current()===started)showFailure({code:e.code,message:e.message,nights:before,unsure:e.code==='SERVER_GONE'||!('code' in e),again:()=>$('folder').click(),back:()=>{views.go('recap');$($('import').hidden?'welcome-import':'import').focus();}});
+   if(!saved&&views.current()===started&&$('note-form').hidden)showFailure({code:e.code,message:e.message,nights:before,unsure:e.code==='SERVER_GONE'||!('code' in e),again:()=>$('folder').click(),back:()=>{document.querySelector('main').classList.remove('linking');views.go('recap');$($('import').hidden?'welcome-import':'import').focus();}});
   }
   finally{
    $('folder').value='';free();

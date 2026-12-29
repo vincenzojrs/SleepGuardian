@@ -1808,6 +1808,20 @@ both('"Ultima notte": cambiando notte in fretta non restano eventi e curve di un
   await column.getByRole('button', {name: 'Notte precedente'}).focus();
   while (await column.getByRole('button', {name: 'Notte precedente'}).isEnabled()) await page.keyboard.press('Enter');
   assert.equal(await page.evaluate(() => document.activeElement.id), 'column-next');
-  await page.getByRole('button', {name: 'Calendario'}).click();
-  await page.locator('#calendar-first').evaluate(b => { if (!b.disabled) b.click(); });
+});
+
+test('con le notti sotto 4 ore nascoste si esclude l\'unica visibile senza errori', async () => {
+  const start = START + 2 * 86400000, long = {path: `DATALOG/20261222/${stamp(start)}_PLD.edf`, data: therapyFile('PLD', 0, start, 5 * 3600, {'Press.2s': 9})};
+  await withNights('browser', async page => {
+    page.on('dialog', dialog => dialog.accept());
+    await page.locator('#hide-short').evaluate(box => box.click());
+    const column = page.locator('#last-night-column');
+    await column.locator('h3', {hasText: '22 dicembre'}).waitFor();
+    await column.getByRole('button', {name: 'Apri la notte'}).click();
+    await page.locator('#night-exclude').click();
+    await page.locator('#excluded button').waitFor();
+    assert.match(await text(page, 'status'), /esclusa\.$/);
+    await page.evaluate(() => { location.hash = 'recap'; });
+    await column.locator('h3', {hasText: '21 dicembre'}).waitFor();
+  }, {files: [...sample().filter(f => !f.path.endsWith('STR.edf')), other(), long]});
 });

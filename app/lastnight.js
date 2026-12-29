@@ -87,7 +87,7 @@ export function createLastNight({archive,onOpen,onSelect}){
  async function details(key,signal){
   const found=await ask(signal,'getNight',key),{origin,end,events}=found;
   // Ciò che non si è letto si dice: senza, un elenco a metà sembrerebbe completo.
-  if(found.missing.length||found.gaps.length||found.partialEvents)body.append(make('p','ap-nota','Dati incompleti: apri la notte per i dettagli.'));
+  if(found.missing.length||found.gaps.length||found.partialEvents)body.querySelector('.column-partial').textContent='Dati incompleti: apri la notte per i dettagli.';
   if(!(end>origin))return;
   if(events)mini('events')?.replaceChildren(...eventGroups(events).map(({type,label,count})=>make('div','column-events',make('span','',`${label} ${number(count)}`),
    make('div','column-track',...events.filter(e=>e.text===type).map(e=>{const s=createEventSymbol(type);s.style.left=(e.time-origin)/(end-origin)*100+'%';return s;})))));
@@ -118,14 +118,14 @@ export function createLastNight({archive,onOpen,onSelect}){
    host.hidden=!view;
    if(!view){reading.abort();shown='';return;}
    const {key,keys,chosen,version}=view,i=keys.indexOf(key);
-   host.querySelector('.ap-sezione').textContent=i===keys.length-1?'Ultima notte':'Notte scelta';
+   host.querySelector('.ap-sezione').textContent=key===view.latest?'Ultima notte':'Notte scelta';
    previous.disabled=i<=0;next.disabled=i===keys.length-1;
    open.disabled=write.disabled=false;
    const signature=JSON.stringify([key,version,chosen,chosen.map(name=>[view.row[name],view.metrics[name]?.usual])]);
    if(signature===shown)return;
    shown=signature;
    reading.abort();const {signal}=reading=new AbortController();
-   body.replaceChildren(make('h3','',dateTitle(key)),make('p','column-summary ap-nota'),...chosen.map(block),make('p','column-note'));
+   body.replaceChildren(make('h3','',dateTitle(key)),make('p','column-summary ap-nota'),...chosen.map(block),make('p','column-note'),make('p','column-partial ap-nota'));
    more.hidden=detailed;
    summary(view,signal).then(()=>detailed&&details(key,signal)).catch(failed(signal));
   }
