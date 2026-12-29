@@ -21,7 +21,7 @@ test('il file della sola notte si elimina', async () => {
 test('un file che serve a due notti resta, finché l\'altra non è già eliminata', async () => {
   const {plan} = await load();
   const sources = [file('P0/000001.005', [NIGHT, NEXT])];
-  assert.deepEqual(plan(NIGHT, state({sources})), {sources: [], kept: ['P0/000001.005'], polar: [], notes: [], media: 0, bytes: 0});
+  assert.deepEqual(plan(NIGHT, state({sources})), {sources: [], kept: ['P0/000001.005'], polar: [], notes: [], media: 0, bytes: 0, migrated: false});
   assert.deepEqual(paths(plan(NIGHT, state({sources, removed: [NEXT]})).sources), ['P0/000001.005']);
 });
 
@@ -122,4 +122,24 @@ test('uno STR cambiato proprio nel giorno eliminato non ricostruisce la notte', 
   assert.deepEqual([result.added, result.updated], [0, 0]);
   // Nascosta lo sarebbe comunque, perché resta tra le escluse: non deve proprio tornare nel catalogo.
   assert.deepEqual((await archive.backend.catalog()).map(n => n.key), ['2026-12-19', '2026-12-21']);
+});
+
+test('dice se ci sono file conservati dalla migrazione, che restano', async () => {
+  const {plan} = await load();
+  assert.equal(plan(NIGHT, state({sources: [file('V1/markers.json', [])]})).migrated, true);
+});
+
+test('un originale perso di una notte che non si ricostruisce non ferma l\'import', async () => {
+  const {createArchive} = await import('../archive/archive.js');
+  const backend = memoryBackend(), archive = createArchive(backend);
+  await archive.importSources(card());
+  // Lo STR nomina un giorno che il catalogo non ha, e il suo originale non si legge più.
+  const rows = await backend.sources();
+  rows.find(s => s.path === 'STR.EDF').keys.push('2026-12-25');
+  const read = backend.load;
+  backend.load = async (op, path, ...rest) => { if (path === 'STR.EDF') throw Error('perso'); return read(op, path, ...rest); };
+  const revision = await archive.getRevision();
+  const result = await archive.importSources(card());
+  assert.deepEqual([result.added, result.updated], [0, 0]);
+  assert.equal(await archive.getRevision(), revision);
 });

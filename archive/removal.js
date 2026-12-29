@@ -4,6 +4,7 @@ import {isSummary} from '../engine/edf.js';
 import {isProperties} from '../engine/philips.js';
 import {PREFIX} from './polar.js';
 import {SENSOR} from './sensors.js';
+import {V1} from './migrate.js';
 
 // removed: le notti già eliminate. kept: i file che contengono la notte e restano, perché servono ad altro.
 export function plan(key,{sources,polar,annotations,removed}){
@@ -26,6 +27,8 @@ export function plan(key,{sources,polar,annotations,removed}){
  return {
   sources:deleted.map(({operation,path,size})=>({operation,path,size})).sort((a,b)=>a.path+a.operation<b.path+b.operation?-1:1),
   kept:[...new Set(sources.filter(s=>s.keys.includes(key)&&!deleted.includes(s)).map(s=>s.path))].sort(),
+  // I file della v1 conservati interi dalla migrazione possono parlare anche di questa notte.
+  migrated:sources.some(s=>s.path.startsWith(V1)),
   polar:rows.map(r=>r.id).sort(),notes:notes.map(n=>n.id).sort(),media:media.size,
   bytes:[...freed.values()].reduce((sum,size)=>sum+size,0)
  };

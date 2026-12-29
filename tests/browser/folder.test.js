@@ -246,7 +246,6 @@ test('una versione arrivata a metà non cambia niente; una cartella tornata indi
     fs.cpSync(old, a.folder, {recursive: true});
     await a.open();
     await status(a, 'più vecchia');
-    await new Promise(r => setTimeout(r, 4000)); console.log('DEBUG', await a.page.locator('#sync').innerText());
     await press(a, 'Ripubblica da questo Mac');
     await published(a);
     assert.deepEqual([...a.errors, ...b.errors], []);

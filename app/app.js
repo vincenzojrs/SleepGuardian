@@ -156,10 +156,11 @@ function removedList(keys){
 function removalPreview(key,found,{confirm,cancel}){
  const count=(n,one,many)=>`${number(n)} ${n===1?one:many}`;
  const lines=[`Eliminare per sempre la notte del ${dateLong(key)}? Non si può annullare.`,
-  `Spariscono il riepilogo, ${count(found.notes.length,'nota','note')}, ${count(found.media,'allegato','allegati')}, ${count(found.polar.length,'registrazione Polar o di sensore','registrazioni Polar o di sensori')} e i file della scheda e delle registrazioni che servono solo a questa notte: ${count(found.sources.length,'file','file')}. Si liberano ${number(found.bytes/1e6,1)} MB.`];
- if(found.kept.length)lines.push(`Restano, perché servono anche ad altre notti: ${found.kept.join(', ')}. Lo STR.edf conserva il riepilogo giornaliero.`);
- const copies=[found.folder&&'la cartella sincronizzata',found.backup&&'i backup già fatti'].filter(Boolean);
- if(copies.length)lines.push(`La notte è ancora in: ${copies.join(' e ')}. Per toglierla anche da lì vanno rifatti in una cartella vuota: vedi docs/incidenti.md.`);
+  `Spariscono il riepilogo, ${count(found.notes.length,'nota','note')}, ${count(found.media,'allegato','allegati')}, ${count(found.polar.length,'registrazione Polar o di sensore','registrazioni Polar o di sensori')} e i file della scheda che servono solo a questa notte, con quelli delle registrazioni collegate: ${count(found.sources.length,'file','file')}. Si liberano ${number(found.bytes/1e6,1)} MB.`];
+ lines.push('Le registrazioni collegate a questa notte spariscono intere; quelle collegate a un\'altra notte restano intere.');
+ if(found.kept.length)lines.push(`Restano, perché possono servire ad altre notti: ${found.kept.join(', ')}.${found.kept.includes('STR.EDF')?' Lo STR.edf conserva il riepilogo giornaliero.':''}`);
+ if(found.migrated)lines.push('Restano i file conservati dalla migrazione dalla v1, che possono contenere note e dati di questa notte.');
+ lines.push('Le copie già fatte (cartella sincronizzata, backup, ZIP) la contengono ancora. Per toglierla anche da lì vanno rifatte in una cartella vuota: vedi docs/incidenti.md.');
  lines.push('La scheda SD, l\'eventuale cartella della v1 e le copie di sistema del Mac non cambiano.');
  const no=action('Annulla',null,cancel);
  $('removal').replaceChildren(...lines.map(text=>{const p=document.createElement('p');p.textContent=text;return p;}),action('Elimina',null,confirm),' ',no);
@@ -227,7 +228,11 @@ async function main(){
    const found=await archive.previewRemoval(key);
    removalPreview(key,found,{
     cancel(){$('removal').hidden=true;opener.focus();},
-    async confirm(){if(await write(()=>archive.removeNight(key,found),`Notte ${datePrep('del',key)} eliminata per sempre.`))($('removed').querySelector('button')??$('import')).focus();}});
+    async confirm(){
+     if(await write(()=>archive.removeNight(key,found),`Notte ${datePrep('del',key)} eliminata per sempre.`))($('removed').querySelector('button')??$('import')).focus();
+     // Ciò che si è visto non vale più: si richiude, e si riguarda.
+     else{$('removal').hidden=true;opener.focus();}
+    }});
   }catch(e){status(e.message);}
  };
  onAllow=async key=>{if(await write(()=>archive.allowNight(key),`La notte ${datePrep('del',key)} si potrà reimportare: scegli di nuovo la scheda SD.`))refocus();};

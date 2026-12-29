@@ -99,11 +99,11 @@ for (const name of Object.keys(BACKENDS)) test(`${name}: import dalla cartella, 
     assert.equal(reads.workers, 0);
     // Oltre ai file dell'app, solo stato, catalogo e risultati salvati: nessun originale.
     assert.deepEqual([...new Set(requests.filter(r => r.includes('/api/')))].sort(),
-      name === 'browser' ? ['GET /api/status'] : ['GET /api/annotations', 'GET /api/backup/state', 'GET /api/catalog', 'GET /api/excluded', 'GET /api/folder', 'GET /api/glasgow', 'GET /api/polar', 'GET /api/status']);
+      name === 'browser' ? ['GET /api/status'] : ['GET /api/annotations', 'GET /api/backup/state', 'GET /api/catalog', 'GET /api/excluded', 'GET /api/folder', 'GET /api/glasgow', 'GET /api/polar', 'GET /api/removed', 'GET /api/status']);
     assert.ok(requests.every(r => r.startsWith('GET ')));
     if (name === 'browser') {
       assert.ok(reads.stores.includes('catalog'));
-      assert.deepEqual(reads.stores.filter(s => !['catalog', 'excluded', 'meta', 'glasgow', 'polar', 'annotations'].includes(s)), []);
+      assert.deepEqual(reads.stores.filter(s => !['catalog', 'excluded', 'removed', 'meta', 'glasgow', 'polar', 'annotations'].includes(s)), []);
       assert.match(await page.locator('#where').textContent(), /in questo browser/);
     } else {
       assert.deepEqual(reads.stores, []);
@@ -251,7 +251,7 @@ for (const name of Object.keys(BACKENDS)) test(`${name}: eliminare per sempre un
     assert.equal(await focused(), 'Annulla');
     const shown = await panel.textContent();
     for (const part of ['20 dicembre 2026', 'file della scheda', 'STR.EDF', 'scheda SD']) assert.ok(shown.includes(part), part + ': ' + shown);
-    assert.ok(!shown.includes('cartella sincronizzata') && !shown.includes('backup'), shown);
+    for (const part of ['cartella sincronizzata', 'backup', 'ZIP']) assert.ok(shown.includes(part), part + ': ' + shown);
     await page.keyboard.press('Enter');
     await panel.waitFor({state: 'hidden'});
     assert.equal(await page.locator('#excluded legend').textContent(), 'Notti escluse (1)');
@@ -654,12 +654,12 @@ test('Notti, Note e Impostazioni: la tabella apre una notte e dice note ed esclu
   const count = await nights.count();
   await nights.first().getByRole('button').click();
   await page.locator('#night-exclude').click();
-  await page.locator('#excluded button').waitFor();
+  await page.locator('#excluded button').first().waitFor();
   await go(page, 'notti');
   assert.equal(await nights.count(), count - 1);
   assert.match(await page.locator('#nights-excluded').textContent(), /^Notti escluse: .+2026\. Si ripristinano da Impostazioni\.$/);
   // Impostazioni: i pannelli in quest'ordine.
-  assert.deepEqual(await page.locator('#view-impostazioni > fieldset').evaluateAll(list => list.map(f => f.id)), ['backup', 'sync', 'migrate', 'excluded']);
+  assert.deepEqual(await page.locator('#view-impostazioni > fieldset').evaluateAll(list => list.map(f => f.id)), ['backup', 'sync', 'migrate', 'excluded', 'removed']);
 }));
 
 test('import non riuscito: il collegamento caduto dopo il salvataggio non dice che è fallito, e le escluse contano', async () => {

@@ -98,6 +98,8 @@ class Store:
             sys.exit(f'Questo archivio è già aperto da un altro server: {folder}')
         self.lock = threading.RLock()
         self.db = sqlite3.connect(database, check_same_thread=False, isolation_level=None)
+        # Ciò che si cancella si azzera subito nel file, anche se poi il database non si compatta.
+        self.db.execute('PRAGMA secure_delete = ON')
         with self.transaction() as db:
             db.execute('CREATE TABLE IF NOT EXISTS meta (id INTEGER PRIMARY KEY CHECK (id = 1), revision INTEGER NOT NULL, '
                        'operation TEXT NOT NULL, device TEXT NOT NULL, serial TEXT NOT NULL, imported INTEGER NOT NULL)')
@@ -114,6 +116,8 @@ class Store:
             db.execute('CREATE TABLE IF NOT EXISTS excluded (key TEXT PRIMARY KEY)')
             # Versione 11: notti eliminate (ADR 0014). Restano anche tra le escluse.
             db.execute('CREATE TABLE IF NOT EXISTS removed (key TEXT PRIMARY KEY)')
+            # I file di un'eliminazione ancora da cancellare: si scrivono con lei, e il riavvio la completa.
+            db.execute('CREATE TABLE IF NOT EXISTS doomed (sha256 TEXT PRIMARY KEY)')
             # Versione 6: note sulle notti.
             db.execute('CREATE TABLE IF NOT EXISTS annotations (id TEXT PRIMARY KEY, night TEXT NOT NULL, '
                        'revision INTEGER NOT NULL, payload TEXT NOT NULL)')
@@ -138,7 +142,7 @@ class Store:
         # Resti di un salvataggio o di un'eliminazione interrotti.
         with self.transaction() as db:
             self.remove_unused(db, [file.name for file in self.media.iterdir() if file.is_file()])
-            self.remove_orphans(db)
+        self.finish_removals()
 
     @contextmanager
     def transaction(self):
@@ -190,6 +194,17 @@ class Store:
             if HEX.fullmatch(file.name) and file.name not in kept:
                 file.unlink()
 
+    def finish_removals(self):
+        """Solo gli originali che un'eliminazione ha nominato: un file che il database non conosce non si tocca."""
+        try:
+            with self.transaction() as db:
+                for (sha256,) in db.execute('SELECT sha256 FROM doomed').fetchall():
+                    if not db.execute('SELECT 1 FROM sources WHERE sha256 = ?', (sha256,)).fetchone():
+                        (self.sources / sha256).unlink(missing_ok=True)
+                db.execute('DELETE FROM doomed')
+        except OSError as error:
+            print(f'Alcuni originali eliminati sono ancora sul disco, si riprova al prossimo avvio: {error}', file=sys.stderr)
+
     def removed(self):
         with self.transaction() as db:
             return [row[0] for row in db.execute('SELECT key FROM removed ORDER BY key')]
@@ -206,6 +221,8 @@ class Store:
                     raise Refused(409, 'CONFLICT', 'L\'archivio è cambiato nel frattempo.')
                 if not db.execute('SELECT 1 FROM excluded WHERE key = ?', (key,)).fetchone():
                     raise ValueError('Si elimina solo una notte esclusa.')
+                db.executemany('INSERT OR IGNORE INTO doomed SELECT sha256 FROM sources WHERE operation = ? AND path = ?',
+                               [(row['operation'], row['path']) for row in request['sources']])
                 db.executemany('DELETE FROM sources WHERE operation = ? AND path = ?',
                                [(row['operation'], row['path']) for row in request['sources']])
                 db.executemany('DELETE FROM polar WHERE id = ?', [(ident,) for ident in request['polar']])
@@ -214,8 +231,8 @@ class Store:
                 db.execute('INSERT OR IGNORE INTO removed VALUES (?)', (key,))
                 db.execute('UPDATE meta SET revision = revision + 1')
             # Solo a transazione conclusa: i file, poi le pagine libere del database, che li nominano ancora.
+            self.finish_removals()
             with self.transaction() as db:
-                self.remove_orphans(db)
                 self.remove_unused(db, [m['sha256'] for row in notes for m in json.loads(row[1])['media']])
             try:
                 self.db.execute('VACUUM')

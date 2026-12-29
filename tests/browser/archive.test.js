@@ -9,6 +9,7 @@ const path = require('node:path');
 const {DatabaseSync} = require('node:sqlite');
 const {chromium} = require('playwright');
 const {encode, BACKENDS} = require('./helpers.js');
+const {startServer, PICKER} = require('../server-helpers.js');
 const {sampleNight, therapyFile, summaryFile, stamp} = require('../synthetic/sample-night.js');
 const {writePolar} = require('../synthetic/polar.js');
 const {writeManifest, writeLogger, writeRegular, sha256: digest, csv} = require('../synthetic/sensor.js');
@@ -1268,7 +1269,7 @@ both('eliminata una notte esclusa non restano catalogo, note, allegati, registra
   await exclude(page, GONE);
   const next = await nightOf(page, '2026-12-21');
   const {result: shown} = await previewGone(page);
-  assert.deepEqual([shown.notes.length, shown.media, shown.polar.length, shown.kept, shown.folder, shown.backup], [1, 1, 1, ['STR.EDF'], false, false]);
+  assert.deepEqual([shown.notes.length, shown.media, shown.polar.length, shown.kept, shown.migrated], [1, 1, 1, ['STR.EDF'], false]);
   assert.equal((await remove(page, shown)).code, undefined);
   const after_ = await rows(page);
   assert.deepEqual(after_, {catalog: ['2026-12-19', '2026-12-21'], notes: 0, polar: 0, sources: ['20261221', 'STR.EDF'], removed: [GONE], excluded: []});
@@ -1302,10 +1303,62 @@ only('portatile', 'dopo l\'eliminazione il testo della nota e i file non sono pi
   await remove(page, (await previewGone(page)).result);
   assert.ok(!database().includes('testo-da-eliminare'));
   assert.deepEqual(files(), [2, 0], `prima ${before_}`);
-  // Un file rimasto senza riga, per un arresto a metà, sparisce al riavvio.
-  fs.writeFileSync(path.join(env.server.dir, 'sources', 'f'.repeat(64)), 'resto');
+});
+
+only('portatile', 'il riavvio non cancella originali che il database non nomina', async (env, page) => {
+  await filled(page);
+  const count = () => fs.readdirSync(path.join(env.server.dir, 'sources')).length;
+  const before_ = count();
+  // Database rovinato e spostato da solo, con gli originali al loro posto.
+  await env.server.stop();
+  fs.renameSync(path.join(env.server.dir, 'archive.sqlite'), path.join(env.server.dir, 'archive.rovinato'));
   await env.restart();
-  assert.deepEqual(files(), [2, 0]);
+  assert.equal(count(), before_);
+});
+
+only('portatile', 'un arresto prima di cancellare i file si completa al riavvio, e il testo non resta comunque nel database', async (env, page) => {
+  await filled(page);
+  await exclude(page, GONE);
+  const shown = (await previewGone(page)).result;
+  const dir = env.server.dir, sources = () => fs.readdirSync(path.join(dir, 'sources')).length;
+  const before_ = sources();
+  // I file non si riescono a cancellare e il database non si compatta.
+  await env.server.stop();
+  env.server = await startServer({dir, wrapper: PICKER + `
+import pathlib,sqlite3
+_unlink=pathlib.Path.unlink
+def unlink(self,*a,**k):
+  if self.parent.name=='sources': raise OSError('arresto')
+  return _unlink(self,*a,**k)
+pathlib.Path.unlink=unlink
+real=sqlite3.connect
+class NoVacuum(sqlite3.Connection):
+ def execute(self,sql,*a):
+  if sql=='VACUUM': raise sqlite3.OperationalError('pieno')
+  return super().execute(sql,*a)
+sqlite3.connect=lambda *a,**k:real(*a,factory=NoVacuum,**k)`});
+  env.origin = env.server.origin;
+  const again = await open(env);
+  await again.evaluate(([key, shown]) => window.archive.removeNight(key, shown).catch(() => {}), [GONE, shown]);
+  assert.equal(sources(), before_);
+  assert.ok(!fs.readFileSync(path.join(dir, 'archive.sqlite')).includes('testo-da-eliminare'));
+  await env.restart();
+  assert.equal(sources(), 2);
+});
+
+both('un allegato usato anche dalla notte accanto resta', async (env, page) => {
+  await filled(page);
+  await page.evaluate(async () => {
+    const noon = Date.parse('2026-12-21T12:00:00Z');
+    await window.archive.saveAnnotation({id: crypto.randomUUID(), night: '2026-12-21', start: noon, end: noon, title: 'accanto', text: '',
+      media: [new File(['allegato sintetico'], 'a.png', {type: 'image/png'})]}, 0);
+  });
+  await exclude(page, GONE);
+  const {result: shown} = await previewGone(page);
+  assert.equal(shown.media, 0);
+  await remove(page, shown);
+  const [media] = await page.evaluate(() => window.archive.getAnnotations('2026-12-21').then(n => n[0].media));
+  assert.equal((await call(page, 'loadMedia', media)).code, undefined);
 });
 
 const NIGHT = '2026-12-20';

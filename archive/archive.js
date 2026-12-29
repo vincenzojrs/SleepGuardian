@@ -146,7 +146,8 @@ export function createArchive(backend){
  }
 
  async function store(state,stored,fresh,serial,orphans,onProgress){
-  const operation=await backend.begin(fresh.reduce((sum,f)=>sum+f.size,0),state.revision);
+  // Senza file nuovi si scrive solo se una notte si ricostruisce davvero.
+  let operation=fresh.length?await backend.begin(fresh.reduce((sum,f)=>sum+f.size,0),state.revision):null;
   try{
    const added=[],imported=Date.now();
    for(const [i,f] of fresh.entries()){
@@ -170,13 +171,18 @@ export function createArchive(backend){
    }
 
    // Una notte eliminata non si ricostruisce, neanche da un file che serve anche ad altre.
-   const gone=new Set(await backend.removed());for(const key of orphans)affected.add(key);
+   const gone=new Set(await backend.removed());const rebuilt=new Set(orphans.filter(key=>!affected.has(key)));for(const key of rebuilt)affected.add(key);
    const before=new Set((await backend.catalog()).map(n=>n.key)),versions=[...stored,...added],nights=[],keys=[...affected].filter(key=>!gone.has(key)).sort();
    for(const [i,key] of keys.entries()){
     await onProgress?.({phase:'nights',done:i,total:keys.length});
     const own=[];
     // Stesso ordine di un import unico: per percorso.
-    for(const [n,v] of current(versions,key).entries())own.push({path:v.path,imported:n,parsed:await parsedOf(v)});
+    try{for(const [n,v] of current(versions,key).entries())own.push({path:v.path,imported:n,parsed:await parsedOf(v)});}
+    catch(e){
+     // Una notte che si tentava solo di ricostruire non ferma l'import degli altri file.
+     if(rebuilt.has(key)&&e.code!=='SERVER_GONE')continue;
+     throw e;
+    }
     const night=buildNight(key,own);
     // Una notte rimasta senza dati tiene il riepilogo di prima.
     if(night)nights.push(summarizeNight(night,own));
@@ -189,7 +195,10 @@ export function createArchive(backend){
    // Letto prima della conclusione: dopo, un errore direbbe fallito un import già salvato.
    const out=new Set(await backend.excluded());
    // Niente di nuovo e niente da ricostruire: non si scrive.
-   if(!added.length&&!nights.length){await backend.discard(operation);return {added:0,updated:0,excluded:0};}
+   if(!added.length){
+    if(!nights.length)return {added:0,updated:0,excluded:0};
+    operation=await backend.begin(0,state.revision);
+   }
    // L'unico passo che rende visibile ciò che è nuovo.
    await backend.commit(operation,{expected:state.revision,device:device==='PAP'&&state.device||device,serial:serial||state.serial,imported,stale,
     sources:added.map(({path,keys})=>({path,keys}))},nights);
@@ -197,7 +206,7 @@ export function createArchive(backend){
    const seen=nights.filter(n=>!out.has(n.key)),updated=seen.filter(n=>before.has(n.key)).length;
    return {added:seen.length-updated,updated,excluded:nights.length-seen.length};
   }catch(e){
-   await backend.discard(operation).catch(()=>{});
+   if(operation)await backend.discard(operation).catch(()=>{});
    throw e?.name==='QuotaExceededError'?fail('NO_SPACE','Spazio insufficiente nel browser.'):e;
   }
  }
@@ -217,7 +226,8 @@ export function createArchive(backend){
    const fresh=found.fresh.filter(f=>!skipped(f));
    // Originali salvati senza la loro notte: succede quando si consente di reimportare.
    const have=new Set((await backend.catalog()).map(n=>n.key));
-   const orphans=[...new Set(stored.flatMap(v=>v.keys))].filter(key=>!have.has(key)&&!gone.has(key));
+   // Solo i giorni dello STR: un file può nominare un giorno che non ha mai avuto una notte.
+   const orphans=[...new Set(stored.filter(v=>isSummary(v.name)).flatMap(v=>v.keys))].filter(key=>!have.has(key)&&!gone.has(key));
    try{
     if(!found.fresh.length&&!state.revision)throw fail('NO_NIGHTS','Nessuna notte leggibile nella cartella scelta.');
     const nights=fresh.length||orphans.length?await store(state,stored,fresh,serial,orphans,onProgress):{added:0,updated:0,excluded:0};
@@ -562,11 +572,6 @@ export function createArchive(backend){
   const {revision}=await backend.state();
   return {key,revision,...plan(key,{sources:await backend.sources(),polar:await backend.polar(),annotations:await backend.annotations(),removed})};
  }
- // folder, backup: se esistono copie che questa operazione non tocca.
- async function previewRemoval(key){
-  const found=await removalOf(key),{valid,last,folder}=await backend.backupState();
-  return {...found,folder:!!(await backend.folder?.info())?.folder,backup:!!(valid||last||folder)};
- }
  const removeNight=(key,shown)=>writing(async()=>{
   const now=await removalOf(key),same=p=>JSON.stringify([p.revision,p.sources,p.kept,p.polar,p.notes,p.media]);
   if(same(now)!==same(shown))throw fail('CONFLICT','La notte è cambiata dopo l\'anteprima: ricontrollala.');
@@ -627,5 +632,5 @@ export function createArchive(backend){
   return new Blob([bytes],{type});
  }
 
- return {getAnnotations,getNoteNights,getSourceNights,saveAnnotation,removeAnnotation,loadMedia,previewPolar:polar.preview,importPolar,getPolar:polar.rows,hidePolar,previewAlignment:alignment.preview,alignRecording,previewSensor:sensors.preview,importSensor,getExcluded,excludeNight,restoreNight,getRemoved,previewRemoval,removeNight,allowNight,listNights,getTrend,getNight,getSettings,getSignalWindow,exportSignal,getSamples,episodes,getGlasgow,getGlasgowDetail,getGlasgowBins,getRevision,analyzeGlasgow,importSources,exportArchive,folder,backup,migrate,backend,where:backend.where,persist:backend.persist,close:backend.close};
+ return {getAnnotations,getNoteNights,getSourceNights,saveAnnotation,removeAnnotation,loadMedia,previewPolar:polar.preview,importPolar,getPolar:polar.rows,hidePolar,previewAlignment:alignment.preview,alignRecording,previewSensor:sensors.preview,importSensor,getExcluded,excludeNight,restoreNight,getRemoved,previewRemoval:removalOf,removeNight,allowNight,listNights,getTrend,getNight,getSettings,getSignalWindow,exportSignal,getSamples,episodes,getGlasgow,getGlasgowDetail,getGlasgowBins,getRevision,analyzeGlasgow,importSources,exportArchive,folder,backup,migrate,backend,where:backend.where,persist:backend.persist,close:backend.close};
 }

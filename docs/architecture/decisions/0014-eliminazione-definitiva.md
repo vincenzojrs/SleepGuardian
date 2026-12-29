@@ -30,7 +30,8 @@ La cancellazione non torna indietro: si cancella solo ciò che è certamente di 
 
 - Il riassunto giornaliero della notte eliminata resta nello `STR.edf`.
 - "Per sempre" vale per l'archivio di lavoro, non per le copie finché non si rifanno.
-- Il codice precedente non apre gli archivi convertiti.
+- Il codice precedente non apre gli archivi convertiti, ma legge le copie nuove ignorando `removed`: tutti i Mac vanno aggiornati prima di eliminare.
+- I file conservati dalla migrazione dalla v1 restano interi, note comprese: l'anteprima lo dice.
 - Disco SSD e Time Machine possono conservare i byte: protegge FileVault.
 
 ## Test
