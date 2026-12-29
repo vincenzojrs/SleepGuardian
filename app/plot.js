@@ -115,6 +115,13 @@ export function createPlot({onZoom,onPan,onCursor,onClick,onSelect,onNote,select
    const text=clockAxis(time,step),half=ctx.measureText(text).width/2;
    ctx.fillText(text,Math.max(half,Math.min(w-half,xOf(time))),base+18);
   }
+  // Quanto dura un evento, dove il file lo dice: dietro la curva.
+  ctx.save();ctx.fillStyle=css.getPropertyValue('--accento-tenue');
+  for(const {time,duration} of events){
+   const from=Math.max(time,start),to=Math.min(time+duration*1000,end);
+   if(to>from)ctx.fillRect(xOf(from),TOP,xOf(to)-xOf(from),base-TOP);
+  }
+  ctx.restore();ctx.fillStyle=css.color;
   ctx.save();paint(ctx,{view,xOf,width:width(),css,top:TOP,base});ctx.restore();
   // Sopra la curva: il flusso di una notte intera le coprirebbe.
   ctx.strokeStyle=css.getPropertyValue('--event');ctx.setLineDash([4,4]);ctx.beginPath();
