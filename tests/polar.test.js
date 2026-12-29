@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 const {test} = require('node:test');
 const assert = require('node:assert/strict');
-const {parseNs, localWallMilliseconds, checkSession, prepare, channels} = require('../engine/polar.js');
+const {parseNs, localWallMilliseconds, checkSession, prepare, channels, groupRecordings} = require('../engine/polar.js');
 const {zip} = require('./synthetic/zip.js');
 
 const ns = (iso, extra = 0) => String(BigInt(Date.parse(iso)) * 1000000n + BigInt(extra));
@@ -178,4 +178,15 @@ test('il cambio d\'ora si chiede se cade nelle 12 ore prima o durante la registr
   assert.equal(await change('2026-10-25T14:00:00Z'), null);
   assert.equal(await change('2026-12-20T21:00:00Z'), null);
   assert.equal(await change('2026-10-25T01:00:00Z', 'UTC'), null);
+});
+
+const groups = (...paths) => groupRecordings(paths.map(path => ({path, file: path}))).map(g => [g.label, g.files.length]);
+
+test('i file scelti si dividono in registrazioni: cartelle di sessione e ZIP', () => {
+  assert.deepEqual(groups('sd/b/session.json', 'sd/b/000_hr.csv', 'sd/a/session.json', 'sd/note.txt', 'sd/altro/000_hr.csv', 'sd/c.zip'),
+    [['a', 1], ['b', 2], ['c', 1]]);
+  assert.deepEqual(groups('session.json', '000_hr.csv'), [['File scelti', 2]]);
+  assert.deepEqual(groups('due.zip', 'uno.ZIP'), [['due', 1], ['uno', 1]]);
+  // Senza session.json né ZIP resta un gruppo solo: il lettore dice che cosa manca.
+  assert.deepEqual(groups('x/000_hr.csv', 'y/000_rr.csv'), [['File scelti', 2]]);
 });

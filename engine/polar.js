@@ -124,3 +124,17 @@ export async function channels(record,kinds=Object.keys(SPECS),signal){
   if(merged){merged.segments.sort((a,b)=>a.start-b.start);out[kind]=merged;}
  }return out;
 }
+// I file scelti divisi in registrazioni: ogni cartella con session.json e ogni ZIP.
+export function groupRecordings(entries){
+ const folders=new Map(),zips=[];
+ for(const {path,file} of entries){
+  if(/\.zip$/i.test(path)){zips.push({label:path.split('/').at(-1).slice(0,-4),files:[file]});continue;}
+  const folder=path.slice(0,path.lastIndexOf('/')+1);
+  if(!folders.has(folder))folders.set(folder,[]);
+  folders.get(folder).push({name:path.slice(folder.length),file});
+ }
+ const found=[...folders].filter(([,files])=>files.some(f=>f.name.toLowerCase()==='session.json'))
+  .map(([folder,files])=>({label:folder.split('/').at(-2)??'File scelti',files:files.map(f=>f.file)}));
+ const all=[...found,...zips];
+ return all.length?all.sort((a,b)=>a.label.localeCompare(b.label)):[{label:'File scelti',files:entries.map(e=>e.file)}];
+}
