@@ -243,7 +243,8 @@ for (const name of Object.keys(BACKENDS)) test(`${name}: eliminare per sempre un
     await go(page, 'impostazioni');
     const remove = page.getByRole('button', {name: 'Elimina per sempre la notte del 20 dicembre 2026'});
 
-    // Annullare non cambia niente e il fuoco torna dov'era.
+    // Annullare non cambia niente e il fuoco torna dov'era. Il fuoco va sul pulsante solo ad avvio finito.
+    await page.locator('#excluded:enabled').waitFor();
     await remove.focus();
     await page.keyboard.press('Enter');
     const panel = page.locator('#removal');
