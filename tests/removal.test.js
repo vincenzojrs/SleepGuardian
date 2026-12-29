@@ -143,3 +143,20 @@ test('un originale perso di una notte che non si ricostruisce non ferma l\'impor
   assert.deepEqual([result.added, result.updated], [0, 0]);
   assert.equal(await archive.getRevision(), revision);
 });
+
+test('una notte fatta solo di file condivisi, riconsentita, torna reimportando', async () => {
+  const {createArchive} = await import('../archive/archive.js');
+  const archive = createArchive(memoryBackend());
+  // Un PLD a cavallo di mezzogiorno, senza STR: serve a due notti.
+  const start = Date.UTC(2026, 11, 20, 11, 30);
+  const straddling = () => [{path: 'DATALOG/20261219/20261220_113000_PLD.edf', file: new File([therapyFile('PLD', 0, start, 3600, {'Press.2s': 9})], '20261220_113000_PLD.edf')}];
+  await archive.importSources(straddling());
+  const before = await nights(archive);
+  assert.equal(before.length, 2);
+  await archive.excludeNight(before[0]);
+  await archive.removeNight(before[0], await archive.previewRemoval(before[0]));
+  await archive.allowNight(before[0]);
+  const result = await archive.importSources(straddling());
+  assert.equal(result.added, 1);
+  assert.deepEqual(await nights(archive), before);
+});

@@ -15,9 +15,9 @@ La regola che vale sempre: prima di cancellare o spostare qualcosa, fai una copi
 
 **Al sicuro:** il Mac che già usi legge ancora i dati.
 
-L'app non può mostrare di nuovo la chiave. Rifai le copie con una chiave nuova:
-
 Vale sul Mac con il server locale. Nel solo browser e in Docker oggi la chiave non si può cambiare: non cancellare niente.
+
+L'app non può mostrare di nuovo la chiave. Rifai le copie con una chiave nuova:
 
 1. In Impostazioni deve esserci una cartella sincronizzata collegata. Se hai solo il backup, scegline prima una vuota: userà la chiave vecchia.
 2. "Cambia cartella" e scegli una cartella vuota. L'app deve mostrarti una chiave nuova: se non lo fa, fermati e non cancellare niente.

@@ -226,8 +226,7 @@ export function createArchive(backend){
    const fresh=found.fresh.filter(f=>!skipped(f));
    // Originali salvati senza la loro notte: succede quando si consente di reimportare.
    const have=new Set((await backend.catalog()).map(n=>n.key));
-   // Solo i giorni dello STR: un file può nominare un giorno che non ha mai avuto una notte.
-   const orphans=[...new Set(stored.filter(v=>isSummary(v.name)).flatMap(v=>v.keys))].filter(key=>!have.has(key)&&!gone.has(key));
+   const orphans=[...new Set(stored.flatMap(v=>v.keys))].filter(key=>!have.has(key)&&!gone.has(key));
    try{
     if(!found.fresh.length&&!state.revision)throw fail('NO_NIGHTS','Nessuna notte leggibile nella cartella scelta.');
     const nights=fresh.length||orphans.length?await store(state,stored,fresh,serial,orphans,onProgress):{added:0,updated:0,excluded:0};
