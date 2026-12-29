@@ -5,7 +5,7 @@ import {createGlasgowPlot,chosen} from './glasgow-plot.js';
 import {createNotes} from './notes.js';
 import {createEventList} from './event-list.js';
 import {createStrip} from './strip.js';
-import {number,duration,clock,timeSpan,dateTitle,dateLong,datePrep,unitName,glasgowText,shiftText,sensorName,nightSummary,NAMES} from './format.js';
+import {number,duration,clock,timeSpan,dateTitle,dateLong,datePrep,unitName,glasgowText,shiftText,sensorName,sensorEventName,nightSummary,NAMES} from './format.js';
 import {createEventSymbol} from './symbols.js';
 import {iconSvg,createSelector,beside} from './ui.js';
 import {offsetText,clockText,milliseconds} from './alignment.js';
@@ -23,8 +23,6 @@ const ECG_LIMIT=600000;
 // Sopra la pressione si disegna l'EPAP, come nella v1.
 const EPAP='EprPress.2s',PRESSURES={'Press.2s':'IPAP','Press.40ms':'Pressione'};
 const nameOf=label=>NAMES[label]??(label.startsWith('sensor:')?sensorName(label):label);
-const SENSOR_EVENTS={marcatore:'Marcatore',wifi_spento:'Wi-Fi spento'};
-const eventOf=({type})=>Object.hasOwn(SENSOR_EVENTS,type)?SENSOR_EVENTS[type]:type;
 const item=text=>{const li=document.createElement('li');li.append(text);return li;};
 export const row=(tag,values)=>{const tr=document.createElement('tr');tr.append(...values.map(v=>{const cell=document.createElement(tag);cell.textContent=v;return cell;}));return tr;};
 const GROUP_NAMES={respiro:'Respiro',cuore:'Cuore',sensori:'Sensori'};
@@ -236,7 +234,7 @@ export function createNight({archive,onClose,glasgow,onHide,onExclude,onAlign}){
    timing(li,recording,name);
    li.append(button('Nascondi',`Nascondi ${name}`,()=>{if(confirm('Nascondere questa registrazione? Gli originali restano nell\'archivio.'))onHide(id);}));
    // Eventi e pause, in ordine di tempo: ognuno porta ai due minuti attorno.
-   const jumps=[...events.map(e=>[e.time,eventOf(e),e.type]),...pauses.list.map(p=>[p.start,`pausa di ${number((p.end-p.start)/1000)} s`])].sort(([a],[b])=>a-b);
+   const jumps=[...events.map(e=>[e.time,sensorEventName(e.type),e.type]),...pauses.list.map(p=>[p.start,`pausa di ${number((p.end-p.start)/1000)} s`])].sort(([a],[b])=>a-b);
    if(jumps.length){
     const list=document.createElement('ul');list.className='sensor-events';
     list.append(...jumps.map(([time,text,type])=>item(marked(button(`${clock(time)} · ${text}`,'',()=>go(time-60000,120000)),type))));

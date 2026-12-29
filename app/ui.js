@@ -36,3 +36,21 @@ export function beside(button,menu){
   menu.style.top=(from.bottom+height>innerHeight?Math.max(8,from.top-height):from.bottom)+'px';
  });
 }
+
+// Il testo al passaggio del mouse o col fuoco, dentro il suo contenitore. Da rimettere se il contenitore si svuota.
+export function createTip(host){
+ const element=document.createElement('div');
+ element.className='tip';element.hidden=true;
+ host.append(element);
+ return {
+  element,
+  // lines: le righe, o nessuna. x: il centro, in px del contenitore.
+  show(lines,x,top){
+   element.hidden=!lines.length;
+   if(!lines.length)return;
+   element.textContent=lines.join('\n');element.style.top=top+'px';element.style.left='0';
+   element.style.left=Math.max(0,Math.min(host.clientWidth-element.offsetWidth,x-element.offsetWidth/2))+'px';
+  },
+  hide(){element.hidden=true;}
+ };
+}

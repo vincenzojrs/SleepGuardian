@@ -64,6 +64,18 @@ export const timeSpan=({start,end})=>end>start?`${clock(start)} - ${clock(end)}`
 // Che cosa c'è allegato a una nota, senza ripetizioni.
 const MEDIA={image:'foto',audio:'audio',video:'video'};
 export const mediaKinds=media=>[...new Set(media.map(m=>MEDIA[m.type.split('/')[0]]??'file'))];
+// Ciò che si legge passando sopra una nota o un evento.
+export function noteTip(note){
+ const kinds=[...note.text?['testo']:[],...mediaKinds(note.media)];
+ return [timeSpan(note),kinds.join(', ')||'testo',note.title].filter(Boolean).join(' · ');
+}
+const SENSOR_EVENTS={marcatore:'Marcatore',wifi_spento:'Wi-Fi spento'};
+export const sensorEventName=type=>Object.hasOwn(SENSOR_EVENTS,type)?SENSOR_EVENTS[type]:type;
+// Gli eventi dell'apparecchio hanno text e durata in secondi, quelli di un sensore type e, a volte, end.
+export function eventTip({time,end,text,type,duration}){
+ const seconds=duration||(end-time)/1000;
+ return [clock(time),text===undefined?sensorEventName(type):eventName(text),seconds>0&&`${number(seconds)} s`].filter(Boolean).join(' · ');
+}
 const COUNTS=['','un','due','tre','quattro','cinque','sei','sette','otto','nove'];
 // La riga sotto la data della notte.
 export function nightSummary({usage,estimated,origin,end,intervals,polar,sensors}){

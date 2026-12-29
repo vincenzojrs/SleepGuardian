@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Il grafico di un segnale in un intervallo. Cursore e selezione stanno sopra il canvas: la curva non si ridisegna.
-import {number,clockAxis} from './format.js';
+import {number,clockAxis,noteTip,eventTip} from './format.js';
+import {createTip} from './ui.js';
 import {niceScale,timeAxis} from './axes.js';
 import {drawEventSymbol} from './symbols.js';
 export const LEFT=60;
@@ -92,6 +93,7 @@ export function createPlot({onZoom,onPan,onCursor,onClick,onSelect,onNote,select
  const line=document.createElement('div'),clockLabel=document.createElement('span'),label=document.createElement('span'),zoom=document.createElement('div');
  element.className='plot';element.style.setProperty('--height',height+'px');line.className='cursor';clockLabel.className='cursor-time';zoom.className='zoom';line.append(clockLabel,label);line.hidden=zoom.hidden=true;
  element.append(canvas,line,zoom);
+ const tip=createTip(element);
  let view=null,drag=null,mark=[null],marks=[],chosen=null;
  const width=()=>element.clientWidth-LEFT-RIGHT;
  const xOf=time=>LEFT+(time-view.start)/(view.end-view.start)*width();
@@ -145,7 +147,13 @@ export function createPlot({onZoom,onPan,onCursor,onClick,onSelect,onNote,select
   // Centrate sulla linea, ma dentro il grafico.
   for(const chip of [clockLabel,label]){chip.style.maxWidth=element.clientWidth-2+'px';const w=chip.offsetWidth;chip.style.left=Math.max(-x,Math.min(element.clientWidth-w-x-1,-w/2))+'px';}
  }
- function clear(){view=drag=null;place();canvas.width=canvas.width;cursor(null);zoom.hidden=true;}
+ function clear(){view=drag=null;place();canvas.width=canvas.width;cursor(null);zoom.hidden=true;tip.hide();}
+ // Eventi entro 6 px e note sotto il puntatore; se coincidono si leggono tutti.
+ function explain(e){
+  const x=e.clientX-element.getBoundingClientRect().left;
+  tip.show([...view.events.filter(event=>event.time>=view.start&&event.time<=view.end&&Math.abs(xOf(event.time)-x)<=6).map(eventTip),
+   ...view.notes.filter(n=>n.end>=view.start&&n.start<=view.end&&x>=xOf(n.start)-6&&x<=xOf(n.end)+6).map(noteTip)],x,14);
+ }
 
  element.onpointerdown=e=>{
   if(!view||e.button)return;
@@ -155,6 +163,7 @@ export function createPlot({onZoom,onPan,onCursor,onClick,onSelect,onNote,select
  element.onpointermove=e=>{
   if(!view)return;
   onCursor(timeAt(e));
+  if(drag)tip.hide();else explain(e);
   if(drag?.pan)onPan(drag.start-(e.clientX-drag.x)/width()*drag.span);
   else if(drag){
    const a=xOf(drag.time),b=xOf(timeAt(e));
@@ -169,7 +178,7 @@ export function createPlot({onZoom,onPan,onCursor,onClick,onSelect,onNote,select
   const time=timeAt(e);(selecting?.()?onSelect:onZoom)(Math.min(done.time,time),Math.max(done.time,time));
  };
  element.onpointercancel=()=>{drag=null;zoom.hidden=true;};
- element.onpointerleave=()=>{if(!drag)onCursor(null);};
+ element.onpointerleave=()=>{tip.hide();if(!drag)onCursor(null);};
  // A modulo aperto i due clic hanno già scelto l'istante.
  element.ondblclick=e=>{if(view&&!selecting?.())onNote(timeAt(e));};
 

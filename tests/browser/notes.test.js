@@ -593,3 +593,44 @@ both('con il modulo aperto Maiusc e trascinare sposta la vista senza toccare gli
   assert.notEqual(await range(page), view);
   assert.deepEqual((await fields(page)).slice(1, 3), orari);
 });
+
+const tip = (page, root) => page.locator(`${root} .tip:visible`);
+const over = async (page, fraction) => { await page.mouse.move(...await spot(page, fraction)); await settle(page); };
+const FLOW = '.signal[data-signal="Flow.40ms"] .plot';
+
+both('passando su un evento o una nota si leggono ora e natura, sulle curve e nella striscia', async page => {
+  const [first] = markers();
+  await page.locator('#note-add').click();
+  await fill(page, {title: '<b>Tosse</b>', start: '2026-12-20T23:00:00', end: '2026-12-20T23:00:00',
+    files: [...first.media].map(m => ({name: m.name, mimeType: m.type, buffer: m.data}))});
+  await save(page);
+  await over(page, 600 / 12600);
+  assert.equal(await tip(page, FLOW).textContent(), '22:10:00 · Apnea ostruttiva · 12 s');
+  await over(page, 3600 / 12600);
+  const note = await tip(page, FLOW).textContent();
+  assert.match(note, /^23:00:00 · .*audio.* · <b>Tosse<\/b>$/);
+  assert.equal(await page.locator('.tip b').count(), 0);
+  // Il testo sta sotto il valore del cursore, e dentro il grafico.
+  const [box, chip, host] = await Promise.all([tip(page, FLOW), page.locator(`${FLOW} .cursor span:not(.cursor-time)`), page.locator(FLOW)].map(l => l.boundingBox()));
+  assert.ok(box.y >= chip.y + chip.height && box.x >= host.x && box.x + box.width <= host.x + host.width);
+  await over(page, 0.6);
+  assert.equal(await tip(page, FLOW).count(), 0);
+  await page.locator('#strip .strip-note').focus();
+  assert.equal(await tip(page, '#strip').textContent(), note);
+  await page.locator('#note-add').focus();
+  assert.equal(await tip(page, '#strip').count(), 0);
+  await page.locator('#strip .strip-mark').first().hover();
+  assert.match(await tip(page, '#strip').textContent(), /^22:10:00 · Apnea ostruttiva · 12 s$/);
+  await page.mouse.move(2, 2);
+  assert.equal(await tip(page, '#strip').count(), 0);
+});
+
+both('a 390 px il testo di una nota lunga non allarga la pagina', async page => {
+  await page.setViewportSize({width: 390, height: 800});
+  await page.locator('#note-add').click();
+  await fill(page, {title: 'Un titolo molto lungo '.repeat(8), start: '2026-12-21T01:30:00', end: '2026-12-21T01:30:00'});
+  await save(page);
+  await page.locator('#strip .strip-note').focus();
+  assert.equal(await tip(page, '#strip').count(), 1);
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth) <= 390);
+});

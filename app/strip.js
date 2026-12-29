@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // La striscia: tutta la notte in poche righe, con la finestra che i grafici stanno mostrando.
 import {eventGroups} from './events.js';
-import {number,clock,clockAxis} from './format.js';
+import {number,clock,clockAxis,noteTip,eventTip} from './format.js';
 import {timeAxis} from './axes.js';
 import {createEventSymbol} from './symbols.js';
-import {iconSvg,noteIcon} from './ui.js';
+import {iconSvg,noteIcon,createTip} from './ui.js';
 
 const LABELS={'Obstructive apnea':'Apnee ostruttive','Central apnea':'Apnee centrali'};
 const element=(tag,className,...content)=>{const e=document.createElement(tag);e.className=className;e.append(...content);return e;};
@@ -12,7 +12,7 @@ const hidden=e=>{e.ariaHidden='true';return e;};
 
 // go(da, a): porta i grafici sulla nota.
 export function createStrip({root,go}){
- let night=null,view=null,notes=[],notesTrack=null,axis=null,frame=null,width=0;
+ let night=null,view=null,notes=[],notesTrack=null,axis=null,frame=null,width=0,tip=null;
  const at=time=>Math.max(0,Math.min(100,(time-night.origin)/(night.end-night.origin)*100));
  function mark(node,start,end){node.style.left=at(start)+'%';if(end!==undefined)node.style.width=at(end)-at(start)+'%';return node;}
  function row(label,...content){
@@ -20,14 +20,26 @@ export function createStrip({root,go}){
   root.append(element('div','strip-row',element('span','strip-label',label),track));
   return track;
  }
+ // Col mouse, e per le note anche col fuoco: ora e natura del segno e di quelli entro 6 px.
+ function explains(node,item,list,time,text){
+  const show=()=>{
+   const track=node.parentElement,box=node.getBoundingClientRect(),near=6/track.clientWidth*(night.end-night.origin);
+   tip.show(list.filter(other=>Math.abs(time(other)-time(item))<=near).map(text),box.left+box.width/2-root.getBoundingClientRect().left,track.offsetTop+track.parentElement.offsetTop+track.offsetHeight);
+  };
+  node.onpointerenter=node.onfocus=show;
+  node.onpointerleave=node.onblur=()=>tip.hide();
+  return node;
+ }
  // shortcut: note vicine si coprono e col mouse si raggiunge l'ultima; le altre dalla scheda Note. Raggrupparle se succede spesso.
  function pins(){
-  notesTrack?.replaceChildren(...notes.filter(n=>n.end>=night.origin&&n.start<=night.end).map(({start,end,title,media})=>{
-   const b=element('button','ap-btn ap-btn--icona strip-note',iconSvg(noteIcon(media)));
+  tip?.hide();
+  const inside=notes.filter(n=>n.end>=night.origin&&n.start<=night.end);
+  notesTrack?.replaceChildren(...inside.map(note=>{
+   const {start,end,title,media}=note,b=element('button','ap-btn ap-btn--icona strip-note',iconSvg(noteIcon(media)));
    b.type='button';b.dataset.icon=noteIcon(media);b.ariaLabel=`Vai alla nota delle ${clock(start)}: ${title||'senza titolo'}`;
    b.onclick=()=>go(start,end);
    b.style.left=`clamp(22px, ${at(start)}%, 100% - 22px)`;
-   return b;
+   return explains(b,note,inside,n=>n.start,noteTip);
   }));
  }
  function times(){
@@ -55,16 +67,20 @@ export function createStrip({root,go}){
    else{
     if(!night.events.length&&!night.partialEvents)row('Eventi',element('span','strip-text','Nessun evento registrato.'));
     for(const {type,label,count} of eventGroups(night.events))
-     row(`${Object.hasOwn(LABELS,type)?LABELS[type]:label} ${number(count)}`,...night.events.filter(e=>e.text===type).map(e=>mark(hidden(element('span','strip-mark',createEventSymbol(type))),e.time)));
+    {
+     const same=night.events.filter(e=>e.text===type);
+     row(`${Object.hasOwn(LABELS,type)?LABELS[type]:label} ${number(count)}`,...same.map(e=>explains(mark(hidden(element('span','strip-mark',createEventSymbol(type))),e.time),e,same,x=>x.time,eventTip)));
+    }
     if(night.partialEvents)row('Eventi',element('span','strip-text','Elenco incompleto.'));
    }
    axis=hidden(row(''));
    frame=hidden(element('div','strip-window'));
    root.append(element('div','strip-over',frame));
+   tip=createTip(root);
    pins();times();window_();
   },
   notes(list){notes=list;if(night)pins();},
   window(shown){view=shown;window_();},
-  clear(){night=view=notesTrack=axis=frame=null;notes=[];root.replaceChildren();root.hidden=true;}
+  clear(){night=view=notesTrack=axis=frame=tip=null;notes=[];root.replaceChildren();root.hidden=true;}
  };
 }
