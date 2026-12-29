@@ -104,7 +104,7 @@ async function main(){
  const free=()=>{writable(true);synced.resume();backup.resume();migration.resume();};
  const failed=text=>{status(text);trend.resume();glasgow.resume();free();};
  const importing={run,status,busy,failed,async done(text){await show(archive);status(text);free();}};
- const polar=createPolarImport(importing),sensors=createSensorImport(importing);
+ const polar=createPolarImport(importing),sensors=createSensorImport({...importing,intervals:key=>listed.get(key)?.intervals??[]});
  const synced=await createFolderPanel({archive,...importing});
  const backup=await createBackupPanel({archive,...importing});
  const migration=await createMigratePanel({archive,...importing});

@@ -37,8 +37,14 @@
   <p id="status" role="status"></p>
   <ul id="errors" class="ap-avviso"></ul>
   <fieldset class="ap-scheda" id="sensor-preview" hidden>
-    <legend class="ap-sezione">Collegare i dati di un sensore</legend>
-    <p id="sensor-times"></p>
+    <legend class="solo-lettori">Collegare i dati di un sensore</legend>
+    <div class="preview-head">
+      <div>
+        <h2 class="ap-titolo">Collega i dati di un sensore</h2>
+        <p id="sensor-times"></p>
+      </div>
+      <button class="ap-btn" id="sensor-other" type="button">Scegli un altro file</button>
+    </div>
     <ul id="sensor-warnings" class="warning ap-avviso"></ul>
     <div class="filters">
       <label class="ap-campo" id="sensor-zone-field">Fuso dell'orologio del ventilatore <input id="sensor-zone"></label>
@@ -50,6 +56,9 @@
         <option value="rel-ms">millisecondi dall'inizio</option><option value="rel-s">secondi dall'inizio</option>
       </select></label>
     </div>
+    <div id="sensor-timeline" hidden></div>
+    <p id="sensor-overlap"></p>
+    <h3 class="ap-sezione">Quali canali vuoi vedere?</h3>
     <table class="ap-tabella" id="sensor-channels">
       <thead><tr><th>Canale</th><th>Nome</th><th>Unità</th><th>Contenuto</th></tr></thead>
       <tbody></tbody>
@@ -63,6 +72,7 @@
       <button class="ap-btn ap-btn--contesto" id="sensor-confirm" type="button">Collega</button>
       <button class="ap-btn" id="sensor-cancel" type="button">Annulla</button>
     </div>
+    <p id="sensor-why" class="ap-nota" role="status"></p>
   </fieldset>
   <fieldset class="ap-scheda" id="polar-preview" hidden>
     <legend class="ap-sezione">Collegare la registrazione Polar</legend>

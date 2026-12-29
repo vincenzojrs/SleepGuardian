@@ -378,3 +378,32 @@ both('la durata di un evento del sensore si legge anche in elenco, senza passare
   await openNight(page);
   assert.equal(await page.locator('.sensor-events button').textContent(), '22:00:00 · Marcatore · 30 s');
 });
+
+both('la pagina del sensore: ventilatore e sensore sullo stesso asse, canali contati e il motivo quando non si può collegare', async (page, choose) => {
+  await choose(emg());
+  await ready(page);
+  assert.ok(await page.locator('#view-recap').isHidden());
+  assert.equal(await page.locator('#sensor-preview h2').textContent(), 'Collega i dati di un sensore');
+  assert.deepEqual(await page.locator('#sensor-timeline .strip-label').allTextContents(), ['Ventilatore', 'Sensore', '']);
+  // La notte campione è tutta dentro un'ora, il sensore ne copre nove minuti.
+  const left = locator => locator.evaluate(e => [parseFloat(e.style.left), parseFloat(e.style.width)]);
+  const [sensor] = await Promise.all([left(page.locator('#sensor-timeline .sensor-span'))]);
+  assert.ok(sensor[0] >= 0 && sensor[1] > 0 && sensor[0] + sensor[1] <= 100.01, String(sensor));
+  assert.match(await text(page, 'sensor-overlap'), /^Sensore dalle 22:00 alle 22:08, in comune con il ventilatore 0 h 0\d\.$/);
+  assert.equal(await text(page, 'sensor-confirm'), 'Collega 1 canale');
+  assert.equal(await text(page, 'sensor-why'), '');
+  await page.getByRole('checkbox', {name: /./}).first().uncheck();
+  assert.equal(await text(page, 'sensor-why'), 'Scegli almeno un canale.');
+  assert.ok(await page.locator('#sensor-confirm').isDisabled());
+  // Cambiando vista la scelta resta e la vista si vede.
+  await page.getByRole('link', {name: 'Note'}).click();
+  assert.ok(await page.locator('#view-note').isVisible());
+  assert.ok(await page.locator('#sensor-preview').isVisible());
+  await page.locator('#sensor-cancel').click();
+  await choose(emg({anchor: null}));
+  await page.waitForFunction(() => /manca l'ora/.test(document.getElementById('sensor-times').textContent));
+  assert.equal(await text(page, 'sensor-why'), 'Per collegare, scrivi quando è iniziata la registrazione.');
+  assert.ok(await page.locator('#sensor-timeline').isHidden());
+  await page.locator('#sensor-cancel').click();
+  assert.ok(await page.locator('#view-note').isVisible());
+});
