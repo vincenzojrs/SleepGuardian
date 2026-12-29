@@ -70,12 +70,12 @@ const {memoryBackend} = require('./memory-backend.js');
 const {therapyFile, summaryFile, stamp} = require('./synthetic/sample-night.js');
 const START = Date.UTC(2026, 11, 20, 22);
 // Tre giorni di STR: la notte del 19 ha solo il riepilogo.
-const str = () => ['STR.edf', summaryFile(Date.UTC(2026, 11, 19, 12), [240, 180, 100])];
+const str = (minutes = [240, 180, 100]) => ['STR.edf', summaryFile(Date.UTC(2026, 11, 19, 12), minutes)];
 const pld = day => {
   const start = START + (day - 20) * 86400000;
   return [`DATALOG/202612${day}/${stamp(start)}_PLD.edf`, therapyFile('PLD', 0, start, 60)];
 };
-const card = () => [str(), pld(20), pld(21)].map(([path, data]) => ({path, file: new File([data], path.split('/').at(-1))}));
+const card = minutes => [str(minutes), pld(20), pld(21)].map(([path, data]) => ({path, file: new File([data], path.split('/').at(-1))}));
 
 async function removedNight(key) {
   const {createArchive} = await import('../archive/archive.js');
@@ -114,4 +114,11 @@ test('una notte di solo riepilogo torna anche se lo STR non è cambiato', async 
   await archive.allowNight('2026-12-19');
   assert.equal((await archive.importSources(card())).added, 1);
   assert.deepEqual(await nights(archive), ['2026-12-19', '2026-12-20', '2026-12-21']);
+});
+
+test('uno STR cambiato proprio nel giorno eliminato non ricostruisce la notte', async () => {
+  const archive = await removedNight('2026-12-20');
+  const result = await archive.importSources(card([240, 200, 100]));
+  assert.deepEqual([result.added, result.updated], [0, 0]);
+  assert.deepEqual(await nights(archive), ['2026-12-19', '2026-12-21']);
 });
