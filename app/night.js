@@ -610,7 +610,7 @@ export function createNight({archive,onClose,glasgow,onHide,onExclude,onAlign}){
    keys=list;
    if(key===null)return;
    // Anche se la notte non c'è più, il testo non salvato si lascia solo dopo una conferma.
-   if(!keys.includes(key)){if(notes.leave())close();return;}
+   if(!keys.includes(key)){if(notes.leave())close();else $('night-previous').disabled=$('night-next').disabled=true;return;}
    // Durante la lettura i comandi spariscono e perdono il fuoco: si restituisce, o va al titolo se non si può più.
    const focused=document.activeElement;
    await open(key,false,held);

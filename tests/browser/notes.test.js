@@ -657,6 +657,8 @@ both('se la notte aperta esce dall\'archivio, il testo non salvato si lascia sol
   await settle(page);
   assert.equal(asked, 1);
   assert.equal((await fields(page))[3], 'Da non perdere');
+  // La notte non è più nell'elenco: le frecce porterebbero a una notte che non esiste.
+  assert.ok(await page.locator('#night-previous').isDisabled() && await page.locator('#night-next').isDisabled());
 });
 
 both('il testo al passaggio del mouse sparisce quando la curva si ridisegna', async page => {
