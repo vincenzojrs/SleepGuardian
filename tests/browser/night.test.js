@@ -1293,6 +1293,7 @@ test('pannello a destra con quattro schede, Glasgow sotto i grafici', () => with
   const panels = () => page.locator('[id^="panel-"]').evaluateAll(list => list.filter(e => !e.hidden).map(e => e.id));
   assert.deepEqual(await panels(), ['panel-eventi']);
   assert.deepEqual(await page.locator('#night-tabs button').allTextContents(), ['Eventi', 'Numeri', 'Regolazioni', 'Note']);
+  assert.equal(new Set(await page.locator('#night-tabs button').evaluateAll(list => list.map(b => b.offsetTop))).size, 1);
   await page.locator('#night-tabs button[value="numeri"]').press('Enter');
   assert.deepEqual(await panels(), ['panel-numeri']);
   assert.deepEqual(await page.evaluate(() => [['stats', 'panel-numeri'], ['night-settings', 'panel-regolazioni'], ['night-polar', 'panel-regolazioni'],

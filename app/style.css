@@ -74,7 +74,10 @@ ul.ap-avviso { padding-left: 32px; }
 /* Notte: grafici a sinistra, pannello a destra; sotto quando non c'è spazio. */
 .night-grid { display: grid; grid-template-columns: minmax(0, 1fr) 320px; align-items: start; gap: var(--spazio-4); }
 .night-main { display: flex; flex-direction: column; gap: var(--spazio-4); min-width: 0; }
-.night-side { overflow-x: auto; padding: var(--spazio-4); }
+.night-side { overflow-x: auto; padding: var(--spazio-3); }
+/* Le quattro schede stanno su una riga. */
+#night-tabs { display: flex; flex-wrap: nowrap; }
+#night-tabs button { flex: 1 0 auto; padding: 0 var(--spazio-2); font-size: 14px; }
 .night-side details + details, .night-side #align + * { margin-top: var(--spazio-4); }
 .night-side fieldset { border: 0; padding: 0; margin-inline: 0; min-width: 0; }
 #event-filters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--spazio-2); margin-block: var(--spazio-3); }
