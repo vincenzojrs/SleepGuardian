@@ -66,7 +66,8 @@ const TABS=[['eventi','Eventi'],['numeri','Numeri'],['regolazioni','Regolazioni'
 
 export function createNight({archive,onClose,glasgow,onHide,onExclude,onAlign}){
  const showTab=chosen=>{for(const [name] of TABS)$('panel-'+name).hidden=name!==chosen;};
- document.querySelector('.night-side').prepend(createSelector({id:'night-tabs',label:'Dettagli della notte',options:TABS,value:'eventi',onChange:showTab}));
+ const tabs=createSelector({id:'night-tabs',label:'Dettagli della notte',options:TABS,value:'eventi',onChange:showTab});
+ document.querySelector('.night-side').prepend(tabs);
  const ask=createClient(),{shown,order,choice}=saved(),cards=new Map();
  let keys=[],key=null,night=null,view=null,history=[],opening=new AbortController(),drawing=new AbortController(),cursor=null,answered=null,asking=false,figured,turn=0,dragged=null,width=0,marks=[];
  // I gruppi chiusi: la scelta vale finché la pagina è aperta.
@@ -75,7 +76,7 @@ export function createNight({archive,onClose,glasgow,onHide,onExclude,onAlign}){
  // Un istante si guarda nei due minuti attorno, come un evento.
  const goNote=(start,end)=>{if(view)end>start?go(start,end-start):go(start-60000,120000);};
  const strip=createStrip({root:$('strip'),go:goNote});
- const notes=createNotes({archive,go:goNote,
+ const notes=createNotes({archive,go:goNote,onOpen(){tabs.value='note';showTab('note');},
   onChange(list){marks=list;strip.notes(list);for(const {plot} of cards.values())plot.notes(list);}});
 
  $('zoom-bar').prepend(createSelector({id:'span',label:'Durata',options:SPANS,value:'all',onChange:value=>go(view.start,value==='all'?Infinity:value*1000)}));
@@ -152,16 +153,20 @@ export function createNight({archive,onClose,glasgow,onHide,onExclude,onAlign}){
   li.append(' ');
  }
 
- function wipe(){
+ // same: la stessa notte si rilegge, e il modulo di una nota non si tocca.
+ function wipe(same){
   opening.abort();drawing.abort();closeAlignment();
   night=view=cursor=answered=null;history=[];
-  notes.clear();$('night-notes').hidden=$('note-add').hidden=true;
+  notes.clear();$('note-add').hidden=true;
+  if(!same){notes.close();$('night-notes').hidden=true;}
   for(const {plot,csv,block} of cards.values()){block(null);plot.clear();csv?.clear();}
   $('night-body').hidden=true;$('curve-legend').replaceChildren();$('night-summary').textContent='';$('night-problems').replaceChildren();
   $('night-stats').hidden=true;$('stats-empty').hidden=true;eventList.clear();strip.clear();$('night-glasgow').hidden=true;$('night-polar').hidden=true;$('night-sensors').hidden=true;clearSettings('');
  }
  async function open(wanted,focus=true,keep=null){
-  wipe();key=wanted;
+  const same=wanted===key;
+  if(!same&&!notes.leave())return;
+  wipe(same);key=wanted;
   const {signal}=opening=new AbortController(),i=keys.indexOf(key);
   $('night').hidden=false;$('night-title').textContent=dateTitle(key);if(focus)$('night-title').focus();
   $('night-previous').disabled=i<=0;$('night-next').disabled=i===keys.length-1;
@@ -541,10 +546,10 @@ export function createNight({archive,onClose,glasgow,onHide,onExclude,onAlign}){
  }
 
  function close(){wipe();key=null;$('night').hidden=true;onClose();}
- $('night-close').onclick=close;
+ $('night-close').onclick=()=>{if(notes.leave())close();};
  // Senza segnali vale la notte intera, o il mezzogiorno del suo giorno.
  $('note-add').onclick=()=>{const noon=Date.parse(key+'T12:00:00Z'),start=view?.start??night.origin??noon;notes.add(start,view?.end??night.end??start);};
- $('night-exclude').onclick=()=>{if(confirm(`Escludere la notte ${datePrep('del',key)}? Non comparirà più, nemmeno reimportando la scheda SD. I suoi dati restano nell'archivio e puoi ripristinarla da Impostazioni.`))onExclude(key);};
+ $('night-exclude').onclick=()=>{if(confirm(`Escludere la notte ${datePrep('del',key)}? Non comparirà più, nemmeno reimportando la scheda SD. I suoi dati restano nell'archivio e puoi ripristinarla da Impostazioni.`)&&notes.leave()){notes.close();onExclude(key);}};
  $('night-previous').onclick=()=>open(keys[keys.indexOf(key)-1]);
  $('night-next').onclick=()=>open(keys[keys.indexOf(key)+1]);
  $('align-offset').onchange=()=>{if(aligning)lookAlignment();};
@@ -571,7 +576,7 @@ export function createNight({archive,onClose,glasgow,onHide,onExclude,onAlign}){
  $('undo-zoom').onclick=()=>{const {start,end}=history.pop();go(start,end-start,false);};
  document.addEventListener('keydown',e=>{
   // Nel modulo di una nota e nei lettori i tasti restano loro.
-  if(!view||$('night').closest('[hidden]')||e.altKey||e.ctrlKey||e.metaKey||e.defaultPrevented||document.querySelector('dialog[open],:popover-open')||e.target.closest?.('audio,video'))return;
+  if(!view||$('night').closest('[hidden]')||e.altKey||e.ctrlKey||e.metaKey||e.defaultPrevented||document.querySelector('dialog[open],:popover-open')||e.target.closest?.('#note-form,audio,video'))return;
   if(e.key==='Escape')whole();
   else if(/^(INPUT|SELECT)$/.test(e.target.tagName))return;
   else if(e.key==='ArrowLeft')shift(-1);

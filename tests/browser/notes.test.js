@@ -54,7 +54,7 @@ async function open(page, env) {
 }
 const range = page => page.locator('#range').textContent();
 const titles = page => page.locator('#note-list strong').allTextContents();
-const dialog = page => page.locator('#note-dialog');
+const dialog = page => page.locator('#note-form');
 const fields = page => page.evaluate(() => ['note-title', 'note-start', 'note-end', 'note-text'].map(id => document.getElementById(id).value));
 async function fill(page, {title, text, start, end, files}) {
   if (title !== undefined) await page.locator('#note-title').fill(title);
@@ -379,4 +379,48 @@ both('a 390 px una nota a fine notte resta nella pagina, e rimuoverla non riport
   await remove.click();
   await page.waitForFunction(() => !document.querySelector('#note-list li') && document.activeElement.id === 'note-add');
   assert.ok(Math.abs(await page.evaluate(() => scrollY) - before) < 200, `${await page.evaluate(() => scrollY)} invece di ${before}`);
+});
+
+both('il modulo sta nella scheda Note, e Esc o le frecce nel testo non muovono i grafici', async page => {
+  await page.locator('#span button[value="600"]').click();
+  await page.locator('#night-tabs button[value="eventi"]').click();
+  await page.locator('#note-add').click();
+  assert.equal(await page.locator('#panel-note #note-form').isVisible(), true);
+  assert.equal(await page.locator('#night-tabs button[value="note"]').getAttribute('aria-pressed'), 'true');
+  assert.equal(await page.evaluate(() => document.activeElement.id), 'note-title');
+  await page.locator('#note-text').press('ArrowRight');
+  await page.locator('#note-cancel').press('ArrowRight');
+  assert.equal(await range(page), 'Dalle 22:00:00 alle 22:10:00');
+  await page.locator('#note-text').press('Escape');
+  await dialog(page).waitFor({state: 'hidden'});
+  assert.equal(await range(page), 'Dalle 22:00:00 alle 22:10:00');
+  assert.equal(await page.evaluate(() => document.activeElement.id), 'note-add');
+});
+
+both('il testo non salvato si lascia solo dopo una conferma: altra notte, chiusura, esclusione, altra nota', async page => {
+  await page.locator('#note-add').click();
+  await fill(page, {title: 'Salvata'});
+  await save(page);
+  await page.locator('#note-add').click();
+  await fill(page, {text: 'Da non perdere'});
+  const asked = [];
+  let answer = false;
+  page.on('dialog', d => { asked.push(d.message()); return /esclud/i.test(d.message()) || answer ? d.accept() : d.dismiss(); });
+  for (const selector of ['#night-previous', '#night-close', '#night-exclude', '#note-add']) await page.locator(selector).click();
+  await page.getByRole('button', {name: /^Modifica la nota/}).click();
+  await settle(page);
+  assert.equal((await fields(page))[3], 'Da non perdere');
+  assert.equal(asked.filter(m => m === 'Chiudere senza salvare la nota?').length, 5);
+  assert.equal(await page.locator('#night-title').textContent(), 'Domenica 20 dicembre 2026');
+  // La scheda e la vista si cambiano senza domande, e il testo resta.
+  await page.locator('#night-tabs button[value="numeri"]').click();
+  await page.locator('nav a[href="#note"]').click();
+  await page.locator('nav a[href="#notti"]').click();
+  await page.locator('#night-tabs button[value="note"]').click();
+  assert.equal((await fields(page))[3], 'Da non perdere');
+  assert.equal(asked.length, 6);
+  answer = true;
+  await page.locator('#night-previous').click();
+  await page.waitForFunction(() => /Nessuna nota/.test(document.getElementById('note-status').textContent));
+  assert.equal(await dialog(page).isVisible(), false);
 });

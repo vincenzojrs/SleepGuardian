@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Note della notte aperta: elenco, modulo per scriverle e loro allegati.
+// Note della notte aperta: elenco, modulo per scriverle nel pannello e loro allegati.
 import {clock} from './format.js';
 
 const $=id=>document.getElementById(id);
@@ -10,8 +10,9 @@ const fromField=value=>Date.parse(value+'Z');
 const span=({start,end})=>end>start?`${clock(start)} - ${clock(end)}`:clock(start);
 
 // archive(): l'archivio aperto. go(da, a): porta i grafici sulla nota. onChange(note): sono cambiate quelle della notte.
-export function createNotes({archive,go,onChange}){
- let night=null,list=[],loading=new AbortController(),urls=[],form=null,dirty=false;
+// onOpen(): il modulo si è aperto e va mostrato.
+export function createNotes({archive,go,onChange,onOpen}){
+ let night=null,list=[],loading=new AbortController(),urls=[],form=null,dirty=false,opener=null;
 
  // Segnalata, mai spostata: può succedere dopo un import che cambia la notte.
  const outside=({start,end})=>night.origin!==null&&(start<night.origin||end>night.end
@@ -67,7 +68,18 @@ export function createNotes({archive,go,onChange}){
   }
  }
 
+ // Chiude il modulo senza domande; il fuoco che era lì torna da dove è partito.
+ function close(){
+  if(!form)return;
+  const inside=$('note-form').contains(document.activeElement)||document.activeElement===document.body;
+  form=null;dirty=false;$('note-form').hidden=true;
+  if(inside)(opener?.isConnected&&opener!==document.body&&opener.offsetParent?opener:$('note-add')).focus({preventScroll:true});
+ }
+ // Prima di lasciare il modulo. Mentre si salva non si lascia.
+ const leave=()=>!form||!$('note-fields').disabled&&(!dirty||confirm('Chiudere senza salvare la nota?'));
  function edit(note,expected){
+  if(!leave())return;
+  opener=document.activeElement;
   form={id:note.id,night:night.key,media:note.media,expected};dirty=false;
   $('note-form').reset();
   $('note-heading').textContent=expected?'Modifica la nota':'Nuova nota';
@@ -75,7 +87,9 @@ export function createNotes({archive,go,onChange}){
   $('note-start').value=toField(note.start);$('note-end').value=toField(note.end);
   $('note-error').textContent='';$('note-fields').disabled=false;
   attached();
-  $('note-dialog').showModal();
+  $('note-form').hidden=false;onOpen();
+  $('note-title').focus({preventScroll:true});
+  $('note-form').scrollIntoView({block:'nearest'});
  }
  function attached(){
   $('note-attached').replaceChildren(...form.media.map(item=>{
@@ -89,19 +103,16 @@ export function createNotes({archive,go,onChange}){
   if(!confirm(`Rimuovere la nota delle ${clock(start)}${title?`, ${title}`:''}? Testo e allegati spariscono e non si possono recuperare.`))return;
   try{await archive().removeAnnotation(id,revision);}
   catch(e){await load();$('note-status').textContent=e.message;return;}
+  if(form?.id===id)close();
   await load();
   $('note-add').focus({preventScroll:true});
  }
 
- const leave=()=>!dirty||confirm('Chiudere senza salvare la nota?');
  $('note-form').oninput=()=>{dirty=true;};
  // Mentre si salva il modulo è fermo: ciò che si scrivesse dopo andrebbe perso.
- const cancel=()=>{if(!$('note-fields').disabled&&leave())$('note-dialog').close();};
+ const cancel=()=>{if(leave())close();};
  $('note-cancel').onclick=cancel;
- // Chromium non lascia rifiutare l'evento cancel più volte di fila: Esc si ferma al tasto.
- document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('note-dialog').open){e.preventDefault();cancel();}});
- // Anche il campo file emette cancel, e risale fin qui: conta solo quello del dialogo.
- $('note-dialog').oncancel=e=>{if(e.target===e.currentTarget){e.preventDefault();cancel();}};
+ $('note-form').onkeydown=e=>{if(e.key==='Escape'){e.preventDefault();cancel();}};
  $('note-form').onsubmit=async e=>{
   e.preventDefault();
   const saving=form,files=[...$('note-files').files];
@@ -109,13 +120,14 @@ export function createNotes({archive,go,onChange}){
   try{
    await archive().saveAnnotation({id:saving.id,night:saving.night,start:fromField($('note-start').value),end:fromField($('note-end').value),
     title:$('note-title').value,text:$('note-text').value,media:[...saving.media,...files]},saving.expected);
-   $('note-dialog').close();
+   $('note-fields').disabled=false;
+   if(form===saving)close();
   }catch(error){
    // Ciò che è scritto resta nel modulo.
    $('note-error').textContent=error.code==='CONFLICT'?'La nota è cambiata in un\'altra scheda: copia ciò che ti serve, annulla e riaprila.':error.message;
   }
   $('note-fields').disabled=false;
-  if($('note-dialog').open)$('note-save').focus();
+  if(form===saving)$('note-save').focus();
   if(!night)return;
   await load();
   // Il comando usato è stato ridisegnato: il fuoco non resta nel vuoto.
@@ -123,9 +135,9 @@ export function createNotes({archive,go,onChange}){
  };
 
  return {
-  // Una notte aperta, o riletta dopo un import.
-  open(opened){clear();night=opened;return load();},
-  clear,
+  // Una notte aperta, o riletta dopo un import: il modulo della stessa notte resta com'è.
+  open(opened){clear();night=opened;if(form&&form.night!==opened.key)close();return load();},
+  clear,close,leave,
   add(start,end){if(night)edit({id:crypto.randomUUID(),title:'',text:'',start:Math.round(start),end:Math.round(end),media:[]},0);}
  };
 }
