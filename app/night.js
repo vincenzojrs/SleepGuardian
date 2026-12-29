@@ -506,30 +506,37 @@ export function createNight({archive,onClose,glasgow,onHide,onExclude,onAlign}){
    const what=name.startsWith('polar:')?'Dati Polar':name.startsWith('sensor:')?'Dati del sensore':null;
    return what?found.catch(e=>{if(signal.aborted)throw e;return {failed:`${what} non letti. ${e.message}`};}):found;
   };
-  try{windows=await Promise.all(asked.map(read));}
+  // Le medie dopo: trovano in memoria i file appena letti per gli originali.
+  const means=new Set(drawn.map(averaged).filter(Boolean)),all=names=>Promise.all(names.map(read));
+  try{
+   const first=await all(asked.filter(name=>!means.has(name))),then=await all(asked.filter(name=>means.has(name)));
+   windows=asked.map(name=>means.has(name)?then.shift():first.shift());
+  }
   catch(e){if(!signal.aborted)$('night-status').textContent=e.message;return;}
   // Anche se le risposte erano già arrivate tutte quando è stata annullata.
   if(signal.aborted)return;
   $('night-status').textContent='';
   const of=name=>windows[asked.indexOf(name)];
+  // La media di una curva, o null se non è scelta o non si legge: il resto si disegna lo stesso.
+  const meanOf=name=>{const found=averaged(name)&&of(averaged(name));return found&&!found.failed?found:null;};
   for(const name of drawn){
    if(name===GLASGOW)continue;
    const {plot,block}=card(name),found=of(name);
    if(found.failed)block('lost',found.failed);
-   else{block(null);plot.show({start,end,window:found,overlay:pressures(name)?of(EPAP):null,average:averaged(name)?of(averaged(name)):null,events:[...events,...marksOf(name)],notes:marks});}
+   else{block(null);plot.show({start,end,window:found,overlay:pressures(name)?of(EPAP):null,average:meanOf(name),events:[...events,...marksOf(name)],notes:marks});}
   }
-  legend(drawn,of);
+  legend(drawn,of,meanOf);
   answered=null;follow();
   drawGlasgow();
  }
  // In fondo, solo le voci di ciò che si vede.
- function legend(drawn,of){
+ function legend(drawn,of,meanOf){
   const windows=drawn.filter(name=>name!==GLASGOW).map(of).filter(found=>!found.failed),pressure=drawn.find(pressures);
   const some=key=>windows.some(found=>found[key]?.length);
   $('curve-legend').replaceChildren(...[
    drawn.some(name=>(name==='Flow.40ms'||name==='PRS1.Flow')&&of(name).extremes)&&['Flusso: minimo e massimo',''],
    pressure&&[PRESSURES[pressure],'ipap'],pressure&&['EPAP','epap'],
-   drawn.some(averaged)&&['Media mobile','average'],
+   drawn.some(name=>!of(name)?.failed&&meanOf(name))&&['Media mobile','average'],
    some('excluded')&&['Escluso dal controllo di qualità','dotted'],some('missing')&&['Nessun dato','hatched']
   ].filter(Boolean).map(([text,kind])=>{const span=document.createElement('span');span.className=kind;span.textContent=text;return span;}));
  }

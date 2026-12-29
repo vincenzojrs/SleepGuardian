@@ -34,6 +34,7 @@ const spy = () => {
     set onmessage(handler) {
       this.addEventListener('message', e => {
         const asked = window.posted.find(m => m.id && m.id === e.data.id);
+        if (asked && window.broken?.(asked)) e.data.error = 'lettura fallita';
         if (asked && window.hold?.(asked)) window.held.push(() => handler(e)); else handler(e);
       });
     }
@@ -1740,6 +1741,15 @@ both('la media mobile si sceglie dal menu di FC e RMSSD, e si ritrova alla riape
   await openNight(page, '2026-12-20');
   assert.equal(await page.locator('.signal[data-signal="polar:hr"] .curve-menu [aria-pressed="true"]').textContent(), '1 minuto');
   await check();
+
+  // Se non si legge solo la media, il resto si disegna e la legenda non la nomina.
+  await page.evaluate(() => { window.broken = m => m.method === 'getSignalWindow' && m.args[1].includes('~'); });
+  await page.locator('#span button[value="120"]').click();
+  await settle(page);
+  assert.ok(await curve(page, 'polar:ecg', 0.5));
+  assert.ok(await curve(page, 'polar:hr', 0.5));
+  assert.ok(!(await legend(page)).includes('Media mobile'));
+  await page.evaluate(() => { window.broken = null; });
 
   await action(page, 'polar:hr', 'Nessuna');
   await settle(page);

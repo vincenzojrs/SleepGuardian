@@ -46,6 +46,13 @@ test('RMSSD: 3 finestre in 15 minuti, 5 in 25, e ne servono 2 o 3', () => {
   assert.deepEqual(of('hrv', [hrv(0, [10, 10]), hrv(3, [40, 40])], 900000), [[10, 10], [40, 40]]);
 });
 
+test('due registrazioni negli stessi istanti non coprono il doppio', () => {
+  // Finestra di 12 s, servono 6 secondi: ce ne sono 4, anche se i campioni sono 8.
+  assert.deepEqual(of('hr', [hr(0, [1, 2, 3, 4]), hr(0, [1, 2, 3, 4])], 12000).flat().filter(Number.isFinite), []);
+  // Una sola finestra RMSSD valida su 3, registrata due volte.
+  assert.deepEqual(of('hrv', [hrv(0, [10, 20, 30], [0, 1, 0]), hrv(0, [10, 20, 30], [0, 1, 0])], 900000).flat().filter(Number.isFinite), []);
+});
+
 test('gli originali restano intatti e la media è tutta valida', () => {
   const original = hr(0, [10, 20], [1, 0]), channel = {unit: 'bpm', polarType: 'hr', segments: [original]};
   const found = movingAverage(channel, 2000);
