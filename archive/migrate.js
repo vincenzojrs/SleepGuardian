@@ -3,7 +3,7 @@
 // dell'import, poi passa tutta insieme nell'archivio vero con la transazione del ripristino.
 import {fill} from './folder.js';
 import {fail,logicalPath} from './archive.js';
-import {refs} from './v1.js';
+import {refs,pause} from './v1.js';
 import {hex} from '../engine/polar-blocks.js';
 import {isProperties} from '../engine/philips.js';
 import {decodeVectors,retainedDocument} from '../engine/v1-retained.js';
@@ -18,15 +18,20 @@ const json=value=>new Blob([JSON.stringify(value)],{type:'application/json'});
 export async function originals(publication){
  const found=[],derived=new Map();
  for(const record of publication.records.files){
-  const blob=await publication.blob(record.blob);
   if(record.derived){
+   const blob=await publication.blob(record.blob);
    const name=record.name.replace(/(_retained_\d+\.json)+$/i,''),key=logical(record)+'|'+record.imported+'|'+name;
    if(!derived.has(key))derived.set(key,{path:logical(record),name:/\.\d{3}$|\.b\d\d$/i.test(name)?name:name+'.edf',imported:record.imported,parts:[]});
    derived.get(key).parts.push(await blob.text());
   }else{
-   const sha256=SHA.exec(record.id)?.[1];
-   if(sha256&&await hex(await blob.arrayBuffer())!==sha256)throw fail('DAMAGED',`Un originale della v1 non corrisponde alla sua impronta (${record.name}): non si migra niente.`);
-   found.push({path:logical(record),name:record.name,imported:record.imported,file:new File([blob],record.name)});
+   const expected=SHA.exec(record.id)?.[1];
+   const ref=record.blob;
+   const single=!ref?.__blobChunks&&!ref?.__deflateChunks&&typeof ref?.__ref==='string'&&!publication.unverified&&publication.verifiedBlobs?.has(ref.__ref);
+   if(single&&expected&&expected!==ref.__ref)throw fail('DAMAGED',`Un originale della v1 non corrisponde alla sua impronta (${record.name}): non si migra niente.`);
+   const blob=await (single?publication.file??publication.blob:publication.blob)(ref);
+   const sha256=single?ref.__ref:await hex(await blob.arrayBuffer());
+   if(!single&&expected&&sha256!==expected)throw fail('DAMAGED',`Un originale della v1 non corrisponde alla sua impronta (${record.name}): non si migra niente.`);
+   found.push({path:logical(record),name:record.name,imported:record.imported,sha256,file:new File([blob],record.name)});
   }
  }
  for(const {parts,...entry} of derived.values())found.push({...entry,file:new File([retainedDocument(parts)],entry.name)});
@@ -85,6 +90,7 @@ async function notes(scratch,publication,unconverted,keep){
    unconverted.push({what:`Nota del ${marker.night}: ${marker.title||'senza titolo'}`,message:e.message});
    await keep(marker);
   }
+  if(media.length)await pause();
  }
  return {notes,attachments};
 }
@@ -106,6 +112,7 @@ async function recordings(scratch,publication,unconverted,keep){
     unconverted.push({what:`Registrazione Polar del ${record.night}`,message:e.message});
     await keep(record);
    }
+   await pause();
    continue;
   }
   try{
@@ -122,15 +129,17 @@ async function recordings(scratch,publication,unconverted,keep){
     if(!same)rows.push(`${start+s.values.length*step},`);
    }
    const text=rows.join('\n')+'\n';
+   const digest=await hex(new TextEncoder().encode(text));
    // Il sensore si riconosce dal contenuto: il secondo prenderebbe il posto del primo.
-   if(channels.has(text))throw Error('È uguale al canale di un\'altra notte: ne resta collegato uno solo.');
+   if(channels.has(digest))throw Error('È uguale al canale di un\'altra notte: ne resta collegato uno solo.');
    await scratch.importSensor([new File([text],record.id.replace(/[^\w.-]/g,'_')+'.csv')],
     {zone:'+00:00',rate:same?1/(segments[0].dt*scale):null,time:{column:'timestamp_ms',unit:'ms'},channels:[{column:'value',name:channel.label,unit:channel.unit??''}],night:record.night});
-   channels.add(text);sensors++;
+   channels.add(digest);sensors++;
   }catch(e){
    unconverted.push({what:`Canale esterno del ${record.night}`,message:e.message});
    await keep(record);
   }
+  await pause();
  }
  return {polar,sensors};
 }
@@ -181,9 +190,12 @@ export async function convert(scratch,publication,{onProgress}={}){
  const stored=new Set((await scratch.backend.sources()).map(s=>s.sha256));
  let kept=0;
  for(const entry of entries){
-  const sha256=await hex(await entry.file.arrayBuffer());
+  const sha256=entry.sha256??await hex(await entry.file.arrayBuffer());
   if(stored.has(sha256)){kept++;continue;}
-  add('files/'+entry.path,entry.file);
+  // Ciò che non è entrato si rilegge e si tiene in memoria: un file cambiato nel frattempo ferma tutto.
+  const bytes=await entry.file.arrayBuffer().catch(()=>null);
+  if(!bytes||await hex(bytes)!==sha256)throw fail('DAMAGED',`Un originale della v1 è cambiato durante la migrazione (${entry.path}): non si migra niente.`);
+  add('files/'+entry.path,new Blob([bytes]));
   // Un file della scheda che non è entrato si dice sempre, anche senza un motivo.
   if(/\.(edf|tgt)$/i.test(entry.file.name)||isPhilips(entry.file.name))unconverted.push({what:entry.path,message:reason(entry.path)??'Non importato.'});
  }

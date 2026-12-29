@@ -45,13 +45,14 @@ export async function createMigratePanel({archive,busy,done,failed}){
  // Si vede finché l'archivio è vuoto.
  const show=async()=>{panel.hidden=await archive.getRevision().then(revision=>revision>0,()=>true);};
 
- const call=message=>new Promise((resolve,reject)=>{
+ const call=(message,input)=>new Promise((resolve,reject)=>{
   worker.onerror=e=>reject(Error(e.message||'Operazione non avviata.'));
   worker.onmessage=({data:{progress,result,error}})=>{
    if(progress)say(`${PHASES[progress.phase]}${progress.total?`: ${number(progress.done+1)} di ${number(progress.total)}`:''}. Tieni aperta la pagina.`);
    else if(result)resolve(result);else reject(Object.assign(Error(error.message),error));
   };
   worker.postMessage(message);
+  if(input)input.value='';
  });
  // Il messaggio resta nel riquadro; la cartella si può scegliere di nuovo.
  const stop=text=>{end();say(text);failed(text);};
@@ -69,7 +70,9 @@ export async function createMigratePanel({archive,busy,done,failed}){
   say('Lettura dei dati della v1. Tieni aperta la pagina.');
   try{
    await archive.persist();
-   const report=await call(source);
+   const pending=call(source,input);
+   source=null;
+   const report=await pending;
    say('Controlla l\'anteprima. Non è ancora cambiato niente; i file della v1 vengono solo letti.');
    $('migrate-report').replaceChildren(...lines(report).map(([text,kind])=>{const li=document.createElement('li');li.textContent=text;li.className=kind==='warning'?'warning ap-avviso':kind??'';return li;}));
    actions(button('Conferma la migrazione',confirm),button('Annulla',cancel));
