@@ -31,11 +31,18 @@ export function headline(metrics){
  let title='Medie delle ultime 14 notti';
  if(first){
   const m=METRICS[first],{value,prev,verdict}=metrics[first];
-  title=prev!==null&&m.plain(prev)!==m.plain(value)?`${START} ${m.the} ${m.was} da ${m.plain(prev)} a ${full(first,value)}`:`${START} ${m.the} ${m.is} ${full(first,value)}, ${VERDICT[verdict]}`;
- }else if(judged)title=`${START} è tutto come al solito`;
+  // "Da a" solo se va nel verso del giudizio: altrimenti racconterebbe un miglioramento che non c'è.
+  title=prev!==null&&(verdict==='more'?value>prev:value<prev)&&m.plain(prev)!==m.plain(value)?`${START} ${m.the} ${m.was} da ${m.plain(prev)} a ${full(first,value)}`:`${START} ${m.the} ${m.is} ${full(first,value)}, ${VERDICT[verdict]}`;
+ }else if(judged){
+  // "Tutto" solo se di ogni metrica si sa; altrimenti si nomina ciò che si sa.
+  const one=same.length===1&&METRICS[same[0]];
+  title=`${START} ${same.length===MAIN.length?'è tutto':one?`${one.the} ${one.is}`:list(same.map(key=>METRICS[key].short))+' sono'} come al solito`;
+ }
  else if(known.length)title=`${START} ${METRICS[known[0]].the} ${METRICS[known[0]].is} ${full(known[0],metrics[known[0]].value)}`;
  if(!known.length)return {title,note:''};
- if(!judged)return {title,note:'Per dire cosa è solito servono almeno 30 notti nei 90 giorni precedenti e 7 nelle ultime 14.'};
+ const missing=MAIN.filter(key=>!known.includes(key));
+ const nodata=missing.length?`Non ci sono dati su ${list(missing.map(key=>METRICS[key].short))} nelle ultime 14 notti.`:'';
+ if(!judged)return {title,note:['Per dire cosa è solito servono almeno 30 notti nei 90 giorni precedenti e 7 nelle ultime 14.',nodata].filter(Boolean).join(' ')};
  const sentences=out.slice(1).map(key=>{
   const m=METRICS[key],{verdict}=metrics[key],also=verdict===metrics[first].verdict;
   return `${also?'Anche '+m.the:cap(m.the)} ${m.is} ${m.adjective[verdict]} del solito.`;
@@ -45,8 +52,9 @@ export function headline(metrics){
   sentences.push(one&&!one.plural?`${cap(one.the)} resta nel suo intervallo abituale.`
    :`${cap(one?one.the:list(same.map(key=>METRICS[key].short)))} restano nel loro intervallo abituale.`);
  }
- const unknown=MAIN.filter(key=>!out.includes(key)&&!same.includes(key));
+ const unknown=known.filter(key=>!out.includes(key)&&!same.includes(key));
  if(unknown.length)sentences.push(`Per ${list(unknown.map(key=>METRICS[key].short))} non ci sono abbastanza notti per il confronto.`);
+ if(nodata)sentences.push(nodata);
  return {title,note:sentences.join(' ')};
 }
 
@@ -109,7 +117,7 @@ export function createLatest({glasgow}){
  }
  return {
   // Le righe di getTrend, in ordine di data.
-  load(list){rows=list;philips=rows.some(row=>row['mean:PRS1.TotalLeak']!=null||row['mean:PRS1.Pressure']!=null);update();},
+  load(list){rows=list;philips=rows.some(row=>Object.keys(row).some(key=>key.startsWith('mean:PRS1.')));update();},
   update
  };
 }

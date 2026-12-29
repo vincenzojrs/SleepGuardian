@@ -111,14 +111,18 @@ test('senza un "prima" diverso la frase dice il valore e il giudizio', () => {
 
 test('tutto nel solito', () => {
   assert.deepEqual(headline(usual), {title: 'Nelle ultime 14 notti è tutto come al solito', note: 'Eventi, perdite, uso e pressione restano nel loro intervallo abituale.'});
-  assert.deepEqual(headline({...usual, pressure: found(null), usage: found(6, null, null, 3)}), {title: 'Nelle ultime 14 notti è tutto come al solito',
-    note: 'Eventi e perdite restano nel loro intervallo abituale. Per uso e pressione non ci sono abbastanza notti per il confronto.'});
-  assert.equal(headline({events: usual.events}).note, 'Gli eventi restano nel loro intervallo abituale. Per perdite, uso e pressione non ci sono abbastanza notti per il confronto.');
+  assert.deepEqual(headline({...usual, pressure: found(null), usage: found(6, null, null, 3)}), {title: 'Nelle ultime 14 notti eventi e perdite sono come al solito',
+    note: 'Eventi e perdite restano nel loro intervallo abituale. Per uso non ci sono abbastanza notti per il confronto. Non ci sono dati su pressione nelle ultime 14 notti.'});
+  // "Tutto" solo se tutte e quattro sono giudicate.
+  assert.equal(headline({events: usual.events}).title, 'Nelle ultime 14 notti gli eventi sono come al solito');
+  assert.equal(headline({usage: usual.usage}).title, "Nelle ultime 14 notti l'uso è come al solito");
+  assert.equal(headline({...usual, events: found(20)}).title, 'Nelle ultime 14 notti perdite, uso e pressione sono come al solito');
+  assert.equal(headline({events: usual.events}).note, 'Gli eventi restano nel loro intervallo abituale. Non ci sono dati su perdite, uso e pressione nelle ultime 14 notti.');
 });
 
 test('senza il solito la frase dice quante notti servono', () => {
   assert.deepEqual(headline({events: found(3.7), leak: found(9)}), {title: "Nelle ultime 14 notti gli eventi sono 3,7 l'ora",
-    note: 'Per dire cosa è solito servono almeno 30 notti nei 90 giorni precedenti e 7 nelle ultime 14.'});
+    note: 'Per dire cosa è solito servono almeno 30 notti nei 90 giorni precedenti e 7 nelle ultime 14. Non ci sono dati su uso e pressione nelle ultime 14 notti.'});
   assert.equal(headline({usage: found(5)}).title, "Nelle ultime 14 notti l'uso è 5 h 00");
   assert.deepEqual(headline({flow: found(1, 'more')}), {title: 'Medie delle ultime 14 notti', note: ''});
 });
@@ -133,4 +137,15 @@ test('le schede: valore, unità, confronto e notti contate', () => {
   assert.equal(card('glasgow', {...found(1.5), waiting: 2}).compare, 'in calcolo');
   assert.equal(card('glasgow', {...found(1.5), waiting: 2}).note, '14 notti con dati su 14. Indice sperimentale.');
   assert.deepEqual([card('pressure', found(null, null, null, 0)).value, card('pressure', found(null, null, null, 0)).unit, card('pressure', found(null, null, null, 0)).compare], ['-', '', 'nessun dato']);
+});
+
+test('"passati da a" solo se il verso è quello del giudizio', () => {
+  assert.equal(headline({...usual, events: found(4, 'more', 7.6)}).title, "Nelle ultime 14 notti gli eventi sono 4,0 l'ora, più del solito");
+  assert.equal(headline({...usual, leak: found(4, 'less', 2.9)}).title, 'Nelle ultime 14 notti le perdite sono 4,0 L/min, meno del solito');
+});
+
+test('un dato che non c\'è non si confonde con poche notti', () => {
+  const none = found(null, null, null, 0);
+  assert.equal(headline({...usual, pressure: none}).note, 'Eventi, perdite e uso restano nel loro intervallo abituale. Non ci sono dati su pressione nelle ultime 14 notti.');
+  assert.equal(headline({events: found(3.7), leak: none}).note.endsWith('Non ci sono dati su perdite, uso e pressione nelle ultime 14 notti.'), true);
 });
