@@ -190,3 +190,59 @@ test('i file scelti si dividono in registrazioni: cartelle di sessione e ZIP', (
   // Senza session.json né ZIP resta un gruppo solo: il lettore dice che cosa manca.
   assert.deepEqual(groups('x/000_hr.csv', 'y/000_rr.csv'), [['File scelti', 2]]);
 });
+
+const HEAD = 'start_unix_ns,type,end_unix_ns,value,quality,segment';
+const annotations = (...rows) => [HEAD, ...rows, ''].join('\n');
+const read = async contents => prepare(filesOf({...sample(), ...contents}), null);
+
+test('senza annotations.csv e senza medie non cambia nulla', async () => {
+  const record = await read({});
+  assert.deepEqual([record.events, record.averages, record.warnings], [[], {}, []]);
+});
+
+test('annotazioni: tipi, istanti, intervalli e note tra virgolette', async () => {
+  const types = ['awakening', 'movement', 'manual', 'noise', 'anomaly_hr', 'anomaly_rr', 'anomaly_rmssd', 'futuro'];
+  const record = await read({'annotations.csv': annotations(
+    `${at(1)},manual,,"alzato, poi ""bevuto""\na capo",manual,1`,
+    ...types.map((type, i) => `${at(10 + i)},${type},${at(20 + i)},"",manual,1`))});
+  assert.deepEqual(record.events[0], {ns: at(1), type: 'manual', note: 'alzato, poi "bevuto"\na capo'});
+  assert.deepEqual(record.events[1], {ns: at(10), endNs: at(20), type: 'awakening', note: ''});
+  assert.deepEqual(record.events.slice(1).map(e => e.type), types);
+  assert.deepEqual(record.warnings, []);
+  assert.ok(record.blobs['annotations.csv']);
+});
+
+test('una riga guasta si segnala e le altre si leggono', async () => {
+  const record = await read({'annotations.csv': annotations(
+    `${at(1)},manual,,"a",manual,1`, 'ieri,manual,,"b",manual,1', `${at(5)},movement,${at(4)},"",manual,1`,
+    `${at(6)},movement`, `${at(7)},noise,${at(8)},"",automatic,1`)});
+  assert.deepEqual(record.events.map(e => e.type), ['manual', 'noise']);
+  assert.deepEqual(record.warnings, [3, 4, 5].map(n => `annotations.csv, riga ${n} illeggibile.`));
+});
+
+test('annotations.csv illeggibile: un avviso, i segnali restano', async () => {
+  for (const content of ['', 'a,b\n1,2\n', `${HEAD}\n1,"manual\n`]) {
+    const record = await read({'annotations.csv': content});
+    assert.deepEqual(record.warnings, ['annotations.csv non si legge: le annotazioni mancano.'], content);
+    assert.equal((await channels({...record, zone: record.info.zone}, ['hr'])).hr.segments.length, 2);
+  }
+});
+
+test('medie mobili: ampiezze ai limiti e fuori', async () => {
+  const averages = async list => {
+    const record = await read({'session.json': session({moving_averages: list})});
+    return [record.averages, record.warnings.length];
+  };
+  const of = (signal, window_seconds) => ({signal, window_seconds});
+  assert.deepEqual(await averages([of('hr', 10), of('rr', 300), of('hrv', 900)]), [{hr: 10000, rr: 300000, hrv: 900000}, 0]);
+  assert.deepEqual(await averages([of('hr', 9), of('rr', 301), of('hrv', 600), of('ecg', 60), of('hr', 30.5), null]), [{}, 6]);
+  assert.deepEqual(await averages([of('hrv', 2700), of('hrv', 1500)]), [{hrv: 2700000}, 0]);
+  assert.deepEqual(await averages('hr'), [{}, 1]);
+});
+
+test('nello ZIP un file sconosciuto si segnala, anomalies.csv no', async () => {
+  const bytes = zip(Object.entries({...sample(), 'anomalies.csv': 'x', 'note.txt': 'x'}).map(([name, data]) => ({path: 'sessione/' + name, data})));
+  const record = await prepare([new File([bytes], 'sessione.zip')], null);
+  assert.deepEqual(record.warnings, ['File non riconosciuto, ignorato: note.txt.']);
+  assert.deepEqual((await read({'note.txt': 'x'})).warnings, []);
+});
