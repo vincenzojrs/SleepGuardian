@@ -363,3 +363,19 @@ both('annullare la scelta di un file non chiude la nota', async page => {
   assert.ok(await dialog(page).isVisible());
   assert.equal(asked, 0);
 });
+
+both('a 390 px una nota a fine notte resta nella pagina, e rimuoverla non riporta in cima', async page => {
+  await page.setViewportSize({width: 390, height: 800});
+  await page.locator('#note-add').click();
+  await fill(page, {title: 'Fine', start: '2026-12-21T01:30:00', end: '2026-12-21T01:30:00'});
+  await save(page);
+  assert.equal(await page.locator('#strip .strip-note').count(), 1);
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth) <= 390);
+  const remove = page.locator('#note-list').getByRole('button', {name: /^Rimuovi/});
+  await remove.scrollIntoViewIfNeeded();
+  const before = await page.evaluate(() => scrollY);
+  page.once('dialog', dialog => dialog.accept());
+  await remove.click();
+  await page.waitForFunction(() => !document.querySelector('#note-list li') && document.activeElement.id === 'note-add');
+  assert.ok(Math.abs(await page.evaluate(() => scrollY) - before) < 200, `${await page.evaluate(() => scrollY)} invece di ${before}`);
+});

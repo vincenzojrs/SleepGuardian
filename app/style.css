@@ -92,6 +92,7 @@ ul.ap-avviso { padding-left: 32px; }
 /* Sette durate: sul telefono vanno a capo invece di allargare la pagina. */
 .bar .ap-selettore { display: inline-flex; flex-wrap: wrap; }
 #zoom-tools { display: flex; flex-wrap: wrap; align-items: center; gap: var(--spazio-2); margin-left: auto; }
+#event-count { min-width: 9em; text-align: center; }
 #event-nav { margin-left: auto; display: flex; align-items: center; gap: var(--spazio-2); font-variant-numeric: tabular-nums; }
 #stats table { margin-top: var(--spazio-4); }
 #stats caption { text-align: left; font-weight: 600; }

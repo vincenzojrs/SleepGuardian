@@ -90,7 +90,7 @@ export function createNotes({archive,go,onChange}){
   try{await archive().removeAnnotation(id,revision);}
   catch(e){await load();$('note-status').textContent=e.message;return;}
   await load();
-  $('note-add').focus();
+  $('note-add').focus({preventScroll:true});
  }
 
  const leave=()=>!dirty||confirm('Chiudere senza salvare la nota?');
@@ -119,7 +119,7 @@ export function createNotes({archive,go,onChange}){
   if(!night)return;
   await load();
   // Il comando usato è stato ridisegnato: il fuoco non resta nel vuoto.
-  if(document.activeElement===document.body)$('note-add').focus();
+  if(document.activeElement===document.body)$('note-add').focus({preventScroll:true});
  };
 
  return {

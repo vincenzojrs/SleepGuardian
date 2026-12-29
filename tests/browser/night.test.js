@@ -1405,3 +1405,38 @@ both('la striscia mostra tratti, eventi per tipo e la finestra visibile', async 
   await page.waitForFunction(() => /4 h 00/.test(document.getElementById('night-summary').textContent));
   assert.equal(await page.locator('#strip').isVisible(), false);
 });
+
+// Cambia gli eventi della notte che il worker restituisce.
+const withEvents = (page, events) => page.evaluate(events => {
+  const Original = window.Worker;
+  window.Worker = class extends Original {
+    postMessage(message, ...rest) { if (message.method === 'getNight') (this.nights ??= new Set()).add(message.id); super.postMessage(message, ...rest); }
+    set onmessage(handler) {
+      super.onmessage = e => handler(this.nights?.has(e.data.id) && e.data.result ? {data: {...e.data, result: {...e.data.result, events}}} : e);
+    }
+  };
+}, events);
+
+test('due clic nello stesso punto avanzano di due eventi, e agli estremi il fuoco resta', () => withNights('browser', async page => {
+  await page.setViewportSize({width: 1440, height: 900});
+  await openNight(page, '2026-12-20');
+  const box = await page.locator('#event-next').boundingBox(), x = box.x + box.width / 2, y = box.y + box.height / 2;
+  for (const expected of ['Evento 1 di 10', 'Evento 2 di 10']) {
+    await page.mouse.click(x, y);
+    await settle(page);
+    assert.equal(await text(page, 'event-count'), expected);
+  }
+  await page.locator('#events button').nth(8).click();
+  await settle(page);
+  await page.locator('#event-next').press('Enter');
+  await settle(page);
+  assert.equal(await page.evaluate(() => document.activeElement.id), 'event-previous');
+}));
+
+for (const [what, events, label] of [['un tipo che si chiama come una proprietà', [{time: START + 600000, text: 'constructor'}], 'constructor 1'],
+  ['nessun evento', [], 'Eventi']]) test(`la striscia con ${what}`, () => withNights('browser', async page => {
+  await withEvents(page, events);
+  await openNight(page, '2026-12-20');
+  assert.equal(await page.locator('#strip .strip-label').nth(2).textContent(), label);
+  if (!events.length) assert.equal(await page.locator('#strip .strip-text').textContent(), 'Nessun evento registrato.');
+}));

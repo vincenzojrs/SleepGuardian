@@ -21,12 +21,14 @@ export function createStrip({root,go}){
   root.append(element('div','strip-row',element('span','strip-label',label),track));
   return track;
  }
+ // shortcut: note vicine si coprono e col mouse si raggiunge l'ultima; le altre dalla scheda Note. Raggrupparle se succede spesso.
  function pins(){
   notesTrack?.replaceChildren(...notes.filter(n=>n.end>=night.origin&&n.start<=night.end).map(({start,end,title,media})=>{
    const b=element('button','ap-btn ap-btn--icona strip-note',iconSvg(iconOf(media)));
    b.type='button';b.dataset.icon=iconOf(media);b.ariaLabel=`Vai alla nota delle ${clock(start)}: ${title||'senza titolo'}`;
    b.onclick=()=>go(start,end);
-   return mark(b,start);
+   b.style.left=`clamp(22px, ${at(start)}%, 100% - 22px)`;
+   return b;
   }));
  }
  function times(){
@@ -52,8 +54,9 @@ export function createStrip({root,go}){
    row('Tratti',...night.intervals.map(([a,b])=>hidden(mark(element('span','strip-interval'),a,b))));
    if(!night.events)row('Eventi',element('span','strip-text','Eventi non disponibili.'));
    else{
+    if(!night.events.length&&!night.partialEvents)row('Eventi',element('span','strip-text','Nessun evento registrato.'));
     for(const {type,label,count} of eventGroups(night.events))
-     row(`${LABELS[type]??label} ${number(count)}`,...night.events.filter(e=>e.text===type).map(e=>mark(hidden(element('span','strip-mark',createEventSymbol(type))),e.time)));
+     row(`${Object.hasOwn(LABELS,type)?LABELS[type]:label} ${number(count)}`,...night.events.filter(e=>e.text===type).map(e=>mark(hidden(element('span','strip-mark',createEventSymbol(type))),e.time)));
     if(night.partialEvents)row('Eventi',element('span','strip-text','Elenco incompleto.'));
    }
    axis=hidden(row(''));

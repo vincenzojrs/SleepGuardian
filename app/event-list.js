@@ -16,8 +16,12 @@ export function createEventList({go}){
   for(const b of $('event-filters').children)b.ariaPressed=String(b.value===(filter??''));
   [...$('events').children].forEach((li,i)=>{li.firstChild.ariaCurrent=i===picked?'true':null;});
   $('event-count').textContent=picked===null?`${number(list.length)} ${list.length===1?'evento':'eventi'}`:`Evento ${number(picked+1)} di ${number(list.length)}`;
-  $('event-previous').disabled=neighbour(list,{picked,center},-1)===null;
-  $('event-next').disabled=neighbour(list,{picked,center},1)===null;
+  const [previous,next]=[$('event-previous'),$('event-next')],used=document.activeElement;
+  previous.disabled=neighbour(list,{picked,center},-1)===null;
+  next.disabled=neighbour(list,{picked,center},1)===null;
+  // Una freccia che si spegne passa il fuoco all'altra.
+  if(used===previous&&previous.disabled)next.focus();
+  else if(used===next&&next.disabled)previous.focus();
  }
  function pick(i){
   // go toglie la scelta di prima: si segna dopo.
