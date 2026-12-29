@@ -95,7 +95,7 @@ both('un manifest passa dall\'anteprima al grafico, con nome e unità scelti, ev
   assert.match(await text(page, 'sensor-list'), /Logger sintetico · 22:00:00 - 22:00:00 · fuso Europe\/Rome/);
   await page.locator('.sensor-events button').click();
   await settle(page);
-  assert.equal(await page.locator('#span').inputValue(), '120');
+  assert.equal(await page.evaluate(() => document.querySelector('#span [aria-pressed="true"]')?.value ?? 'custom'), '120');
   // All'inizio dell'intervallo c'è il primo campione; a metà non c'è nulla.
   assert.match(await hover(page, 'sensor:mV:Massetere <b>', 0), /^22:00:00 · 1\.?380 mV$/);
   assert.match(await hover(page, 'sensor:mV:Massetere <b>', 0.5), /nessun dato$/);
@@ -115,7 +115,7 @@ both('il logger senza ora_mac chiede l\'inizio; la scelta del segnale resta tra 
   const label = 'sensor:mV:EMG massetere - logger sintetico';
   assert.ok((await signals(page)).includes(label));
   assert.match(await text(page, 'sensor-list'), /ora inserita a mano/);
-  await page.locator('#span').selectOption('120');
+  await page.locator('#span button[value="120"]').click();
   await settle(page);
   assert.match(await hover(page, label, 0.5), /^22:0\d:\d\d,\d{3} · 1\.?0\d\d mV$|^22:0\d:\d\d · 1\.?0\d\d mV$/);
   await page.locator(`#signals input[value="${label}"]`).uncheck();
@@ -216,7 +216,7 @@ both('lo scarto si vede nell\'anteprima, si corregge dalla notte senza perdere l
   await confirm(page);
   await openNight(page);
   assert.match(await text(page, 'sensor-list'), /22:00:30 - 22:00:30 · .*scarto a mano di 30 s/);
-  await page.locator('#span').selectOption('120');
+  await page.locator('#span button[value="120"]').click();
   await settle(page);
   const range = await text(page, 'range');
   await page.getByRole('button', {name: /^Correggi l'orario di Logger/}).press('Enter');
@@ -306,7 +306,7 @@ both('uno scarto scritto mentre l\'anteprima legge resta, e due clic sulla confe
   assert.match(await text(page, 'sensor-times'), /scarto a mano di 30 s/);
   await confirm(page);
   await openNight(page);
-  await page.locator('#span').selectOption('120');
+  await page.locator('#span button[value="120"]').click();
   await settle(page);
   const range = await text(page, 'range');
   await page.getByRole('button', {name: /^Correggi l'orario di Logger/}).click();
@@ -332,12 +332,12 @@ both('un canale binario si importa, mostra panorama e dettaglio e porta alla pau
   assert.ok((await signals(page)).includes(BINARY) && (await signals(page)).includes('Press.2s'));
   const pause = page.getByRole('button', {name: /pausa di 2 s/});
   assert.match(await pause.textContent(), /^22:01:59/);
-  await page.locator('#span').selectOption('all');
+  await page.locator('#span button[value="all"]').click();
   await settle(page);
   assert.match(await hover(page, BINARY, 0), /\d mV/);
   await pause.press('Enter');
   await settle(page);
-  assert.equal(await text(page, 'range'), '22:00:59 - 22:02:59');
+  assert.equal(await text(page, 'range'), 'Dalle 22:00:59 alle 22:02:59');
   assert.match(await hover(page, BINARY, .5), /nessun dato|mV/);
   assert.equal(await page.locator('#night-status').textContent(), '');
 });

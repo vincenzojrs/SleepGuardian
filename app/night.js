@@ -58,6 +58,7 @@ function createClient(){
 
 // Le schede del pannello: la scelta resta passando da una notte all'altra.
 const STATS=[['min','Minimo'],['med','Mediana'],['p95','95%'],['p995','99,5%'],['mean','Media']];
+const SPANS=[['all','Notte intera'],['3600','1 ora'],['600','10 minuti'],['300','5 minuti'],['120','2 minuti'],['30','30 secondi'],['10','10 secondi']];
 const TABS=[['eventi','Eventi'],['numeri','Numeri'],['regolazioni','Regolazioni'],['note','Note']];
 
 export function createNight({archive,onClose,glasgow,onHide,onExclude,onAlign}){
@@ -70,6 +71,7 @@ export function createNight({archive,onClose,glasgow,onHide,onExclude,onAlign}){
   go:(start,end)=>{if(view)end>start?go(start,end-start):go(start-60000,120000);},
   onChange(list){marks=list;for(const {plot} of cards.values())plot.notes(list);}});
 
+ $('zoom-bar').prepend(createSelector({id:'span',label:'Durata',options:SPANS,value:'all',onChange:value=>go(view.start,value==='all'?Infinity:value*1000)}));
  const eventList=createEventList({go:time=>view&&go(time-60000,120000)});
 
  const labels=()=>[...night.channels.map(c=>c.label),...night.channels.some(c=>c.label==='Flow.40ms')?[GLASGOW]:[]];
@@ -372,10 +374,14 @@ export function createNight({archive,onClose,glasgow,onHide,onExclude,onAlign}){
   view={start,end:start+span};
   eventList.unpick();eventList.position(span===total?-Infinity:start+span/2);
   $('goto-note').textContent='';
-  const whole=span===total,fixed=[...$('span').options].some(o=>Number(o.value)*1000===span);
+  const whole=span===total,fixed=SPANS.some(([value])=>value*1000===span);
   $('span').value=whole?'all':fixed?String(span/1000):'custom';
-  $('range').textContent=`${clock(start,span<10000)} - ${clock(view.end,span<10000)}`;
+  $('range').textContent=`Dalle ${clock(start,span<10000)} alle ${clock(view.end,span<10000)}`;
   $('undo-zoom').disabled=!history.length;$('earlier').disabled=start<=night.origin;$('later').disabled=view.end>=night.end;
+  // Sulla notte intera non c'è dove spostarsi. Il fuoco di un comando che sparisce va sulla durata.
+  const leaving=whole&&$('zoom-tools').contains(document.activeElement);
+  $('zoom-tools').hidden=whole;
+  if(leaving)$('span').querySelector('[aria-pressed="true"]').focus();
   return draw();
  }
  const whole=()=>{if(view&&view.end-view.start<night.end-night.origin)go(night.origin,Infinity);};
@@ -462,7 +468,6 @@ export function createNight({archive,onClose,glasgow,onHide,onExclude,onAlign}){
   if(aligning)$('align-confirm').disabled=false;
  };
  $('stats-zeros').onchange=stats;
- $('span').onchange=()=>go(view.start,$('span').value==='all'?Infinity:$('span').value*1000);
  $('earlier').onclick=()=>shift(-1);
  $('later').onclick=()=>shift(1);
  // L'ora dell'apparecchio: prima dell'inizio della notte vuol dire il giorno dopo. Dalla notte intera si stringe a dieci minuti.

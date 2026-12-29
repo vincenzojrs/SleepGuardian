@@ -88,12 +88,12 @@ both('doppio clic su un grafico annota l\'istante, il pulsante l\'intervallo vis
   await fill(page, {title: 'Istante'});
   await save(page);
 
-  await page.locator('#span').selectOption('600');
+  await page.locator('#span button[value="600"]').click();
   await page.locator('#note-add').click();
   assert.deepEqual((await fields(page)).slice(1, 3), ['2026-12-20T22:00', '2026-12-20T22:10']);
   await fill(page, {title: 'Intervallo'});
   await save(page);
-  await page.locator('#span').selectOption('all');
+  await page.locator('#span button[value="all"]').click();
   await settle(page);
 
   const shown = await marks(page), count = await page.locator('.signal').count();
@@ -119,7 +119,7 @@ both('una nota si modifica, si raggiunge e si rimuove solo dopo la conferma', as
   assert.equal(await page.locator('#note-list b, #note-list img').count(), 0);
   await page.getByRole('button', {name: /^Vai alla nota/}).click();
   await settle(page);
-  assert.equal(await range(page), '22:59:00 - 23:01:00');
+  assert.equal(await range(page), 'Dalle 22:59:00 alle 23:01:00');
 
   await page.getByRole('button', {name: /^Modifica la nota/}).click();
   assert.deepEqual((await fields(page)).slice(0, 2), ['<b>Titolo</b>', '2026-12-20T23:00']);
@@ -161,14 +161,14 @@ both('una nota rimasta fuori dalla notte è segnalata e si può ancora modificar
 });
 
 both('nel modulo il testo resta se il salvataggio non riesce, e i tasti non muovono i grafici', async page => {
-  await page.locator('#span').selectOption('600');
+  await page.locator('#span button[value="600"]').click();
   await page.locator('#note-add').click();
   await fill(page, {text: 'Testo da non perdere', start: '2026-12-22T00:00:00', end: '2026-12-22T00:00:00'});
   await page.locator('#note-save').click();
   await page.waitForFunction(() => /nella notte/.test(document.getElementById('note-error').textContent));
   await page.locator('#note-text').press('ArrowLeft');
   await page.locator('#note-cancel').press('ArrowRight');
-  assert.equal(await range(page), '22:00:00 - 22:10:00');
+  assert.equal(await range(page), 'Dalle 22:00:00 alle 22:10:00');
   // Chiudere con modifiche non salvate chiede conferma, anche con Esc.
   page.once('dialog', d => d.dismiss());
   await page.locator('#note-cancel').click();
@@ -177,7 +177,7 @@ both('nel modulo il testo resta se il salvataggio non riesce, e i tasti non muov
   page.once('dialog', d => d.accept());
   await page.locator('#note-cancel').press('Escape');
   await dialog(page).waitFor({state: 'hidden'});
-  assert.equal(await range(page), '22:00:00 - 22:10:00');
+  assert.equal(await range(page), 'Dalle 22:00:00 alle 22:10:00');
   assert.deepEqual(await titles(page), []);
 });
 
@@ -285,14 +285,14 @@ both('rifiutando la conferma Esc non chiude il modulo, nemmeno ripetuto', async 
 });
 
 both('tolto un allegato i tasti restano nel modulo, e un import concluso non lo tocca', async (page, env) => {
-  await page.locator('#span').selectOption('600');
+  await page.locator('#span button[value="600"]').click();
   await page.locator('#note-add').click();
   await fill(page, {title: 'Con foto', files: [PHOTO()]});
   await save(page);
   await page.getByRole('button', {name: /^Modifica la nota/}).click();
   await page.getByRole('button', {name: 'Togli foto.jpg'}).click();
   await page.keyboard.press('ArrowRight');
-  assert.equal(await range(page), '22:00:00 - 22:10:00');
+  assert.equal(await range(page), 'Dalle 22:00:00 alle 22:10:00');
   await fill(page, {text: 'Scritto durante'});
   await page.evaluate(async ([module, files]) => {
     const archive = await (await import(module)).openArchive();
@@ -305,7 +305,7 @@ both('tolto un allegato i tasti restano nel modulo, e un import concluso non lo 
 
 both('i tasti su audio e video non muovono i grafici', async page => {
   const [first, second] = markers();
-  await page.locator('#span').selectOption('600');
+  await page.locator('#span button[value="600"]').click();
   await page.locator('#note-add').click();
   await fill(page, {title: 'Suoni', files: [first.media[1], second.media[1]].map(m => ({name: m.name, mimeType: m.type, buffer: m.data}))});
   await save(page);
@@ -313,7 +313,7 @@ both('i tasti su audio e video non muovono i grafici', async page => {
   await page.locator('#note-list video').waitFor();
   for (const kind of ['audio', 'video']) await page.locator('#note-list ' + kind).press('ArrowRight');
   await page.locator('#note-list audio').press('Escape');
-  assert.equal(await range(page), '22:00:00 - 22:10:00');
+  assert.equal(await range(page), 'Dalle 22:00:00 alle 22:10:00');
 });
 
 both('un conflitto con un\'altra scheda lascia il testo nel modulo, e il fuoco non si perde', async (page, env) => {

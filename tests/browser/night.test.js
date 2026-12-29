@@ -128,7 +128,7 @@ for (const scale of [1, 2]) both(`dalla barra al flusso, poi fino ai campioni, a
   assert.equal(await page.evaluate(() => document.activeElement.id), 'night-title');
   assert.equal(await text(page, 'night-title'), 'Domenica 20 dicembre 2026');
   assert.equal(await text(page, 'night-summary'), 'Dalle 22:00 alle 01:30, 3 h 00 di uso in tre tratti. Dati: PAP.');
-  assert.equal(await text(page, 'range'), '22:00:00 - 01:30:00');
+  assert.equal(await text(page, 'range'), 'Dalle 22:00:00 alle 01:30:00');
   assert.deepEqual(await signals(page), DEFAULTS);
   // Canvas largo quanto la vista, con i pixel dello schermo.
   assert.deepEqual(await plot(page, 'Flow.40ms').evaluate(e => { const c = e.querySelector('canvas'); return [c.getBoundingClientRect().width, c.width]; }),
@@ -151,9 +151,9 @@ for (const scale of [1, 2]) both(`dalla barra al flusso, poi fino ai campioni, a
   assert.ok((await Promise.all([-1, 0, 1].map(px => curve(page, 'Flow.40ms', 600 / 12600 + px / 1100, '--event')))).some(Boolean));
 
   // Dieci secondi dall'inizio: onda quadra, 2 s su e 2 s giù.
-  await page.locator('#span').selectOption('10');
+  await page.locator('#span button[value="10"]').click();
   await settle(page);
-  assert.equal(await text(page, 'range'), '22:00:00 - 22:00:10');
+  assert.equal(await text(page, 'range'), 'Dalle 22:00:00 alle 22:00:10');
   near(await curve(page, 'Flow.40ms', 0.1), [28, 28], 'flusso su');
   near(await curve(page, 'Flow.40ms', 0.3), [132, 132], 'flusso giù');
 }, {scale});
@@ -162,14 +162,14 @@ test('zoom: trascinare, spostare, frecce, annulla, Esc ed eventi', async () => {
   await withNights('browser', async page => {
     await openNight(page, '2026-12-20');
     const range = () => text(page, 'range');
-    const span = () => page.locator('#span').inputValue();
+    const span = () => page.evaluate(() => document.querySelector('#span [aria-pressed="true"]')?.value ?? 'custom');
     // Un clic non cambia nulla.
     await drag(page, 'Flow.40ms', 0.5, 0.501);
-    assert.equal(await range(), '22:00:00 - 01:30:00');
+    assert.equal(await range(), 'Dalle 22:00:00 alle 01:30:00');
     assert.ok(await page.locator('#undo-zoom').isDisabled());
     // Da destra a sinistra vale come da sinistra a destra: un quarto della notte.
     await drag(page, 'Press.2s', 0.5, 0.25);
-    const seconds = async () => (await range()).split(' - ').map(t => { const [h, m, s] = t.replace(',', '.').split(':').map(Number); return (h < 12 ? h + 24 : h) * 3600 + m * 60 + s - 22 * 3600; });
+    const seconds = async () => (await range()).replace('Dalle ', '').split(' alle ').map(t => { const [h, m, s] = t.replace(',', '.').split(':').map(Number); return (h < 12 ? h + 24 : h) * 3600 + m * 60 + s - 22 * 3600; });
     let [from, to] = await seconds();
     assert.ok(Math.abs(from - 3150) < 15 && Math.abs(to - 6300) < 15, await range());
     assert.equal(await span(), 'custom');
@@ -178,19 +178,19 @@ test('zoom: trascinare, spostare, frecce, annulla, Esc ed eventi', async () => {
     [from, to] = await seconds();
     assert.ok(Math.abs(from - 4725) < 25 && Math.abs(to - 7875) < 25, await range());
     await page.locator('#undo-zoom').click();
-    assert.equal(await range(), '22:00:00 - 01:30:00');
+    assert.equal(await range(), 'Dalle 22:00:00 alle 01:30:00');
     assert.equal(await span(), 'all');
 
-    await page.locator('#span').selectOption('600');
+    await page.locator('#span button[value="600"]').click();
     await page.locator('#later').click();
-    assert.equal(await range(), '22:08:00 - 22:18:00');
+    assert.equal(await range(), 'Dalle 22:08:00 alle 22:18:00');
     await page.locator('#night-title').press('ArrowRight');
-    assert.equal(await range(), '22:16:00 - 22:26:00');
+    assert.equal(await range(), 'Dalle 22:16:00 alle 22:26:00');
     for (let i = 0; i < 3; i++) await page.locator('#night-title').press('ArrowLeft');
-    assert.equal(await range(), '22:00:00 - 22:10:00');
+    assert.equal(await range(), 'Dalle 22:00:00 alle 22:10:00');
     assert.ok(await page.locator('#earlier').isDisabled());
     await page.locator('#night-title').press('Escape');
-    assert.equal(await range(), '22:00:00 - 01:30:00');
+    assert.equal(await range(), 'Dalle 22:00:00 alle 01:30:00');
 
     // Dieci eventi. Quello alle 23:23:20 (5.000 s) si vede in due minuti, al centro.
     const events = await page.locator('#events button').allTextContents();
@@ -198,11 +198,11 @@ test('zoom: trascinare, spostare, frecce, annulla, Esc ed eventi', async () => {
     assert.deepEqual([events[0], events[1], events[5]], ['Apnea ostruttiva 22:10:00 12 s', 'Ipopnea 22:15:00 15 s', 'Apnea ostruttiva 23:23:20 12 s']);
     await page.locator('#events button').nth(5).click();
     await settle(page);
-    assert.equal(await range(), '23:22:20 - 23:24:20');
+    assert.equal(await range(), 'Dalle 23:22:20 alle 23:24:20');
     assert.equal(await span(), '120');
     // Lo zoom massimo è 0,2 s.
     for (let i = 0; i < 6; i++) await drag(page, 'Flow.40ms', 0.5, 0.52);
-    [from, to] = (await range()).split(' - ').map(t => Number(t.slice(-6).replace(',', '.')));
+    [from, to] = (await range()).split(' alle ').map(t => Number(t.slice(-6).replace(',', '.')));
     assert.ok(Math.abs(to - from - 0.2) < 0.0015, await range());
   });
 });
@@ -296,7 +296,7 @@ both('cambiando notte i grafici si svuotano e la risposta di prima non entra', a
   await openNight(page, '2026-12-20');
   // La finestra della notte del 20 resta in viaggio mentre si apre quella del 21.
   await page.evaluate(() => { window.hold = m => m.args?.[0] === '2026-12-20'; });
-  await page.locator('#span').selectOption('3600');
+  await page.locator('#span button[value="3600"]').click();
   await settle(page);
   await page.locator('#night-next').click();
   await page.waitForFunction(() => /0 h 10/.test(document.getElementById('night-summary').textContent));
@@ -308,7 +308,7 @@ both('cambiando notte i grafici si svuotano e la risposta di prima non entra', a
   assert.ok(await page.evaluate(() => { const n = window.held.length; window.held.splice(0).forEach(f => f()); return n; }) > 0);
   await settle(page);
   assert.equal(await page.evaluate(() => window.draws), drawn);
-  assert.equal(await text(page, 'range'), '22:00:00 - 22:10:00');
+  assert.equal(await text(page, 'range'), 'Dalle 22:00:00 alle 22:10:00');
   assert.match((await hover(page, 'Press.2s', 0.5))['Press.2s'], / · IPAP 9 cmH2O · EPAP 4 cmH2O$/);
   // Nella notte del 21 il flusso non c'è, quindi nemmeno Glasgow, e tornando indietro ricompare al suo posto.
   assert.deepEqual(await signals(page), DEFAULTS.slice(1, -1));
@@ -413,7 +413,7 @@ test('se il server si ferma si dice, e quando torna la notte si apre', async () 
 
 both('dopo un import la notte aperta si rilegge', async page => {
   await openNight(page, '2026-12-21');
-  await page.locator('#span').selectOption('120');
+  await page.locator('#span button[value="120"]').click();
   assert.match((await hover(page, 'Press.2s', 0.5))['Press.2s'], / · IPAP 9 cmH2O · EPAP 4 cmH2O$/);
   const card = fs.mkdtempSync(path.join(os.tmpdir(), 'sg-sd-')), file = path.join(card, other().path);
   fs.mkdirSync(path.dirname(file), {recursive: true});
@@ -423,7 +423,7 @@ both('dopo un import la notte aperta si rilegge', async page => {
     await page.waitForFunction(() => /aggiornate 1/.test(document.getElementById('status').textContent));
     await page.waitForFunction(() => /0 h 20/.test(document.getElementById('night-summary').textContent));
     await settle(page);
-    assert.equal(await text(page, 'range'), '22:00:00 - 22:20:00');
+    assert.equal(await text(page, 'range'), 'Dalle 22:00:00 alle 22:20:00');
     assert.match((await hover(page, 'Press.2s', 0.5))['Press.2s'], / · IPAP 11 cmH2O · EPAP 4 cmH2O$/);
   } finally { fs.rmSync(card, {recursive: true, force: true}); }
 });
@@ -435,7 +435,7 @@ test('uscito il puntatore, una risposta in ritardo non lascia la linea sul grafi
     await page.evaluate(() => { window.hold = m => m.method === 'getSamples'; });
     await hover(page, 'Flow.40ms', 0.1);
     await page.mouse.move(5, 5);
-    await page.locator('#span').selectOption('3600');
+    await page.locator('#span button[value="3600"]').click();
     await settle(page);
     assert.equal(await page.evaluate(() => { window.hold = null; const n = window.held.length; window.held.splice(0).forEach(f => f()); return n; }), 1);
     await settle(page);
@@ -448,7 +448,8 @@ test('dopo uno zoom la linea resta sul suo istante anche prima della risposta', 
     await openNight(page, '2026-12-20');
     await hover(page, 'Flow.40ms', 0.1);
     await page.evaluate(() => { window.hold = m => m.method === 'getSamples'; });
-    await page.locator('#span').selectOption('3600');
+    // Da tastiera: il puntatore resta dov'era, e con lui la linea.
+    await page.locator('#span button[value="3600"]').press('Enter');
     await settle(page);
     // 1.260 s su 3.600.
     const width = (await plot(page, 'Flow.40ms').boundingBox()).width - 72;
@@ -461,10 +462,10 @@ test('due zoom di fila: vale il secondo, e in vista a linee la lacuna resta vuot
   await withNights('browser', async page => {
     await openNight(page, '2026-12-20');
     await page.evaluate(() => { window.hold = m => m.method === 'getSignalWindow'; });
-    await page.locator('#span').selectOption('600');
+    await page.locator('#span button[value="600"]').click();
     await settle(page);
     await page.evaluate(() => { window.hold = null; });
-    await page.locator('#span').selectOption('3600');
+    await page.locator('#span button[value="3600"]').click();
     await settle(page);
     const drawn = await page.evaluate(() => window.draws);
     assert.equal(await page.evaluate(() => { const n = window.held.length; window.held.splice(0).forEach(f => f()); return n; }), 5);
@@ -473,7 +474,7 @@ test('due zoom di fila: vale il secondo, e in vista a linee la lacuna resta vuot
 
     await page.locator('#later').click();
     await settle(page);
-    assert.equal(await text(page, 'range'), '22:48:00 - 23:48:00');
+    assert.equal(await text(page, 'range'), 'Dalle 22:48:00 alle 23:48:00');
     near(await curve(page, 'Press.2s', 0.1), [80, 80], 'pressione 6');
     near(await curve(page, 'Press.2s', 0.6), [10, 10], 'pressione 8');
     // Le 23:07:30, a metà della lacuna.
@@ -491,27 +492,27 @@ test('due zoom di fila: vale il secondo, e in vista a linee la lacuna resta vuot
 test('un import senza novità non sposta il fuoco, Esc vale anche dai comandi', async () => {
   await withNights('browser', async page => {
     await openNight(page, '2026-12-21');
-    await page.locator('#span').selectOption('120');
-    await page.locator('#span').press('Escape');
-    assert.equal(await text(page, 'range'), '22:00:00 - 22:10:00');
+    await page.locator('#span button[value="120"]').click();
+    await page.locator('#span button[aria-pressed="true"]').press('Escape');
+    assert.equal(await text(page, 'range'), 'Dalle 22:00:00 alle 22:10:00');
     const card = fs.mkdtempSync(path.join(os.tmpdir(), 'sg-sd-')), file = path.join(card, other().path);
     fs.mkdirSync(path.dirname(file), {recursive: true});
     fs.writeFileSync(file, other().data);
     try {
-      await page.locator('#span').focus();
+      await page.locator('#span button[aria-pressed="true"]').focus();
       await page.locator('#folder').setInputFiles(card);
       await page.waitForFunction(() => /Importate 0/.test(document.getElementById('status').textContent));
       await settle(page);
-      assert.equal(await page.evaluate(() => document.activeElement.id), 'span');
-      // Una casella viene ricreata e il pulsante si disattiva: il fuoco va al titolo, non si perde.
+      assert.equal(await page.evaluate(() => document.activeElement.closest('#span')?.id), 'span');
+      // Una casella viene ricreata: il fuoco va al titolo. "Avanti" sparisce sulla notte intera: va sulla durata.
       for (const control of ['#signals input[value="Press.2s"]', '#later']) {
-        await page.locator('#span').selectOption('120');
+        await page.locator('#span button[value="120"]').click();
         await page.locator(control).focus();
         await page.evaluate(() => { document.getElementById('status').textContent = ''; });
         await page.locator('#folder:enabled').setInputFiles(card);
         await page.waitForFunction(() => /Importate 0/.test(document.getElementById('status').textContent));
         await settle(page);
-        assert.equal(await page.evaluate(() => document.activeElement.id), 'night-title', control);
+        assert.equal(await page.evaluate(() => document.activeElement.id || document.activeElement.closest('#span')?.id), control === '#later' ? 'span' : 'night-title', control);
       }
     } finally { fs.rmSync(card, {recursive: true, force: true}); }
   });
@@ -555,26 +556,26 @@ async function jump(page, time) {
 both('"Vai all\'ora" porta i grafici sull\'orario scritto', async page => {
   await openNight(page, '2026-12-20');
   await jump(page, '23:23:20');
-  assert.equal(await text(page, 'range'), '23:18:20 - 23:28:20');
+  assert.equal(await text(page, 'range'), 'Dalle 23:18:20 alle 23:28:20');
   await page.locator('#undo-zoom').click();
-  assert.equal(await text(page, 'range'), '22:00:00 - 01:30:00');
-  await page.locator('#span').selectOption('120');
+  assert.equal(await text(page, 'range'), 'Dalle 22:00:00 alle 01:30:00');
+  await page.locator('#span button[value="120"]').click();
   // Dopo mezzanotte, senza secondi.
   await jump(page, '00:30');
-  assert.equal(await text(page, 'range'), '00:29:00 - 00:31:00');
+  assert.equal(await text(page, 'range'), 'Dalle 00:29:00 alle 00:31:00');
   await jump(page, '22:00:00');
-  assert.equal(await text(page, 'range'), '22:00:00 - 22:02:00');
+  assert.equal(await text(page, 'range'), 'Dalle 22:00:00 alle 22:02:00');
   await jump(page, '01:30:00');
-  assert.equal(await text(page, 'range'), '01:28:00 - 01:30:00');
+  assert.equal(await text(page, 'range'), 'Dalle 01:28:00 alle 01:30:00');
 });
 
 test('un orario fuori dalla notte non sposta la vista e lo dice', async () => {
   await withNights('browser', async page => {
     await openNight(page, '2026-12-20');
-    await page.locator('#span').selectOption('120');
+    await page.locator('#span button[value="120"]').click();
     // Il messaggio sta accanto al campo e un disegno in ritardo non lo toglie.
     await page.evaluate(() => { window.hold = ({method}) => method === 'getSignalWindow'; });
-    await page.locator('#span').selectOption('300');
+    await page.locator('#span button[value="300"]').click();
     await jump(page, '12:00');
     await page.evaluate(() => { window.hold = null; window.held.splice(0).forEach(run => run()); });
     await settle(page);
@@ -583,21 +584,21 @@ test('un orario fuori dalla notte non sposta la vista e lo dice', async () => {
     assert.equal(await text(page, 'goto-note'), '');
     for (const time of ['12:00', '01:30:01']) {
       await jump(page, time);
-      assert.equal(await text(page, 'range'), '22:00:00 - 22:02:00');
+      assert.equal(await text(page, 'range'), 'Dalle 22:00:00 alle 22:02:00');
       assert.equal(await text(page, 'goto-note'), 'L\'orario non rientra in questa notte: va dalle 22:00:00 alle 01:30:00.');
     }
     await jump(page, '23:00');
-    assert.equal(await text(page, 'range'), '22:59:00 - 23:01:00');
+    assert.equal(await text(page, 'range'), 'Dalle 22:59:00 alle 23:01:00');
     assert.equal(await text(page, 'goto-note'), '');
     // Nella pausa tra le 23:00 e le 23:15 ci si va lo stesso.
     await jump(page, '23:05');
-    assert.equal(await text(page, 'range'), '23:04:00 - 23:06:00');
+    assert.equal(await text(page, 'range'), 'Dalle 23:04:00 alle 23:06:00');
     assert.equal(await curve(page, 'Flow.40ms', 0.5), null);
     // Nel campo le frecce restano sue, Esc vale come dagli altri comandi.
     await page.locator('#goto-time').press('ArrowLeft');
-    assert.equal(await text(page, 'range'), '23:04:00 - 23:06:00');
+    assert.equal(await text(page, 'range'), 'Dalle 23:04:00 alle 23:06:00');
     await page.locator('#goto-time').press('Escape');
-    assert.equal(await text(page, 'range'), '22:00:00 - 01:30:00');
+    assert.equal(await text(page, 'range'), 'Dalle 22:00:00 alle 01:30:00');
   });
 });
 
@@ -613,7 +614,7 @@ both('statistiche della notte intera, con gli zeri esclusi solo a richiesta', as
   assert.equal(whole['Volume corrente'][0], 'mL');
   assert.equal(whole['Limitazione di flusso'][0], 'indice');
   assert.equal(Object.keys(whole).length, 11);
-  await page.locator('#span').selectOption('120');
+  await page.locator('#span button[value="120"]').click();
   await settle(page);
   assert.deepEqual(await table(), whole);
   // Il solo riepilogo non ha statistiche.
@@ -667,14 +668,14 @@ both('una notte Philips: intervalli, eventi, statistiche e impostazioni', async 
   assert.deepEqual(await page.locator('#events button').allTextContents(), ['Apnea ostruttiva 22:00:23 ', 'Ipopnea 22:01:27 ', 'Respiro periodico 22:01:40 8 s']);
   assert.equal(await page.locator('#night-problems li').count(), 0);
 
-  await page.locator('#span').selectOption('120');
+  await page.locator('#span button[value="120"]').click();
   await settle(page);
   // Pressione 8 per un minuto, poi 10: due tratti orizzontali, niente che li unisca.
   near(await curve(page, 'PRS1.Pressure', 0.25), [150, 150], 'pressione 8');
   near(await curve(page, 'PRS1.Pressure', 0.75), [10, 10], 'pressione 10');
   assert.ok((await Promise.all([-2, -1, 0, 1, 2].map(px => curve(page, 'PRS1.Pressure', 0.5 + px / 1100)))).every(c => !c || c[1] - c[0] < 5));
   // Dentro un solo intervallo si vede ancora.
-  await page.locator('#span').selectOption('10');
+  await page.locator('#span button[value="10"]').click();
   await page.locator('#later').click();
   await settle(page);
   near(await curve(page, 'PRS1.TotalLeak', 0.5), [80, 80], 'perdite 20');
@@ -703,7 +704,7 @@ test('Philips: la sessione senza riepilogo è segnalata e i suoi eventi si raggi
     assert.deepEqual(await page.locator('#night-problems li').allTextContents(), ['Registrazione senza riepilogo dalle 23:00:00 alle 23:02:00: non conta nell\'uso.']);
     await page.locator('#events button').nth(3).click();
     await settle(page);
-    assert.equal(await text(page, 'range'), '22:59:23 - 23:01:23');
+    assert.equal(await text(page, 'range'), 'Dalle 22:59:23 alle 23:01:23');
     near(await curve(page, 'PRS1.Pressure', 0.6), [150, 150], 'pressione 8');
     // Aperta prima una notte con il solo flusso, le altre mostrano comunque pressione e perdite.
     await page.evaluate(() => localStorage.setItem('sleep-guardian:night', '{"shown":["Flow.40ms"],"order":["Flow.40ms","Press.2s"]}'));
@@ -803,7 +804,7 @@ both('la mappa Glasgow: componenti colorate, pausa vuota, stesso intervallo e cu
   await openNight(page, '2026-12-20');
   await mapped(page);
   // Prima ora: respiri a cima piatta. Poi una pausa, e un secondo tratto senza quel difetto. In ordine: totale, Skew, Spike, Flat Top.
-  assert.equal(await text(page, 'range'), '22:00:00 - 23:05:00');
+  assert.equal(await text(page, 'range'), 'Dalle 22:00:00 alle 23:05:00');
   const [flat, spike] = [await cell(page, 3, 0.03), await cell(page, 2, 0.03)];
   assert.ok(flat[1] < 110, `Flat Top pieno: ${flat}`);
   assert.ok(spike[1] > 235 && spike[1] < 250, `Spike a zero: ${spike}`);
@@ -824,11 +825,11 @@ both('la mappa Glasgow: componenti colorate, pausa vuota, stesso intervallo e cu
   // Si ingrandisce dall'uno e dall'altro.
   await drag(page, 'glasgow', 0, 0.05);
   const range = await text(page, 'range');
-  assert.match(range, /^22:00:00 - 22:03:1\d$/);
+  assert.match(range, /^Dalle 22:00:00 alle 22:03:1\d$/);
   assert.ok((await cell(page, 3, 0.5))[1] < 255 && await curve(page, 'Flow.40ms', 0.5));
   // Da vicino, tra un respiro e l'altro non compaiono pause che non ci sono.
   for (let i = 1; i < 20; i++) assert.notDeepEqual(await cell(page, 3, i / 20), EMPTY);
-  await page.locator('#span').selectOption('10');
+  await page.locator('#span button[value="10"]').click();
   await settle(page);
   // Pochi decimi di secondo: può non iniziare nessuna inspirazione, e la pagina continua a funzionare.
   for (let i = 0; i < 3; i++) await drag(page, 'Flow.40ms', 0.5, 0.55);
@@ -903,7 +904,7 @@ both('le statistiche per respiro sono della notte intera, anche con il grafico n
   await filled();
   // Onda a cima piatta: tre difetti in ogni inspirazione.
   assert.deepEqual(await rows(page, 'glasgow-breaths'), [['Difetti per inspirazione', '3', '3', '3', '3', '3']]);
-  await page.locator('#span').selectOption('120');
+  await page.locator('#span button[value="120"]').click();
   await page.locator('#signals input[value="glasgow"]').uncheck();
   await settle(page);
   assert.deepEqual(await rows(page, 'glasgow-breaths'), [['Difetti per inspirazione', '3', '3', '3', '3', '3']]);
@@ -982,7 +983,7 @@ both('dopo un import in un\'altra scheda, a notte aperta, uno zoom lo dice invec
   const other = await env.context.newPage();
   await other.goto(env.origin + env.blank);
   await store(other, env.module, [brp(21, 0)]);
-  await page.locator('#span').selectOption('120');
+  await page.locator('#span button[value="120"]').click();
   await page.waitForFunction(() => /altra scheda/.test(document.querySelector('.signal[data-signal="glasgow"] [role=status]').textContent));
   assert.equal(await glasgowHint(page), 'L\'archivio è cambiato in un\'altra scheda: ricarica la pagina per vedere Glasgow.');
 }, {files: [brp(21, 1)]});
@@ -1080,7 +1081,7 @@ both('la fascia si collega dalla pagina, si vede nella notte e si nasconde', asy
   // Appena prima dell'avviso scritto nel grafico, che è grigio come la curva.
   assert.equal(await curve(page, 'polar:ecg', 0.005), null);
   assert.match((await hover(page, 'polar:hr', 0.02))['polar:ecg'], /ingrandisci per leggere$/);
-  await page.locator('#span').selectOption('120');
+  await page.locator('#span button[value="120"]').click();
   await settle(page);
   assert.ok(await curve(page, 'polar:ecg', 0.5));
   const shown = await hover(page, 'polar:hr', 0.5);
@@ -1114,7 +1115,7 @@ test('un originale della fascia perso si dice nel suo grafico, gli altri restano
     fs.rmSync(path.join(env.server.dir, 'sources', sources.find(s => s.operation === file.operation && s.path.endsWith('/000_ecg.csv')).sha256));
     await openApp(page, env);
     await openNight(page, '2026-12-20');
-    await page.locator('#span').selectOption('120');
+    await page.locator('#span button[value="120"]').click();
     await settle(page);
     assert.ok(await curve(page, 'Press.2s', 0.5));
     // Lontano dall'avviso scritto a sinistra nel grafico, che è grigio come la curva.
@@ -1136,7 +1137,7 @@ test('una lettura lenta dell\'ECG si aspetta, poi la curva c\'è', async () => {
     await openNight(page, '2026-12-20');
     let slow = 0;
     await env.context.route(/\/source\?/, async route => { slow++; await new Promise(r => setTimeout(r, 600)); await route.continue(); });
-    await page.locator('#span').selectOption('120');
+    await page.locator('#span button[value="120"]').click();
     await settle(page);
     assert.ok(await curve(page, 'polar:ecg', 0.5));
     assert.ok(slow);
@@ -1165,7 +1166,7 @@ test('una finestra ECG in ritardo non compare sulla notte scelta dopo', async ()
     await openApp(page, env);
     await openNight(page, '2026-12-20');
     await page.evaluate(() => { window.hold = m => m.method === 'getSignalWindow' && m.args[1] === 'polar:ecg'; });
-    await page.locator('#span').selectOption('120');
+    await page.locator('#span button[value="120"]').click();
     await page.waitForFunction(() => window.held.length);
     await page.locator('#night-next').click();
     await page.waitForFunction(() => document.getElementById('night-title').textContent.endsWith('21 dicembre 2026') && document.getElementById('night-summary').textContent);
@@ -1192,7 +1193,7 @@ const exportNote = (page, pattern) => page.waitForFunction(source => new RegExp(
 both('da ogni grafico si scarica il CSV della finestra o del segnale intero', async page => {
   await openNight(page, '2026-12-20');
   await fakePicker(page);
-  await page.locator('#span').selectOption('30');
+  await page.locator('#span button[value="30"]').click();
   await card(page).getByRole('button', {name: 'CSV della finestra: Flusso'}).click();
   await exportNote(page, /CSV salvato/);
   assert.equal((await written(page)).split('\n').length, 750 + 2);
@@ -1206,7 +1207,7 @@ both('da ogni grafico si scarica il CSV della finestra o del segnale intero', as
 both('senza "Salva con nome" il file si scarica dal browser', async page => {
   await openNight(page, '2026-12-20');
   await page.evaluate(() => { delete window.showSaveFilePicker; });
-  await page.locator('#span').selectOption('30');
+  await page.locator('#span button[value="30"]').click();
   const [download] = await Promise.all([page.waitForEvent('download'), card(page).getByRole('button', {name: 'CSV della finestra: Flusso'}).click()]);
   assert.equal(download.suggestedFilename(), '2026-12-20_Flusso_finestra.csv');
   assert.equal(fs.readFileSync(await download.path(), 'utf8').split('\n').length, 750 + 2);
@@ -1325,7 +1326,7 @@ both('filtri per tipo, evento precedente e successivo', async page => {
   await page.locator('#event-next').click();
   await settle(page);
   assert.equal(await count(), 'Evento 1 di 10');
-  assert.equal(await text(page, 'range'), '22:09:00 - 22:11:00');
+  assert.equal(await text(page, 'range'), 'Dalle 22:09:00 alle 22:11:00');
   assert.equal(await page.locator('#event-previous').isDisabled(), true);
   await rows.nth(5).press('Enter');
   await settle(page);
@@ -1355,4 +1356,25 @@ both('filtri per tipo, evento precedente e successivo', async page => {
   await page.locator('#night-next').click();
   await settle(page);
   assert.equal(await rows.count(), 10);
+});
+
+both('durata a pulsanti; indietro, avanti e annulla solo da ingranditi', async page => {
+  await openNight(page, '2026-12-20');
+  assert.deepEqual(await page.locator('#span button').allTextContents(), ['Notte intera', '1 ora', '10 minuti', '5 minuti', '2 minuti', '30 secondi', '10 secondi']);
+  const pressed = () => page.locator('#span [aria-pressed="true"]').allTextContents();
+  const zoomed = () => Promise.all(['range', 'earlier', 'later', 'undo-zoom'].map(id => page.locator('#' + id).isVisible()));
+  assert.deepEqual(await pressed(), ['Notte intera']);
+  assert.deepEqual(await zoomed(), [false, false, false, false]);
+  await page.locator('#span button[value="600"]').press('Enter');
+  await settle(page);
+  assert.deepEqual(await pressed(), ['10 minuti']);
+  assert.deepEqual(await zoomed(), [true, true, true, true]);
+  assert.equal(await text(page, 'range'), 'Dalle 22:00:00 alle 22:10:00');
+  await drag(page, 'Flow.40ms', 0.2, 0.7);
+  assert.deepEqual(await pressed(), []);
+  // Il comando usato sparisce tornando alla notte intera: il fuoco resta sulla durata.
+  await page.locator('#undo-zoom').click();
+  await page.locator('#undo-zoom').press('Enter');
+  await settle(page);
+  assert.equal(await page.evaluate(() => document.activeElement.textContent), 'Notte intera');
 });
