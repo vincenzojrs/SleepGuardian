@@ -12,6 +12,7 @@ import {createFolderPanel} from './folder.js';
 import {createBackupPanel} from './backup.js';
 import {createMigratePanel} from './migrate.js';
 import {createViews} from './views.js';
+import {showFailure,hideFailure} from './failure.js';
 import {number,duration,dateLong,datePrep,unitName} from './format.js';
 
 const $=id=>document.getElementById(id);
@@ -42,6 +43,8 @@ function showColumn(){
 }
 
 // Tornando al Recap le note possono essere cambiate.
+// Cambiando vista l'errore si chiude: resta il messaggio in cima.
+addEventListener('popstate',hideFailure);
 addEventListener('hashchange',()=>{if(views.current()==='recap'){trend.notes();version++;showColumn();}});
 
 async function show(archive){
@@ -83,20 +86,24 @@ const excluded=errors=>$('errors').replaceChildren(...errors.map(({path,message}
 // Un lavoro in un worker: avanzamento e poi risultato o errore.
 function run(script,message,onProgress){
  const worker=new Worker(new URL(script,import.meta.url),{type:'module'});
+ const bar=$('progress'),move=({done,total})=>{
+  bar.hidden=false;bar.ariaValueNow=String(Math.round(done/total*100));bar.firstElementChild.style.width=bar.ariaValueNow+'%';
+ };
  return new Promise((resolve,reject)=>{
   worker.onerror=e=>reject(Error(e.message||'Import non avviato'));
   worker.onmessage=({data:{progress,result,error}})=>{
-   if(progress)onProgress(progress);
+   if(progress){move(progress);onProgress(progress);}
    else if(result)resolve(result);else reject(Object.assign(Error(error.message),error));
   };
   worker.postMessage(message);
- }).finally(()=>worker.terminate());
+ }).finally(()=>{worker.terminate();bar.hidden=true;});
 }
 
 async function main(){
  archive=await openArchive();
  $('where').textContent=archive.where;
  await show(archive);
+ $('loading').hidden=true;
  // Una scrittura per volta: i calcoli in sottofondo si fermano e ripartono dopo.
  const writable=value=>{$('folder').disabled=$('night-exclude').disabled=$('excluded').disabled=!value;polar.disabled(!value);sensors.disabled(!value);synced.disabled(!value);backup.disabled(!value);migration.disabled(!value);views.update();};
  // La cartella sincronizzata si ferma durante le altre scritture, e riprende da sé.
@@ -145,23 +152,31 @@ async function main(){
   const files=[...$('folder').files].map(file=>({path:file.webkitRelativePath||file.name,file}));
   if(!files.length)return;
   // Con l'archivio vuoto, a fine import si va al Recap, se nel frattempo non si è cambiata vista.
-  const from=views.empty()&&views.current();
+  const from=views.empty()&&views.current(),before=listed.size;
+  // saved: l'import è concluso, e un errore dopo non lo annulla.
+  let saved=false;
+  hideFailure();
   busy();
   try{
    status('Import in corso: tieni aperta la pagina.');
    const persisted=await archive.persist();
    const result=await run('import-worker.js',{files},progress=>status(`${progress.phase==='files'?'Lettura file':'Preparazione notte'} ${number(progress.done+1)} di ${number(progress.total)}`));
+   saved=true;
    excluded(result.errors);
    await show(archive);
    status(`Importate ${number(result.added)} notti nuove e aggiornate ${number(result.updated)}, da ${number(result.saved)} file (${number(result.replaced)} sostituiti). Già presenti ${number(result.present)} file. Ignorati ${number(result.ignored)} file estranei, ${number(result.empty)} senza registrazioni, ${number(result.errors.length)} esclusi.`
     +(result.excluded?` ${number(result.excluded)} ${result.excluded===1?'resta esclusa':'restano escluse'}.`:'')
     +(persisted?'':' Il browser non garantisce di conservare i dati.'));
    if(from===views.current()&&!views.empty())views.go('recap');
-  }catch(e){excluded(e.errors??[]);status(e.message);trend.resume();glasgow.resume();}
+  }catch(e){
+   excluded(e.errors??[]);status(e.message);trend.resume();glasgow.resume();
+   // Un errore senza codice viene dal worker caduto, non dall'archivio.
+   if(!saved)showFailure({code:e.code,message:e.message,nights:before,unsure:!('code' in e),again:()=>$('folder').click(),back:()=>{views.go('recap');$($('import').hidden?'welcome-import':'import').focus();}});
+  }
   finally{
    $('folder').value='';free();
    // Il pulsante premuto si era spento o è sparito con la schermata di partenza.
-   if(document.activeElement===document.body)$($('import').hidden?'welcome-import':'import').focus();
+   if($('import-failed').hidden&&document.activeElement===document.body)$($('import').hidden?'welcome-import':'import').focus();
   }
  };
 }

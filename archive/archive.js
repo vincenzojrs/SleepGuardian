@@ -119,7 +119,7 @@ export function createArchive(backend){
   return result;
  }
  // Di una versione in più si salva solo ciò che ha un'impronta nuova ed è leggibile.
- async function newFiles(picked,stored,onProgress){
+ async function newFiles(picked,stored,onProgress,onEmpty){
   const latest=new Map();
   for(const v of [...stored].sort((a,b)=>a.revision-b.revision))latest.set(v.path,v);
   const fresh=[],errors=[];let present=0,empty=0,count=0;
@@ -138,7 +138,7 @@ export function createArchive(backend){
     }
     fresh.push(source);
    }catch(e){
-    if(e.code==='EDF_NO_DATA')empty++;else errors.push({path,message:e.message});
+    if(e.code==='EDF_NO_DATA'){empty++;onEmpty?.(path);}else errors.push({path,message:e.message});
    }
   }
   return {fresh,present,empty,errors};
@@ -198,13 +198,13 @@ export function createArchive(backend){
  }
 
  // files: [{path, file}]. Finché l'import non si conclude l'archivio resta com'era.
- function importSources(files,{onProgress}={}){
+ function importSources(files,{onProgress,onEmpty}={}){
   return navigator.locks.request(backend.lock,async()=>{
    const state=await backend.state(),{picked,serials,philips,errors,ignored}=await read(files),[serial]=serials;
    const stored=await papSources(),other=picked.size&&stored.some(v=>isPhilips(v.name)!==philips);
    if(other||serial&&state.serial&&serial!==state.serial)throw fail('OTHER_DEVICE','La cartella è di un altro apparecchio: un archivio ne contiene uno solo.');
    // I percorsi Philips sono già gli stessi da qualunque cartella.
-   const found=await newFiles(philips?picked:asStored(picked,stored),stored,onProgress);
+   const found=await newFiles(philips?picked:asStored(picked,stored),stored,onProgress,onEmpty);
    errors.push(...found.errors);
    try{
     if(!found.fresh.length&&!state.revision)throw fail('NO_NIGHTS','Nessuna notte leggibile nella cartella scelta.');

@@ -8,6 +8,7 @@ const path = require('node:path');
 const {chromium} = require('playwright');
 const {BACKENDS} = require('./helpers.js');
 const {sampleNight, therapyFile} = require('../synthetic/sample-night.js');
+const {philipsCard} = require('../synthetic/philips-card.js');
 
 // La cartella della SD, scritta su disco perché la si sceglie dal campo della pagina.
 const card = fs.mkdtempSync(path.join(os.tmpdir(), 'sg-sd-'));
@@ -434,7 +435,8 @@ test('un primo import non riuscito lascia il fuoco sul pulsante della schermata 
     fs.writeFileSync(path.join(junk, 'appunti.txt'), 'niente');
     await choose(page, '#welcome-import', junk);
     await page.waitForFunction(() => { const s = document.getElementById('status').textContent; return s && !s.startsWith('Import in corso'); });
-    await page.locator('#welcome-import:enabled').waitFor();
+    // La schermata di errore prende il posto di quella di partenza; chiudendola il fuoco torna al suo pulsante.
+    await page.getByRole('button', {name: 'Torna al recap'}).click();
     assert.equal(await page.locator('#welcome').isVisible(), true);
     assert.equal(await page.evaluate(() => document.activeElement.id), 'welcome-import');
   } finally { fs.rmSync(junk, {recursive: true, force: true}); }
@@ -482,4 +484,41 @@ test('componenti comuni: selettore da tastiera, pulsanti a icona, schede mai ann
     const look = () => page.locator('#migrate-folder').evaluate(e => { const s = getComputedStyle(e, '::file-selector-button'); e.disabled = !e.disabled; return s.backgroundColor + s.cursor; });
     assert.notEqual(await look(), await look());
   } finally { await env.close(); }
+});
+
+test('un import non riuscito dice perché, che cosa è rimasto intatto e che cosa fare (SG-65)', async () => {
+  const env = await BACKENDS.browser(browser), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sg-errore-'));
+  try {
+    const page = await env.context.newPage();
+    await page.goto(env.origin + '/app/');
+    await page.locator('#folder:enabled').waitFor({state: 'attached'});
+    const choose = async (name, files) => {
+      for (const f of files) {
+        fs.mkdirSync(path.dirname(path.join(dir, name, f.path)), {recursive: true});
+        fs.writeFileSync(path.join(dir, name, f.path), f.data);
+      }
+      await page.locator('#folder').setInputFiles(path.join(dir, name));
+    };
+    const screen = page.locator('#import-failed');
+    await choose('vuota', [{path: 'note.txt', data: 'niente'}]);
+    await screen.waitFor();
+    assert.equal(await screen.locator('h2').textContent(), 'Import non riuscito: nessuna notte leggibile');
+    assert.equal(await screen.locator('.intact').textContent(), 'L\'archivio era vuoto: di questo import non è rimasto niente a metà.');
+    assert.ok(await screen.locator('li').count() > 0);
+    assert.equal(await page.evaluate(() => document.activeElement.id), 'import-failed-title');
+    await screen.getByRole('button', {name: 'Torna al recap'}).click();
+    assert.ok(await screen.isHidden());
+
+    await choose('resmed', sampleNight());
+    await page.locator('#nights tbody tr').first().waitFor({state: 'attached'});
+    await page.locator('#folder:enabled').waitFor({state: 'attached'});
+    await choose('philips', philipsCard());
+    await screen.waitFor();
+    assert.equal(await screen.locator('h2').textContent(), 'Import non riuscito: la cartella è di un altro apparecchio');
+    assert.match(await screen.locator('.intact').textContent(), /^Le 2 notti che avevi già sono intatte\./);
+    assert.ok(await page.locator('#view-recap').isHidden());
+    assert.ok(await page.locator('#progress').isHidden());
+    await screen.getByRole('button', {name: 'Torna al recap'}).click();
+    assert.ok(await page.locator('#view-recap').isVisible());
+  } finally { fs.rmSync(dir, {recursive: true, force: true}); await env.close(); }
 });

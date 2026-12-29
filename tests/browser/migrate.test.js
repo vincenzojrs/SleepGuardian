@@ -385,3 +385,25 @@ for (const [device, label, night, samples, card, again] of loose) {
     }
   });
 }
+
+test('un EDF di sola intestazione: l\'anteprima dice che non ha campioni, e il file resta conservato (#105)', async () => {
+  const env = await BACKENDS.browser(browser);
+  try {
+    const page = await open(env);
+    const full = therapyFile('PLD', 0, Date.UTC(2026, 11, 20, 23), 600, {'Press.2s': 9});
+    const header = Buffer.from(full.subarray(0, Number(Buffer.from(full.subarray(184, 192)).toString())));
+    header.write('0       ', 236);
+    await page.locator('#v1').setInputFiles(published.folder ?? published.plain);
+    const report = await page.evaluate(async data => {
+      const files = [...document.getElementById('v1').files].map(file => ({path: file.webkitRelativePath, file}));
+      const publication = await M.readPublication(files), read = publication.blob;
+      const bytes = Uint8Array.from(atob(data), c => c.charCodeAt(0));
+      publication.records.files.push({id: 'vuoto', name: '20261220_230000_PLD.edf', logicalPath: 'DATALOG/20261220/20261220_230000_PLD.edf', imported: Date.now(), blob: {empty: true}});
+      publication.blob = ref => ref?.empty ? new Blob([bytes]) : read(ref);
+      window.scratch = await M.openArchive('sg-prova-' + crypto.randomUUID());
+      return (await M.convert(scratch, publication)).report;
+    }, header.toString('base64'));
+    const found = report.unconverted.filter(u => u.what.endsWith('20261220_230000_PLD.edf'));
+    assert.deepEqual(found.map(u => u.message), ['Il file non ha campioni: contiene solo l\'intestazione.']);
+  } finally { await env.close(); }
+});

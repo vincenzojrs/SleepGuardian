@@ -58,6 +58,13 @@ nav a[href="#impostazioni"] { margin-left: auto; }
 #sensor-timeline { --strip-label: 7rem; font-size: 14px; font-variant-numeric: tabular-nums; }
 .sensor-span { background: var(--accento); }
 
+/* Import: avanzamento, attesa ed errore. */
+#progress { flex: none; }
+#loading { height: 12rem; }
+#import-failed { width: 100%; max-width: 52rem; margin: var(--spazio-7) auto; padding: var(--spazio-7); }
+#import-failed ol { margin: 0; padding-left: 1.2em; }
+#import-failed .intact { padding: var(--spazio-4); border-radius: var(--raggio-scheda); background: var(--superficie-quieta); }
+
 /* Tabelle ed elenchi */
 .ap-tabella { width: auto; }
 td { white-space: nowrap; }
