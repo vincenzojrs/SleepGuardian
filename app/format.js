@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Numeri, durate, orari e nomi come li mostra la pagina.
-export const number=(v,maxFractionDigits=2)=>Number.isFinite(v)?v.toLocaleString('it-IT',{useGrouping:'always',maximumFractionDigits:maxFractionDigits,signDisplay:'negative'}):'-';
+export const number=(v,maxFractionDigits=2,minFractionDigits=0)=>Number.isFinite(v)?v.toLocaleString('it-IT',{useGrouping:'always',minimumFractionDigits:minFractionDigits,maximumFractionDigits:maxFractionDigits,signDisplay:'negative'}):'-';
 export function duration(hours){const minutes=Math.round(hours*60);return `${Math.floor(minutes/60)} h ${String(minutes%60).padStart(2,'0')}`;}
 // Ora dell'apparecchio, senza conversioni di fuso.
 export const clock=(time,thousandths=false)=>new Date(time).toISOString().slice(11,thousandths?23:19).replace('.',',');

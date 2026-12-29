@@ -44,10 +44,16 @@ nav a[href="#impostazioni"] { margin-left: auto; }
 #add-menu { position: fixed; inset: 68px max(var(--spazio-5), (100% - var(--larghezza-pagina)) / 2 + var(--spazio-5)) auto auto; margin: 0; }
 #welcome { width: 100%; max-width: 45rem; margin: var(--spazio-9) auto; }
 #welcome .later { margin-top: var(--spazio-7); padding-top: var(--spazio-5); border-top: 1px solid var(--filetto); font-size: 15px; color: var(--testo-secondario); }
-#latest dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(11rem, 100%), 1fr)); gap: var(--spazio-4); margin: var(--spazio-3) 0 0; }
-#latest dt { font-size: 15px; color: var(--testo-secondario); }
-#latest dd { margin: 0; }
-#latest dd:last-child { font-size: 14px; color: var(--testo-secondario); }
+#latest > * + * { margin-top: var(--spazio-3); }
+#latest .latest-head { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--spazio-4); margin-top: var(--spazio-7); }
+#cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(13rem, 100%), 1fr)); gap: var(--spazio-4); margin-bottom: 0; }
+#cards .ap-metrica { margin: 0; }
+#cards dt { font-size: 15px; color: var(--testo-secondario); }
+#cards dd { margin: 0; }
+#cards dd:nth-of-type(n+2) { font-size: 14px; color: var(--testo-secondario); }
+#cards-choose { flex: none; }
+#cards-menu { position: fixed; inset: auto; margin: 0; }
+#cards-menu fieldset { border: 0; margin: 0; padding: var(--spazio-2) var(--spazio-4); }
 .wide { overflow-x: auto; }
 
 /* Tabelle ed elenchi */
