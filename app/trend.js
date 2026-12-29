@@ -27,7 +27,7 @@ const channelsOf=nights=>[...new Set(nights.flatMap(n=>n.channels))];
 // Le metriche che si leggono dal catalogo.
 export const catalogMetrics=nights=>['usage','apnea','hypopnea','polar:hr','polar:rmssd',...channelsOf(nights).map(c=>'mean:'+c)];
 
-// onOpen(key): si apre la notte scelta nel grafico. glasgow(key): il risultato di una notte, come in glasgow.js.
+// onPick(): la notte scelta o quelle mostrate possono essere cambiate. glasgow(key): il risultato di una notte, come in glasgow.js.
 export function createTrend({glasgow,onPick}){
  const counted=new Map();
  // from: il primo giorno del periodo, per data. null: si guarda la fine e la si segue.
@@ -91,6 +91,7 @@ export function createTrend({glasgow,onPick}){
   $('gap-legend').textContent=$('hide-short').checked?'Spazio vuoto: nessun dato o notte sotto 4 ore':'Spazio vuoto: nessun dato';
   show();
   compute(kept,metrics);
+  onPick();
  }
  // Il periodo cambia senza rifare i calcoli.
  function show(){
@@ -184,7 +185,7 @@ export function createTrend({glasgow,onPick}){
    if(from!==null)move(Math.max(0,end-menu.span));else show();
   }}));
  $('view-selector').replaceWith(createSelector({id:'recap-view',label:'Vista del Recap',value:mode,options:[['chart','Grafico'],['calendar','Calendario']],
-  onChange(chosen){mode=chosen;show();}}));
+  onChange(chosen){mode=chosen;show();if(mode==='calendar')month.select(selected);}}));
  $('exclude-zeros').onchange=async()=>{
   const mine=turn+1;
   try{if(await reread())refresh();}
@@ -208,7 +209,9 @@ export function createTrend({glasgow,onPick}){
   // La notte scelta nel grafico o nel calendario, o null.
   selected:()=>selected,
   // Passa a un'altra notte.
-  select:key=>chart.select(key),
+  select:key=>chart.reveal(key),
+  // Le notti che il grafico mostra, senza quelle nascoste.
+  nights:()=>days.filter(day=>day.row).map(day=>day.key),
   // Sono arrivati risultati Glasgow: si ridisegna solo se si vedono.
   update(){if(menu.chosen().includes('glasgow'))render();}
  };

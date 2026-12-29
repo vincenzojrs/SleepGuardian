@@ -31,17 +31,19 @@ const trend=createTrend({glasgow:glasgow.get,onPick:()=>showColumn()});
 // note: si apre per scriverci.
 async function openNight(key,note){
  $('nights-list').hidden=true;views.go('notti');
- await night.open(key);
- if(note&&!$('note-add').hidden)$('note-add').click();
+ // false: si è tenuta la nota non salvata di un'altra notte.
+ if(await night.open(key)!==false&&note&&!$('note-add').hidden)$('note-add').click();
 }
 const column=createLastNight({archive:()=>archive,onOpen:openNight,onSelect:key=>trend.select(key)});
 // Cambia quando l'archivio o le note vanno riletti.
-let version=0,listed=new Map();
+let version=0,listed=new Map(),excludedCount=0;
 function showColumn(){
- const state=latest.state(),keys=state?.rows.map(r=>r.key);
+ const state=latest.state();
  if(!state)return column.show(null);
+ // Le frecce della colonna vanno solo sulle notti che il grafico mostra.
+ const seen=new Set(trend.nights()),all=state.rows.map(r=>r.key),keys=seen.size?all.filter(key=>seen.has(key)):all;
  const key=keys.includes(trend.selected())?trend.selected():keys.at(-1);
- column.show({key,keys,night:listed.get(key),row:state.rows[keys.indexOf(key)],metrics:state.metrics,chosen:state.chosen,version});
+ column.show({key,keys,night:listed.get(key),row:state.rows[all.indexOf(key)],philips:state.philips,metrics:state.metrics,chosen:state.chosen,version});
 }
 
 const allNotes=createNotesPage({archive:()=>archive,onOpen:key=>openNight(key,false)});
@@ -64,6 +66,7 @@ async function show(archive){
  const heading=([metric,name])=>metric.startsWith('mean:')&&units[metric]?`${name} (${unitName(units[metric])})`:name;
  $('nights').tHead.replaceChildren(row('th',['Notte','Uso','Dati',...columns.map(heading)]));
  const left=await archive.getExcluded();
+ excludedCount=left.length;
  const data=nights.map((night,i)=>{
   const signals=night.channels.length?night.channels.length+' segnali':'solo riepilogo';
   const tr=row('td',['',duration(night.usage),signals,...columns.map(([metric])=>number(rows[i][metric]))]),open=document.createElement('button');
@@ -181,7 +184,7 @@ async function main(){
   const files=[...$('folder').files].map(file=>({path:file.webkitRelativePath||file.name,file}));
   if(!files.length)return;
   // Con l'archivio vuoto, a fine import si va al Recap, se nel frattempo non si è cambiata vista.
-  const from=views.empty()&&views.current(),before=listed.size;
+  const from=views.empty()&&views.current(),started=views.current(),before=listed.size+excludedCount;
   // saved: l'import è concluso, e un errore dopo non lo annulla.
   let saved=false;
   hideFailure();
@@ -199,8 +202,8 @@ async function main(){
    if(from===views.current()&&!views.empty())views.go('recap');
   }catch(e){
    excluded(e.errors??[]);status(e.message);trend.resume();glasgow.resume();
-   // Un errore senza codice viene dal worker caduto, non dall'archivio.
-   if(!saved)showFailure({code:e.code,message:e.message,nights:before,unsure:!('code' in e),again:()=>$('folder').click(),back:()=>{views.go('recap');$($('import').hidden?'welcome-import':'import').focus();}});
+   // Un errore senza codice viene dal worker caduto, non dall'archivio. Chi intanto ha cambiato vista ci resta.
+   if(!saved&&views.current()===started)showFailure({code:e.code,message:e.message,nights:before,unsure:e.code==='SERVER_GONE'||!('code' in e),again:()=>$('folder').click(),back:()=>{views.go('recap');$($('import').hidden?'welcome-import':'import').focus();}});
   }
   finally{
    $('folder').value='';free();
@@ -210,4 +213,4 @@ async function main(){
  };
 }
 
-main().then(()=>{$('folder').disabled=false;},e=>status(e.message));
+main().then(()=>{$('folder').disabled=false;},e=>{$('loading').hidden=true;status(e.message);});

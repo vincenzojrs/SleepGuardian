@@ -104,7 +104,7 @@ export function createLatest({glasgow,onChange}){
     glasgow:result===undefined?undefined:result?.status==='ok'?result.overall:null};
   });
   const {from,to,metrics}=recap(mapped);
-  current={rows:mapped,metrics,chosen:Object.keys(METRICS).filter(key=>chosen.has(key))};
+  current={rows:mapped,philips,metrics,chosen:Object.keys(METRICS).filter(key=>chosen.has(key))};
   const {title,note}=headline(metrics);
   $('latest-title').textContent=title;
   $('latest-note').textContent=note;

@@ -536,8 +536,11 @@ export function createArchive(backend){
  });
 
  // Note: hanno una revisione ciascuna e non toccano quella dell'archivio, quindi nemmeno import e calcoli in corso.
- const getAnnotations=async key=>(await backend.excluded()).includes(key)?[]
-  :(await backend.annotations(key)).sort((a,b)=>a.start-b.start||(a.id<b.id?-1:1));
+ const getAnnotations=async key=>{
+  const out=new Set(await backend.excluded());
+  // Senza key: le note di tutte le notti, con una lettura sola.
+  return out.has(key)?[]:(await backend.annotations(key)).filter(n=>!out.has(n.night)).sort((a,b)=>a.start-b.start||(a.id<b.id?-1:1));
+ };
  // Quante note ha ogni notte, per il grafico del Recap: senza le escluse e senza leggere allegati.
  async function getNoteNights(){
   const out=new Set(await backend.excluded()),count={};

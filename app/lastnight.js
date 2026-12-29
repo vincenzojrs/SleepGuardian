@@ -46,7 +46,7 @@ export function createLastNight({archive,onOpen,onSelect}){
   const i=view.keys.indexOf(view.key);
   onSelect(view.keys[i+by]);
   // Il pulsante premuto si può essere spento: il fuoco va sull'altro.
-  if(document.activeElement===document.body)(by<0?next:previous).focus();
+  if((by<0?previous:next).disabled)(by<0?next:previous).focus();
  }
 
  function usual(key,found){
@@ -57,7 +57,7 @@ export function createLastNight({archive,onOpen,onSelect}){
  function block(key){
   const {row,metrics}=view,m=METRICS[key],v=key==='events'?row.usage>0&&row.apnea!==null&&row.hypopnea!==null?(row.apnea+row.hypopnea)/row.usage:null:row[key]??null;
   const value=v===null?v===undefined?'in calcolo':'non disponibile':m.plain(v)+(m.unit?' '+m.unit:'');
-  const e=make('section','column-metric',make('header','',make('span','',m.name),make('b','column-value',value)),make('div','column-mini'),make('p','ap-nota',usual(key,metrics[key])));
+  const e=make('section','column-metric',make('header','',make('span','',key==='leak'&&view.philips?'Perdite totali':m.name),make('b','column-value',value)),make('div','column-mini'),make('p','ap-nota',usual(key,metrics[key])));
   e.dataset.metric=key;
   return e;
  }
@@ -86,6 +86,8 @@ export function createLastNight({archive,onOpen,onSelect}){
  // Eventi e curve stanno negli originali: si leggono solo se richiesti, in un worker che prima non esiste. Il Recap si apre senza.
  async function details(key,signal){
   const found=await ask(signal,'getNight',key),{origin,end,events}=found;
+  // Ciò che non si è letto si dice: senza, un elenco a metà sembrerebbe completo.
+  if(found.missing.length||found.gaps.length||found.partialEvents)body.append(make('p','ap-nota','Dati incompleti: apri la notte per i dettagli.'));
   if(!(end>origin))return;
   if(events)mini('events')?.replaceChildren(...eventGroups(events).map(({type,label,count})=>make('div','column-events',make('span','',`${label} ${number(count)}`),
    make('div','column-track',...events.filter(e=>e.text===type).map(e=>{const s=createEventSymbol(type);s.style.left=(e.time-origin)/(end-origin)*100+'%';return s;})))));

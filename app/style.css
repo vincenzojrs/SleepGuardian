@@ -53,13 +53,15 @@ nav a[href="#impostazioni"] { margin-left: auto; }
 
 /* Collegare un sensore: una pagina al posto delle viste. */
 .linking > .view, .linking > #welcome, .linking > #all-excluded { display: none; }
+/* L'errore di import prende il posto di tutto. */
+.ap-pagina:has(> #import-failed:not([hidden])) > :is(.view, #welcome, #all-excluded, #sensor-preview, #polar-preview) { display: none; }
 .solo-lettori { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .preview-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: var(--spazio-4); }
 #sensor-timeline { --strip-label: 7rem; font-size: 14px; font-variant-numeric: tabular-nums; }
 .strip-interval.sensor-span { background: var(--accento); }
 #sensor-timeline .strip-row:first-child .strip-track { height: 20px; }
 /* L'errore dice già tutto: il messaggio in cima resta solo per i lettori di schermo. */
-.linking:has(> #import-failed:not([hidden])) > #status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.ap-pagina:has(> #import-failed:not([hidden])) > #status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
 /* Import: avanzamento, attesa ed errore. */
 #progress { flex: none; }

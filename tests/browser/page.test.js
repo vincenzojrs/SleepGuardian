@@ -564,3 +564,64 @@ test('Notti, Note e Impostazioni: la tabella apre una notte e dice note ed esclu
   // Impostazioni: i pannelli in quest'ordine.
   assert.deepEqual(await page.locator('#view-impostazioni > fieldset').evaluateAll(list => list.map(f => f.id)), ['backup', 'sync', 'migrate', 'excluded']);
 }));
+
+test('import non riuscito: il collegamento caduto dopo il salvataggio non dice che è fallito, e le escluse contano', async () => {
+  const env = await BACKENDS.portatile(browser), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sg-caduto-'));
+  try {
+    const page = await env.context.newPage();
+    page.on('dialog', dialog => dialog.accept());
+    await page.goto(env.origin + '/app/');
+    await page.locator('#folder:enabled').waitFor({state: 'attached'});
+    const choose = async (name, files) => {
+      for (const f of files) {
+        fs.mkdirSync(path.dirname(path.join(dir, name, f.path)), {recursive: true});
+        fs.writeFileSync(path.join(dir, name, f.path), f.data);
+      }
+      await page.locator('#folder').setInputFiles(path.join(dir, name));
+      await page.locator('#import-failed, #nights tbody tr').first().waitFor({state: 'attached'});
+    };
+    const screen = page.locator('#import-failed');
+    await env.context.route('**/api/import/**/commit', async route => { await route.fetch(); await route.abort(); });
+    await choose('resmed', sampleNight());
+    await screen.waitFor();
+    assert.equal(await screen.locator('h2').textContent(), 'Import interrotto: il server non risponde');
+    assert.match(await screen.locator('.intact').textContent(), /^Non si sa se l'import è passato/);
+    await env.context.unroute('**/api/import/**/commit');
+
+    await page.reload();
+    await page.locator('#folder:enabled').waitFor({state: 'attached'});
+    await page.evaluate(async () => {
+      const archive = await (await import('/archive/open.js')).openArchive();
+      for (const {key} of await archive.listNights()) await archive.excludeNight(key);
+    });
+    await page.reload();
+    await page.locator('#folder:enabled').waitFor({state: 'attached'});
+    await choose('philips', philipsCard());
+    await screen.waitFor();
+    assert.match(await screen.locator('.intact').textContent(), /^Le 2 notti che avevi già sono intatte/);
+  } finally { fs.rmSync(dir, {recursive: true, force: true}); await env.close(); }
+});
+
+test('la pagina Note legge tutte le note con una richiesta sola', async () => {
+  const env = await BACKENDS.portatile(browser);
+  try {
+    const page = await env.context.newPage();
+    await page.goto(env.origin + env.blank);
+    await page.evaluate(async files => {
+      const archive = await (await import('/archive/open.js')).openArchive();
+      await archive.importSources(files.map(({path, data}) => ({path, file: new File([Uint8Array.from(atob(data), c => c.charCodeAt(0))], path.split('/').at(-1))})));
+      for (const {key} of await archive.listNights()) {
+        const at = Date.parse(key + 'T23:00:00Z');
+        await archive.saveAnnotation({id: crypto.randomUUID(), night: key, start: at, end: at, title: key, text: '', media: []}, 0);
+      }
+    }, sampleNight().map(f => ({path: f.path, data: Buffer.from(f.data).toString('base64')})));
+    await page.goto(env.origin + '/app/');
+    await page.locator('#folder:enabled').waitFor({state: 'attached'});
+    await page.waitForTimeout(500);
+    const requests = [];
+    page.on('request', request => { if (request.url().includes('/api/annotations')) requests.push(request.url()); });
+    await go(page, 'note');
+    await page.locator('#all-notes li').nth(1).waitFor();
+    assert.equal(requests.length, 1, requests.join(' '));
+  } finally { await env.close(); }
+});

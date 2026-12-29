@@ -1793,3 +1793,21 @@ both('colonna "Ultima notte": la notte si legge senza aprirla, si cambia e ci si
   await page.locator('#note-form').waitFor();
   assert.equal(await text(page, 'night-title'), 'Domenica 20 dicembre 2026');
 });
+
+both('"Ultima notte": cambiando notte in fretta non restano eventi e curve di un\'altra, e il fuoco non si perde', async page => {
+  const column = page.locator('#last-night-column');
+  await column.getByRole('button', {name: 'Mostra eventi e curve'}).click();
+  await column.locator('[data-metric="pressure"] path').waitFor({state: 'attached'});
+  // Due clic nello stesso istante: indietro e subito avanti.
+  await page.evaluate(() => { document.getElementById('column-previous').click(); document.getElementById('column-next').click(); });
+  await column.locator('[data-metric="pressure"] path').waitFor({state: 'attached'});
+  await page.waitForTimeout(1500);
+  assert.equal(await column.locator('h3').textContent(), 'Lunedì 21 dicembre 2026');
+  assert.equal(await column.locator('.event-symbol').count(), 0);
+  // Arrivati alla prima notte il fuoco passa all'altra freccia.
+  await column.getByRole('button', {name: 'Notte precedente'}).focus();
+  while (await column.getByRole('button', {name: 'Notte precedente'}).isEnabled()) await page.keyboard.press('Enter');
+  assert.equal(await page.evaluate(() => document.activeElement.id), 'column-next');
+  await page.getByRole('button', {name: 'Calendario'}).click();
+  await page.locator('#calendar-first').evaluate(b => { if (!b.disabled) b.click(); });
+});

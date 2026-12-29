@@ -50,6 +50,7 @@ export function createClient(){
  }
  // Un'ultima funzione tra gli argomenti riceve l'avanzamento.
  return (signal,method,...args)=>new Promise((resolve,reject)=>{
+  if(signal.aborted)return reject(signal.reason);
   const progress=typeof args.at(-1)==='function'?args.pop():null;
   if(!worker)start();
   const id=++last,cancel=()=>{if(waiting.delete(id)){worker?.postMessage({cancel:id});reject(signal.reason);}};
@@ -180,7 +181,7 @@ export function createNight({archive,onClose,glasgow,onHide,onExclude,onAlign}){
  }
  async function open(wanted,focus=true,keep=null){
   const same=wanted===key;
-  if(!same&&!notes.leave()){if(focus)$('night-title').focus();return;}
+  if(!same&&!notes.leave()){if(focus)$('night-title').focus();return false;}
   wipe(same);key=wanted;
   const {signal}=opening=new AbortController(),i=keys.indexOf(key);
   $('night').hidden=false;$('night-title').textContent=dateTitle(key);if(focus)$('night-title').focus();

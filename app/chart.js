@@ -124,6 +124,12 @@ export function createCharts({host,onHover,onSelect,onMove,onOrder}){
  }
 
  function select(key){if(key===selected)return;selected=key;onSelect(key);request();}
+ // Sceglie la notte e, se serve, sposta il periodo.
+ function reveal(key){
+  const i=days.findIndex(day=>day.key===key);
+  if(i>=0&&i<from)onMove(i);else if(i>=from+span)onMove(i-span+1);
+  select(key);
+ }
  host.onkeydown=e=>{
   // La tastiera dei pulsanti dentro il grafico resta loro.
   if(e.target!==host||e.altKey||e.ctrlKey||e.metaKey||!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;
@@ -133,8 +139,7 @@ export function createCharts({host,onHover,onSelect,onMove,onOrder}){
   const now=nights.findIndex(i=>days[i].key===selected),last=nights.length-1;
   const i=nights[{Home:0,End:last,ArrowLeft:now<0?last:Math.max(0,now-1),ArrowRight:now<0?last:Math.min(last,now+1)}[e.key]];
   onHover(null);
-  if(i<from)onMove(i);else if(i>=from+span)onMove(i-span+1);
-  select(days[i].key);
+  reveal(days[i].key);
  };
  new ResizeObserver(()=>{if(host.clientWidth!==width)request();}).observe(host);
  addEventListener('resize',request);
@@ -162,7 +167,7 @@ export function createCharts({host,onHover,onSelect,onMove,onOrder}){
    if(selected!==null&&!days.some(day=>day.key===selected&&day.row))select(null);
    request();
   },
-  select,
+  reveal,select,
   // false: quel grafico non c'è più.
   focus(metric){cards.get(metric)?.actions.focus();return cards.has(metric);}
  };

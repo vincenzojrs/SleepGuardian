@@ -7,6 +7,7 @@ const make=(tag,className,...content)=>{const e=document.createElement(tag);if(c
 const CARD=['Controlla che la scheda SD sia ancora inserita.','Scegli di nuovo la sua cartella.'];
 const KNOWN={
  NO_SPACE:['manca spazio',['Libera spazio sul disco del computer.','Lascia inserita la scheda SD.','Scegli di nuovo la sua cartella.']],
+ SERVER_GONE:['il server non risponde',['Riavvia Sleep Guardian e ricarica la pagina.','Controlla nel Recap se l\'import è passato.']],
  OTHER_DEVICE:['la cartella è di un altro apparecchio',['Scegli la cartella della scheda dello stesso apparecchio.','Un archivio contiene un apparecchio solo.']],
  NO_NIGHTS:['nessuna notte leggibile',['Scegli la cartella principale della scheda SD, non una sua sottocartella.','Se la scheda è nuova, usa il ventilatore almeno una notte.']]
 };
@@ -15,7 +16,9 @@ const KNOWN={
 // again: ripete la scelta dei file. back: ciò che si fa chiudendo.
 export function showFailure({code,message,nights,unsure,again,back}){
  const [what,steps]=KNOWN[code]??['',CARD],box=$('import-failed');
- const title=make('h2','ap-titolo',what?`Import non riuscito: ${what}`:'Import non riuscito');
+ // Senza una risposta non si dice che è fallito.
+ const head=unsure?'Import interrotto':'Import non riuscito';
+ const title=make('h2','ap-titolo',what?`${head}: ${what}`:head);
  title.id='import-failed-title';title.tabIndex=-1;
  // Un import si scrive tutto insieme. Senza una risposta non si sa se è passato.
  const intact=unsure?'Non si sa se l\'import è passato: controlla il Recap. Non può essere rimasto niente a metà.'
@@ -25,11 +28,10 @@ export function showFailure({code,message,nights,unsure,again,back}){
  repeat.onclick=()=>{hideFailure();again();};
  close.onclick=()=>{hideFailure();back();};
  box.replaceChildren(title,make('p','ap-nota',message),make('p','intact',intact),make('h3','','Che cosa fare'),make('ol','',...steps.map(step=>make('li','',step))),make('div','bar',repeat,close));
- box.hidden=false;box.parentElement.classList.add('linking');
+ box.hidden=false;
  title.focus();
 }
 export function hideFailure(){
  const box=$('import-failed');
- if(box.hidden)return;
- box.hidden=true;box.parentElement.classList.remove('linking');
+ box.hidden=true;
 }

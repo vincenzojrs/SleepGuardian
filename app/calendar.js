@@ -21,7 +21,12 @@ export function createCalendar({host,onSelect}){
  // end: l'indice dell'ultima settimana mostrata. null: l'ultima, e la si segue.
  let view={days:[],series:[],recentFrom:'',notes:{},sources:{},selected:null},all=[],end=null;
  const lastShown=()=>end===null?all.length-1:Math.min(end,all.length-1);
- const move=to=>{const limit=Math.min(WEEKS,all.length)-1,next=Math.max(limit,Math.min(all.length-1,to));end=next===all.length-1?null:next;render();};
+ function move(to){
+  const limit=Math.min(WEEKS,all.length)-1,next=Math.max(limit,Math.min(all.length-1,to)),pressed=document.activeElement;
+  end=next===all.length-1?null:next;render();
+  // Il pulsante premuto si è spento: il fuoco va sulla casella che risponde a Tab.
+  if(pressed.disabled)buttons().find(b=>b.tabIndex===0)?.focus();
+ }
  $('calendar-first').onclick=()=>move(0);
  $('calendar-previous').onclick=()=>move(lastShown()-WEEKS);
  $('calendar-next').onclick=()=>move(lastShown()+WEEKS);
@@ -92,6 +97,9 @@ export function createCalendar({host,onSelect}){
   show(next){view={...view,...next};render();},
   select(key){
    view.selected=key;
+   // Una notte fuori dalle sei settimane le sposta.
+   const week=all.findIndex(days=>days.some(day=>day?.key===key)),to=lastShown();
+   if(!host.hidden&&week>=0&&(week>to||week<=to-WEEKS))move(week>to?week:week+WEEKS-1);
    for(const b of buttons())b.ariaPressed=String(b.dataset.night===key);
    roving(table.contains(document.activeElement)?document.activeElement:null);
   }

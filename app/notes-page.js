@@ -13,8 +13,7 @@ export function createNotesPage({archive,onOpen}){
   const mine=++turn,list=$('all-notes'),empty=$('notes-empty');
   let notes;
   try{
-   const nights=Object.keys(await archive().getNoteNights());
-   notes=(await Promise.all(nights.map(key=>archive().getAnnotations(key)))).flat().sort((a,b)=>b.start-a.start||(a.id<b.id?-1:1));
+   notes=(await archive().getAnnotations()).reverse();
   }catch(e){if(mine===turn){empty.textContent=`Note non lette. ${e.message}`;empty.hidden=false;list.replaceChildren();}return;}
   if(mine!==turn)return;
   empty.textContent='Nessuna nota. Si scrivono aprendo una notte.';empty.hidden=!!notes.length;

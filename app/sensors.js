@@ -18,6 +18,9 @@ export function createSensorImport({run,status,busy,done,failed,intervals}){
  const page=$('sensor-preview').parentElement,linking=value=>page.classList.toggle('linking',value);
  addEventListener('popstate',()=>linking(false));
  const close=()=>{turn++;files=[];found=null;$('sensor-preview').hidden=true;linking(false);};
+ // Chi ha aperto la pagina: chiudendola il fuoco torna lì.
+ let opener=null;
+ const back=()=>(opener?.isConnected&&opener.checkVisibility()&&!opener.disabled?opener:$('add')).focus();
  // Durante l'import la scelta è fatta: non si annulla e non si cambia.
  const lock=value=>{$('sensor-preview').disabled=value;};
  const show=(id,value)=>{$(id+'-field').hidden=!value;};
@@ -113,17 +116,19 @@ export function createSensorImport({run,status,busy,done,failed,intervals}){
  }
  for(const input of inputs)input.onchange=()=>{
   if(!input.files.length)return;
+  if($('sensor-preview').hidden)opener=document.activeElement;
   files=[...input.files];input.value='';found=null;current=false;edits=new Map();lock(false);
   for(const id of ['sensor-zone','sensor-start','sensor-rate'])$(id).value='';
   $('sensor-times').textContent='';$('sensor-warnings').replaceChildren();$('sensor-channels').tBodies[0].replaceChildren();$('sensor-night').replaceChildren();
   $('sensor-timeline').replaceChildren();$('sensor-timeline').hidden=true;$('sensor-overlap').textContent=$('sensor-why').textContent='';$('sensor-confirm').textContent='Collega';
   $('sensor-preview').hidden=false;linking(true);show('sensor-zone',true);fields.reset();
+  $('sensor-title').focus();
   look();
  };
  for(const id of ['sensor-zone','sensor-start','sensor-rate','sensor-time','sensor-time-unit'])$(id).onchange=look;
  $('sensor-night').onchange=timeline;
  $('sensor-other').onclick=()=>inputs[0].click();
- $('sensor-cancel').onclick=()=>{close();status('');};
+ $('sensor-cancel').onclick=()=>{close();status('');back();};
  $('sensor-confirm').onclick=async()=>{
   const night=$('sensor-night').value,chosen={...options(),night,channels:selected()};
   busy();lock(true);
@@ -131,6 +136,7 @@ export function createSensorImport({run,status,busy,done,failed,intervals}){
    await ask('importSensor',chosen,({done,total})=>status(`Import del sensore: file ${number(done+1)} di ${number(total)}. Tieni aperta la pagina.`));
    close();
    await done(`Dati del sensore collegati alla notte ${datePrep('del',night)}.`);
+   if(document.activeElement===document.body)back();
   }catch(e){lock(false);failed(e.message);}
  };
  return {disabled(value){for(const input of inputs)input.disabled=value;}};
