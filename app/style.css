@@ -67,6 +67,11 @@ td { white-space: nowrap; }
 .ap-avviso:empty { display: none; }
 ul.ap-avviso { padding-left: 32px; }
 
+/* Notte: testata */
+#night-close { align-self: flex-start; }
+.night-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--spazio-2); }
+.night-name { flex: 1 1 16rem; min-width: 0; margin-inline: var(--spazio-2); }
+
 /* Grafici */
 .event-symbol { flex: none; margin-right: var(--spazio-2); vertical-align: baseline; }
 .swatch { display: inline-block; flex: none; width: 0.8em; height: 0.8em; background: hsl(calc(var(--i) * 137.508 + 210) var(--series)); }

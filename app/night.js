@@ -3,7 +3,7 @@
 import {createPlot} from './plot.js';
 import {createGlasgowPlot,chosen} from './glasgow-plot.js';
 import {createNotes} from './notes.js';
-import {number,duration,clock,dateTitle,dateLong,datePrep,eventName,unitName,glasgowText,shiftText,sensorName,NAMES} from './format.js';
+import {number,duration,clock,dateTitle,dateLong,datePrep,eventName,unitName,glasgowText,shiftText,sensorName,nightSummary,NAMES} from './format.js';
 import {createEventSymbol} from './symbols.js';
 import {iconSvg} from './ui.js';
 import {offsetText,clockText,milliseconds} from './alignment.js';
@@ -127,7 +127,7 @@ export function createNight({archive,onClose,glasgow,onHide,onExclude,onAlign}){
  function wipe(){
   opening.abort();drawing.abort();closeAlignment();
   night=view=cursor=answered=null;history=[];
-  notes.clear();$('night-notes').hidden=true;
+  notes.clear();$('night-notes').hidden=$('note-add').hidden=true;
   for(const {plot,csv} of cards.values()){plot.clear();csv?.clear();}
   $('night-body').hidden=true;$('night-summary').textContent='';$('night-problems').replaceChildren();
   $('night-stats').hidden=true;$('night-glasgow').hidden=true;$('night-polar').hidden=true;$('night-sensors').hidden=true;clearSettings('');
@@ -145,7 +145,7 @@ export function createNight({archive,onClose,glasgow,onHide,onExclude,onAlign}){
   figures();
   band();
   sensors();
-  $('night-notes').hidden=false;notes.open(night);
+  $('night-notes').hidden=$('note-add').hidden=false;notes.open(night);
   if(night.channels.length){
    $('night-body').hidden=false;
    meet();choices();events();arrange();
@@ -153,8 +153,8 @@ export function createNight({archive,onClose,glasgow,onHide,onExclude,onAlign}){
   }else settings(signal);
  }
  function describe(){
-  const {usage,intervals,origin,end,channels,missing,gaps}=night;
-  $('night-summary').textContent=`${duration(usage)} ${night.estimated?'registrate, riepilogo assente':'di uso'}`+(intervals.length?` · ${intervals.length} ${intervals.length===1?'tratto':'tratti'} · dalle ${clock(origin)} alle ${clock(end)}, ora dell'apparecchio`:'');
+  const {channels,missing,gaps}=night;
+  $('night-summary').textContent=nightSummary(night);
   $('night-status').textContent=channels.length?'':missing.length||gaps.length?'Nessun segnale leggibile per questa notte.':'Di questa notte c\'è solo il riepilogo: nessun segnale da mostrare.';
   $('night-problems').replaceChildren(...missing.map(({path,message})=>item(`Originale non letto: ${path}. ${message}`)),
    // Per Philips non si sa se il flusso di quelle ore ci fosse.

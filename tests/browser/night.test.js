@@ -127,7 +127,7 @@ for (const scale of [1, 2]) both(`dalla barra al flusso, poi fino ai campioni, a
   assert.equal(await page.locator('#nights-list').isVisible(), false);
   assert.equal(await page.evaluate(() => document.activeElement.id), 'night-title');
   assert.equal(await text(page, 'night-title'), 'Domenica 20 dicembre 2026');
-  assert.equal(await text(page, 'night-summary'), '3 h 00 di uso · 3 tratti · dalle 22:00:00 alle 01:30:00, ora dell\'apparecchio');
+  assert.equal(await text(page, 'night-summary'), 'Dalle 22:00 alle 01:30, 3 h 00 di uso in tre tratti. Dati: PAP.');
   assert.equal(await text(page, 'range'), '22:00:00 - 01:30:00');
   assert.deepEqual(await signals(page), DEFAULTS);
   // Canvas largo quanto la vista, con i pixel dello schermo.
@@ -324,7 +324,7 @@ both('cambiando notte i grafici si svuotano e la risposta di prima non entra', a
   await page.evaluate(() => { window.held.splice(0).forEach(f => f()); });
   await settle(page);
   assert.equal(await text(page, 'night-title'), 'Sabato 19 dicembre 2026');
-  assert.equal(await text(page, 'night-summary'), '4 h 00 di uso');
+  assert.equal(await text(page, 'night-summary'), '4 h 00 di uso. Dati: PAP.');
   assert.match(await text(page, 'night-status'), /solo il riepilogo/);
   assert.equal(await page.locator('#night-body').isVisible(), false);
   await page.locator('#night-close').click();
@@ -653,7 +653,7 @@ both('una notte Philips: intervalli, eventi, statistiche e impostazioni', async 
   await page.locator('#open-night').click();
   await page.waitForFunction(() => document.getElementById('night-summary').textContent);
   await settle(page);
-  assert.equal(await text(page, 'night-summary'), '0 h 04 di uso · 2 tratti · dalle 22:00:00 alle 23:02:00, ora dell\'apparecchio');
+  assert.equal(await text(page, 'night-summary'), 'Dalle 22:00 alle 23:02, 0 h 04 di uso in due tratti. Dati: PAP.');
   assert.deepEqual(await signals(page), ['PRS1.Flow', 'PRS1.Pressure', 'PRS1.TotalLeak']);
   assert.equal(await text(page, 'events-note'), 'Elenco incompleto: mancano gli eventi di una parte della notte.');
   assert.deepEqual(await page.locator('#events button').allTextContents(), ['22:00:23 · Apnea ostruttiva', '22:01:27 · Ipopnea', '22:01:40 · Respiro periodico · 8 s']);
