@@ -3,6 +3,8 @@
 **Stato:** approvata
 **Sostituisce:** [0003](0003-server-su-cloudflare.md)
 
+**Aggiornamento del 29 dicembre 2026:** i report PDF e HTML (SG-38, SG-39) passano alla 2.1. La 2.0 si rilascia senza condivisione; il resto di questa decisione non cambia.
+
 ## Contesto
 
 La 2.0 prevedeva un server in UE per consultare e annotare da telefono e tablet e per condividere report con un link a scadenza (SG-33, 34, 35, 36, 40). Il 27 dicembre 2026, con la parte locale di SG-33 già scritta, il proprietario ha detto che condividere un report può succedere, mentre telefono e tablet li esclude. L'unico utente è il proprietario.
