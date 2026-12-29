@@ -118,7 +118,8 @@ both('il logger senza ora_mac chiede l\'inizio; la scelta del segnale resta tra 
   await page.locator('#span button[value="120"]').click();
   await settle(page);
   assert.match(await hover(page, label, 0.5), /^22:0\d:\d\d,\d{3} · 1\.?0\d\d mV$|^22:0\d:\d\d · 1\.?0\d\d mV$/);
-  await page.locator(`#signals input[value="${label}"]`).uncheck();
+  await page.locator(`.signal[data-signal="${label}"] .handle button`).click();
+  await page.locator(`.signal[data-signal="${label}"] .curve-menu button`, {hasText: 'Togli'}).click();
   await openNight(page, '2026-12-21');
   await openNight(page);
   assert.equal((await signals(page)).includes(label), false);

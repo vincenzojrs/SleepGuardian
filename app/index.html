@@ -159,10 +159,6 @@
         </div>
       </div>
       <p>Trascina su un grafico per ingrandire, con Maiusc per spostarti. Esc torna alla notte intera.</p>
-      <details class="ap-scheda" open>
-        <summary class="ap-sezione">Segnali</summary>
-        <fieldset id="signals"></fieldset>
-      </details>
       <div class="ap-scheda" id="plots">
         <section class="group" id="group-respiro">
           <div class="group-head"><h3><button type="button" class="group-toggle" aria-expanded="true" aria-controls="curves-respiro">Respiro</button></h3><span class="group-note"></span></div>
@@ -177,6 +173,10 @@
           <div class="group-body" id="curves-sensori"></div>
         </section>
       </div>
+      <div class="bar">
+        <button class="ap-btn" id="curve-add" type="button" popovertarget="curve-menu">Aggiungi una curva</button>
+      </div>
+      <div id="curve-menu" class="ap-menu curve-menu" popover></div>
     </div>
     <details class="ap-scheda" id="night-glasgow" open hidden>
       <summary class="ap-sezione">Glasgow</summary>

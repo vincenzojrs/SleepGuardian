@@ -7,7 +7,7 @@ import {createEventList} from './event-list.js';
 import {createStrip} from './strip.js';
 import {number,duration,clock,dateTitle,dateLong,datePrep,unitName,glasgowText,shiftText,sensorName,nightSummary,NAMES} from './format.js';
 import {createEventSymbol} from './symbols.js';
-import {iconSvg,createSelector} from './ui.js';
+import {iconSvg,createSelector,beside} from './ui.js';
 import {offsetText,clockText,milliseconds} from './alignment.js';
 import {settingRows,rawRows} from './settings.js';
 import {COMPONENTS} from '../engine/glasgow.js';
@@ -27,6 +27,7 @@ const SENSOR_EVENTS={marcatore:'Marcatore',wifi_spento:'Wi-Fi spento'};
 const eventOf=({type})=>Object.hasOwn(SENSOR_EVENTS,type)?SENSOR_EVENTS[type]:type;
 const item=text=>{const li=document.createElement('li');li.append(text);return li;};
 export const row=(tag,values)=>{const tr=document.createElement('tr');tr.append(...values.map(v=>{const cell=document.createElement(tag);cell.textContent=v;return cell;}));return tr;};
+const GROUP_NAMES={respiro:'Respiro',cuore:'Cuore',sensori:'Sensori'};
 function button(text,label,onclick){const b=document.createElement('button');b.type='button';b.className='ap-btn';b.textContent=text;if(label)b.ariaLabel=label;b.onclick=onclick;return b;}
 
 function saved(){
@@ -70,6 +71,7 @@ export function createNight({archive,onClose,glasgow,onHide,onExclude,onAlign}){
  let keys=[],key=null,night=null,view=null,history=[],opening=new AbortController(),drawing=new AbortController(),cursor=null,answered=null,asking=false,figured,turn=0,dragged=null,width=0,marks=[];
  // I gruppi chiusi: la scelta vale finché la pagina è aperta.
  const closed=new Set();
+ let menus=0;
  // Un istante si guarda nei due minuti attorno, come un evento.
  const goNote=(start,end)=>{if(view)end>start?go(start,end-start):go(start-60000,120000);};
  const strip=createStrip({root:$('strip'),go:goNote});
@@ -168,7 +170,7 @@ export function createNight({archive,onClose,glasgow,onHide,onExclude,onAlign}){
   $('night-notes').hidden=$('note-add').hidden=false;notes.open(night);
   if(night.channels.length){
    $('night-body').hidden=false;
-   meet();choices();arrange();strip.show(night);
+   meet();arrange();strip.show(night);
    (keep?go(keep.start,keep.end-keep.start,false):go(night.origin,night.end-night.origin,false)).then(()=>{settings(signal);breaths(signal);});
   }else settings(signal);
  }
@@ -286,15 +288,26 @@ export function createNight({archive,onClose,glasgow,onHide,onExclude,onAlign}){
   $('raw-settings').hidden=false;
  }
 
- function choices(){
-  $('signals').replaceChildren(...labels().map(name=>{
-   const label=document.createElement('label'),input=document.createElement('input');
-   label.className='ap-casella';
-   input.type='checkbox';input.value=name;input.checked=shown.has(name);
-   input.onchange=()=>{shown[input.checked?'add':'delete'](name);save();arrange();draw();};
-   label.append(input,nameOf(name));
-   return label;
+ // Mette o toglie una curva.
+ function toggle(name,on){
+  shown[on?'add':'delete'](name);
+  if(on)closed.delete(groupOf(name));
+  save();arrange();draw();
+ }
+ // "Aggiungi una curva": quelle spente, gruppo per gruppo.
+ function offer(){
+  const off=labels().filter(name=>!shown.has(name)),menu=$('curve-menu');
+  menu.replaceChildren(...GROUPS.flatMap(group=>{
+   const names=off.filter(name=>groupOf(name)===group);
+   if(!names.length)return [];
+   const heading=document.createElement('small');heading.textContent=GROUP_NAMES[group];
+   return [heading,...names.map(name=>{
+    const item=button(nameOf(name),'',()=>{menu.hidePopover();toggle(name,true);card(name).actions.focus();});
+    item.className='';item.value=name;item.removeAttribute('aria-label');
+    return item;
+   })];
   }));
+  $('curve-add').disabled=!off.length;
  }
  // source prende il posto di target. Restano al loro posto anche i segnali che questa notte non ha.
  function move(source,target){
@@ -303,7 +316,7 @@ export function createNight({archive,onClose,glasgow,onHide,onExclude,onAlign}){
   all.splice(all.indexOf(source),1);all.splice(to,0,source);order.splice(0,Infinity,...all);
   save();arrange();
  }
- // I due CSV di un grafico. L'esportazione finisce con la notte da cui è partita.
+ // I due CSV di un grafico: le voci per il menu e, sotto la curva, avanzamento ed esito. L'esportazione finisce con la notte da cui è partita.
  function exporter(name){
   const bar=document.createElement('p'),note=document.createElement('span');
   bar.className='export';note.role='status';
@@ -338,23 +351,33 @@ export function createNight({archive,onClose,glasgow,onHide,onExclude,onAlign}){
   const starters=[['CSV della finestra',false],['CSV del segnale intero',true]].map(([text,whole])=>button(text,`${text}: ${nameOf(name)}`,()=>run(whole)));
   const cancel=button('Annulla',`Annulla l'esportazione: ${nameOf(name)}`,()=>stop.abort());
   cancel.hidden=true;
-  bar.append(...starters,cancel,note);
-  return {bar,clear(){note.textContent='';}};
+  bar.append(cancel,note);
+  return {bar,starters,clear(){note.textContent='';}};
  }
  function card(name){
   if(cards.has(name))return cards.get(name);
   const element=document.createElement('section'),header=document.createElement('header'),title=document.createElement('h3'),handle=document.createElement('span');
   const handlers={onZoom:(from,to)=>go(from,to-from),onPan:start=>go(start,view.end-view.start,false),onCursor:time=>{cursor=time;follow();},onNote:time=>notes.add(time,time)},plot=name===GLASGOW?createGlasgowPlot({...handlers,choice,onChoice(){save();drawGlasgow();}}):createPlot(handlers);
-  const step=(icon,label,by)=>{const b=button('',`${label}: ${nameOf(name)}`,()=>{const list=visible().filter(l=>groupOf(l)===groupOf(name));move(name,list[list.indexOf(name)+by]);b.focus();});b.classList.add('ap-btn--icona');b.append(iconSvg(icon));return b;};
+  // La maniglia apre il menu e si trascina.
+  const actions=button('',`Azioni: ${nameOf(name)}`),menu=document.createElement('div'),csv=name===GLASGOW?null:exporter(name);
+  menu.className='ap-menu curve-menu';menu.popover='';menu.id=`curve-menu-${++menus}`;
+  actions.classList.add('ap-btn--icona');actions.append(iconSvg('grip'));actions.popoverTargetElement=menu;beside(actions,menu);
+  const step=(text,by)=>button(text,`${text}: ${nameOf(name)}`,()=>{const list=visible().filter(l=>groupOf(l)===groupOf(name));menu.hidePopover();move(name,list[list.indexOf(name)+by]);actions.focus();});
+  const up=step('Sposta su',-1),down=step('Sposta giù',1);
+  const remove=button('Togli',`Togli: ${nameOf(name)}`,()=>{menu.hidePopover();toggle(name,false);$('curve-add').focus();});
+  // La voce chiude il menu e poi esporta, nello stesso clic: "Salva con nome" lo richiede.
+  for(const starter of csv?.starters??[]){const run=starter.onclick;starter.onclick=()=>{menu.hidePopover();run();};}
+  menu.append(up,down,remove,...csv?.starters??[]);
+  for(const item of menu.children)item.className='';
   element.className='signal';element.dataset.signal=name;
-  handle.className='handle';handle.textContent='::';handle.ariaHidden='true';handle.title='Trascina per riordinare';handle.draggable=true;
+  handle.className='handle';handle.title='Trascina per riordinare';handle.draggable=true;handle.append(actions);
   handle.ondragstart=e=>{dragged=name;e.dataTransfer.setData('text/plain',name);e.dataTransfer.effectAllowed='move';};
   handle.ondragend=()=>{dragged=null;$('plots').querySelector('.target')?.classList.remove('target');};
   element.ondragover=e=>{if(dragged&&groupOf(dragged)===groupOf(name)){e.preventDefault();element.classList.add('target');}};
   element.ondragleave=e=>{if(!element.contains(e.relatedTarget))element.classList.remove('target');};
   element.ondrop=e=>{if(!dragged)return;e.preventDefault();element.classList.remove('target');move(dragged,name);};
-  header.append(handle,title,step('arrow-up','Sposta su',-1),step('arrow-down','Sposta giù',1));const csv=name===GLASGOW?null:exporter(name);element.append(header,plot.element,...csv?[csv.bar]:[]);
-  cards.set(name,{element,plot,title,csv});
+  header.append(handle,title);element.append(header,menu,plot.element,...csv?[csv.bar]:[]);
+  cards.set(name,{element,plot,title,csv,actions,up,down});
   return cards.get(name);
  }
  function arrange(){
@@ -378,8 +401,12 @@ export function createNight({archive,onClose,glasgow,onHide,onExclude,onAlign}){
     }
     return element;
    }));
+   const inGroup=of(list,group);
+   inGroup.forEach((name,i)=>{const {up,down}=card(name);up.disabled=!i;down.disabled=i===inGroup.length-1;});
   }
+  offer();
  }
+ beside($('curve-add'),$('curve-menu'));
  for(const group of GROUPS)$('group-'+group).querySelector('.group-toggle').onclick=()=>{closed[closed.has(group)?'delete':'add'](group);arrange();draw();};
 
  function go(start,span,remember=true){

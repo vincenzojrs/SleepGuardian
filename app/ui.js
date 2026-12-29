@@ -17,11 +17,21 @@ export function createSelector({label,options,value,onChange,id}){
  return box;
 }
 
-const ICONS={'arrow-up':'M9 15V3M4.5 7.5 9 3l4.5 4.5','arrow-down':'M9 3v12M4.5 10.5 9 15l4.5-4.5',
+const ICONS={grip:'M7 4.5h.1M11 4.5h.1M7 9h.1M11 9h.1M7 13.5h.1M11 13.5h.1',
  text:'M3 4h12v8H8l-3 3v-3H3zM6 7h6M6 9.5h4',audio:'M7 4.5a2 2 0 0 1 4 0V9a2 2 0 0 1-4 0zM4.5 8.5a4.5 4.5 0 0 0 9 0M9 13v2.5',image:'M3 4h12v10H3zM3 12l3.5-3.5 3 3L12 9l3 3M11.5 6.8h.1'};
 export function iconSvg(name){
  const make=tag=>document.createElementNS('http://www.w3.org/2000/svg',tag),svg=make('svg'),path=make('path');
  for(const [key,value] of Object.entries({width:18,height:18,viewBox:'0 0 18 18',fill:'none',stroke:'currentColor','stroke-width':1.7,'stroke-linecap':'round','stroke-linejoin':'round','aria-hidden':'true'}))svg.setAttribute(key,value);
  path.setAttribute('d',ICONS[name]);svg.append(path);
  return svg;
+}
+
+// Un menu (popover) si apre accanto al suo pulsante, senza uscire dalla finestra.
+export function beside(button,menu){
+ menu.addEventListener('toggle',e=>{
+  if(e.newState!=='open')return;
+  const from=button.getBoundingClientRect(),{offsetWidth:width,offsetHeight:height}=menu;
+  menu.style.left=Math.max(8,Math.min(innerWidth-width-8,from.left))+'px';
+  menu.style.top=(from.bottom+height>innerHeight?Math.max(8,from.top-height):from.bottom)+'px';
+ });
 }
