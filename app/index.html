@@ -88,8 +88,20 @@
   <section id="view-recap" class="view" aria-label="Recap">
   <div id="backup-reminder" class="warning ap-avviso" hidden><p role="status"></p><button class="ap-btn" type="button">Fai il backup ora</button></div>
   <section id="latest" aria-labelledby="latest-title" hidden>
-    <h2 id="latest-title" class="ap-sezione"></h2>
-    <dl></dl>
+    <h2 id="latest-title" class="ap-titolo"></h2>
+    <p id="latest-note"></p>
+    <div class="latest-head">
+      <div>
+        <h3 class="ap-sezione">Medie delle ultime 14 notti</h3>
+        <p id="latest-period" class="ap-nota"></p>
+      </div>
+      <button id="cards-choose" class="ap-btn ap-btn--icona" type="button" aria-label="Scegli le medie da mostrare" popovertarget="cards-menu"></button>
+    </div>
+    <div id="cards-menu" class="ap-menu" popover>
+      <fieldset class="cards-options"><legend>Medie da mostrare</legend></fieldset>
+      <button type="button" popovertarget="cards-menu" popovertargetaction="hide">Fatto</button>
+    </div>
+    <dl id="cards"></dl>
   </section>
   <details class="ap-scheda" id="trend" open hidden>
     <summary class="ap-sezione">Andamento</summary>

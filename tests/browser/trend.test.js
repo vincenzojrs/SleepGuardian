@@ -79,9 +79,17 @@ async function shown(page) {
   }
 }
 
-// Il riquadro delle ultime notti: il titolo, poi nome, numero e nota di ogni valore.
-const latest = page => page.locator('#latest').evaluate(box => [box.querySelector('h2').textContent,
-  ...[...box.querySelectorAll('dl > div')].map(div => [...div.children].map(e => e.textContent))]);
+// In cima al Recap: frase, riga sotto, periodo e una riga di testi per scheda.
+const latest = page => page.locator('#latest').evaluate(box => ({title: box.querySelector('h2').textContent,
+  note: box.querySelector('#latest-note').textContent, period: box.querySelector('#latest-period').textContent,
+  cards: [...box.querySelectorAll('#cards > div')].map(div => [...div.children].map(e => e.textContent))}));
+// Accende schede spente.
+const showCards = async (page, ...names) => {
+  await page.locator('#cards-choose').click();
+  for (const name of names) await page.locator('#cards-menu').getByLabel(name).check();
+  await page.keyboard.press('Escape');
+};
+const cardOf = async (page, name) => (await latest(page)).cards.find(card => card[0] === name);
 
 const YEARS = Array.from({length: 1825}, (_, i) => night(keyOf(1824 - i), 4 + i % 5,
   {events: {apnea: i % 3, hypopnea: 1}, channels: {'Press.2s': channel(6 + i % 4, 'cmH2O'), 'Leak.2s': channel(i % 7, 'L/min')}}));
@@ -200,32 +208,62 @@ test('i filtri della v1 cambiano notti e valori', async () => {
   });
 });
 
-test('il riquadro riassume le ultime 7 notti in archivio, qualunque siano i filtri', async () => {
-  const flow = mean => ({'FlowLim.2s': channel(mean, 'index')});
-  // Dalla più recente. La nona e l'ottava restano fuori; tra la quinta e la quarta mancano giorni.
-  const nights = [night(keyOf(0), 4, {events: {apnea: 1, hypopnea: 3}}), night(keyOf(1), 4, {events: {apnea: 0, hypopnea: 0}}), night(keyOf(2), 6),
-    night(keyOf(3), 0, {events: {apnea: 5, hypopnea: 5}, channels: flow(0.3)}), night(keyOf(10), 2, {events: {apnea: 6, hypopnea: 0}}),
-    night(keyOf(11), 8, {events: {apnea: 4, hypopnea: 4}, channels: flow(0.1)}), night(keyOf(12), 0.5),
-    night(keyOf(13), 100, {events: {apnea: 900, hypopnea: 0}, channels: flow(9)}), night(keyOf(14), 100)];
-  await withCatalog(nights, async page => {
-    const expected = ['Ultime 7 notti in archivio, dall\'8 dicembre 2026 al 20 dicembre 2026',
-      ['Apnee e ipopnee per ora d\'uso', '1', 'su 4 notti di 7. Non è un AHI clinico.'],
-      ['Limitazione di flusso media', '0,2', 'su 2 notti di 7'],
-      ['Uso medio', '3 h 30', 'su 7 notti di 7'],
-      ['Glasgow medio', '-', 'su 0 notti di 7. Indice sperimentale.'],
-      ['Notti in archivio', '9', 'escluse quelle tolte']];
+// 14 notti recenti con più eventi e perdite, precedute da 40 notti tranquille.
+const CHANGED = Array.from({length: 54}, (_, i) => {
+  const recent = i < 14;
+  return night(keyOf(i), 6, {events: {apnea: recent ? 12 : 6, hypopnea: 6},
+    channels: {'Press.2s': channel(9, 'cmH2O'), 'Leak.2s': channel(recent ? 9 : 5, 'L/min')}});
+});
+
+test('in cima al Recap: la frase, il periodo e le medie con il confronto, qualunque siano i filtri', async () => {
+  await withCatalog(CHANGED, async page => {
+    const expected = {title: "Nelle ultime 14 notti gli eventi sono passati da 2,0 a 3,0 l'ora",
+      note: 'Anche le perdite sono più alte del solito. Uso e pressione restano nel loro intervallo abituale.',
+      period: 'Dal 7 dicembre 2026 al 20 dicembre 2026. 54 notti in archivio, escluse quelle tolte.',
+      cards: [['Eventi per ora', '3,0', 'prima 2,0, più del solito', '14 notti con dati su 14. Non è un AHI clinico.'],
+        ['Perdite', '9,0 L/min', 'prima 5,0, più del solito', '14 notti con dati su 14'],
+        ['Uso', '6 h 00', 'prima 6 h 00, come al solito', '14 notti con dati su 14'],
+        ['Pressione', '9,0 cmH2O', 'prima 9,0, come al solito', '14 notti con dati su 14']]};
     assert.deepEqual(await latest(page), expected);
     await page.locator('#from').fill(keyOf(1));
     await page.locator('#hide-short').check();
     await settle(page);
     assert.deepEqual(await latest(page), expected);
     await page.setViewportSize({width: 390, height: 844});
-    assert.ok(await page.locator('#latest').evaluate(box => [box, ...box.querySelectorAll('*')].every(e => e.getBoundingClientRect().right <= 390)));
-  });
-  await withCatalog(nights.slice(0, 2), async page => {
-    assert.equal((await latest(page))[0], 'Ultime 2 notti in archivio, dal 19 dicembre 2026 al 20 dicembre 2026');
+    assert.ok(await page.locator('#latest').evaluate(box => [box, ...box.querySelectorAll('h2, p, dl *, button:not([popover] *)')].every(e => e.getBoundingClientRect().right <= 390)));
   });
   await withCatalog([], async page => assert.equal(await page.locator('#latest').isVisible(), false));
+});
+
+test('dall\'ingranaggio si scelgono le medie, anche da tastiera, e la scelta resta', async () => {
+  await withCatalog(CHANGED, async (page, context) => {
+    const names = async () => (await latest(page)).cards.map(card => card[0]);
+    const gear = page.getByRole('button', {name: 'Scegli le medie da mostrare'});
+    await gear.focus();
+    await page.keyboard.press('Enter');
+    const menu = page.locator('#cards-menu');
+    await menu.waitFor();
+    await menu.getByLabel('Glasgow').check();
+    await menu.getByLabel('Pressione').uncheck();
+    assert.deepEqual(await names(), ['Eventi per ora', 'Perdite', 'Uso', 'Glasgow']);
+    await page.keyboard.press('Escape');
+    assert.equal(await menu.isVisible(), false);
+    assert.equal(await page.evaluate(() => document.activeElement.id), 'cards-choose');
+    // La frase non dipende dalle schede.
+    assert.match((await latest(page)).title, /gli eventi sono passati/);
+    await openApp(page, ORIGIN);
+    assert.deepEqual(await names(), ['Eventi per ora', 'Perdite', 'Uso', 'Glasgow']);
+    // Almeno una resta.
+    await gear.click();
+    for (const name of ['Eventi per ora', 'Perdite', 'Uso']) await menu.getByLabel(name).uncheck();
+    assert.equal(await menu.getByLabel('Glasgow').isDisabled(), true);
+    await menu.getByRole('button', {name: 'Fatto'}).click();
+    assert.equal(await menu.isVisible(), false);
+    // Un valore salvato sconosciuto si ignora.
+    await page.evaluate(() => localStorage.setItem('sleep-guardian:recap', '{"cards":["altro"]}'));
+    await openApp(page, ORIGIN);
+    assert.deepEqual(await names(), ['Eventi per ora', 'Perdite', 'Uso', 'Pressione']);
+  });
 });
 
 test('le metriche scelte si ritrovano alla riapertura', async () => {
@@ -578,6 +616,8 @@ test('finché Glasgow si calcola lo dice, poi compare senza disegnare a vista ch
       await env.context.addInitScript(holdGlasgow);
       await env.context.addInitScript(() => { window.hold = true; });
       await openApp(page, env.origin);
+      await showCards(page, 'Glasgow');
+      await page.locator('#chart').evaluate(chart => chart.scrollIntoView({block: 'center'}));
       // Un flusso nuovo per la notte più recente: il risultato di prima non vale più.
       write(brp(20, 2));
       await page.locator('#folder').setInputFiles(card);
@@ -587,13 +627,13 @@ test('finché Glasgow si calcola lo dice, poi compare senza disegnare a vista ch
       await settle(page);
       const before_ = await draws(page);
       assert.match(await page.locator('#glasgow-status').textContent(), /mancano 1 notti/);
-      assert.deepEqual((await latest(page))[4], ['Glasgow medio', gi(brp(19)), 'su 1 notte di 2, 1 in calcolo. Indice sperimentale.']);
+      assert.deepEqual(await cardOf(page, 'Glasgow'), ['Glasgow', expected(brp(19)).overall.toLocaleString('it-IT', {useGrouping: 'always', minimumFractionDigits: 1, maximumFractionDigits: 2}), 'in calcolo', '1 notte con dati su 14. Indice sperimentale.']);
       await page.evaluate(() => window.held.splice(0).forEach(run => run()));
       await analyzed(page);
       await settle(page);
       assert.equal(await draws(page), before_);
       const mean = (expected(brp(19)).overall + expected(brp(20, 2)).overall) / 2;
-      assert.deepEqual((await latest(page))[4], ['Glasgow medio', mean.toLocaleString('it-IT', {useGrouping: 'always', maximumFractionDigits: 2}), 'su 2 notti di 2. Indice sperimentale.']);
+      assert.deepEqual(await cardOf(page, 'Glasgow'), ['Glasgow', mean.toLocaleString('it-IT', {useGrouping: 'always', minimumFractionDigits: 1, maximumFractionDigits: 2}), 'poche notti per il confronto', '2 notti con dati su 14. Indice sperimentale.']);
       await page.locator('#trend > summary').click();
       // Le barre si disegnano quando si vedono.
       await page.locator('#chart').scrollIntoViewIfNeeded();
@@ -620,12 +660,12 @@ test('con una scheda Philips la voce Glasgow non c\'è', async () => {
     assert.equal(await page.locator('#metrics input[value="glasgow"]').count(), 0);
     assert.equal(await page.locator('#glasgow-status').textContent(), '');
     assert.equal(page.workers().length, 0);
-    const [title, events, flow, usage, glasgow] = await latest(page);
-    assert.equal(title, 'Ultima notte in archivio, 1 gennaio 2024');
-    assert.match(events[2], /^su 1 notte di 1\./);
-    assert.deepEqual(flow.slice(1), ['-', 'su 0 notti di 1']);
-    assert.equal(usage[1], '0 h 02');
-    assert.deepEqual(glasgow.slice(1), ['-', 'su 0 notti di 1. Indice sperimentale.']);
+    await showCards(page, 'Limitazione di flusso', 'Glasgow');
+    assert.equal((await latest(page)).title, "Nelle ultime 14 notti gli eventi sono " + (await cardOf(page, 'Eventi per ora'))[1] + " l'ora");
+    assert.equal((await cardOf(page, 'Uso'))[1], '0 h 02');
+    assert.deepEqual((await cardOf(page, 'Limitazione di flusso')).slice(1), ['-', 'nessun dato', '0 notti con dati su 14']);
+    assert.deepEqual((await cardOf(page, 'Glasgow')).slice(1, 3), ['-', 'nessun dato']);
+    assert.ok(await cardOf(page, 'Perdite totali'));
   }, philipsCard());
 });
 
@@ -642,7 +682,8 @@ test('un originale del flusso perso si dice nella pagina e nella notte', async (
     await openApp(page, env.origin);
     await page.waitForFunction(() => /non calcolato/.test(document.getElementById('glasgow-status').textContent));
     assert.equal(await page.locator('#glasgow-status').textContent(), 'Glasgow non calcolato per 1 notti, originale non letto: 20 dicembre 2026.');
-    assert.deepEqual((await latest(page))[4], ['Glasgow medio', '-', 'su 0 notti di 1. Indice sperimentale.']);
+    await showCards(page, 'Glasgow');
+    assert.deepEqual(await cardOf(page, 'Glasgow'), ['Glasgow', '-', 'nessun dato', '0 notti con dati su 14. Indice sperimentale.']);
     assert.equal((await day(page, 'End'))[2], 'Glasgow: non disponibile');
     await page.locator('#open-night').click();
     await page.waitForFunction(() => document.getElementById('night-summary').textContent);

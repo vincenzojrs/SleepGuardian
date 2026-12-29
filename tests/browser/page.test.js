@@ -38,7 +38,7 @@ const spy = () => {
   window.Worker = class extends Original { constructor(...args) { super(...args); window.reads.workers++; } };
 };
 
-const latest = page => page.locator('#latest h2').textContent();
+const latest = page => page.locator('#latest-period').textContent();
 const go = (page, view) => page.locator(`nav a[href="#${view}"]`).click();
 const rows = page => page.locator('#nights tbody tr').evaluateAll(list => list.map(tr => [...tr.cells].map(c => c.textContent)));
 
@@ -131,7 +131,7 @@ for (const name of Object.keys(BACKENDS)) test(`${name}: escludere una notte dal
     };
     await page.goto(env.origin + '/app/');
     await pick();
-    const first = await rows(page), both = 'Ultime 2 notti in archivio, dal 19 dicembre 2026 al 20 dicembre 2026';
+    const first = await rows(page), both = 'Dal 7 dicembre 2026 al 20 dicembre 2026. 2 notti in archivio, escluse quelle tolte.';
     assert.equal(await latest(page), both);
     await go(page, 'impostazioni');
     assert.equal(await page.locator('#excluded').isVisible(), false);
@@ -147,7 +147,7 @@ for (const name of Object.keys(BACKENDS)) test(`${name}: escludere una notte dal
     await status(/Notte del 20 dicembre 2026 esclusa/);
     assert.equal(await page.locator('#night').isVisible(), false);
     assert.deepEqual(await rows(page), first.slice(1));
-    assert.equal(await latest(page), 'Ultima notte in archivio, 19 dicembre 2026');
+    assert.equal(await latest(page), 'Dal 6 dicembre 2026 al 19 dicembre 2026. 1 notte in archivio, escluse quelle tolte.');
     assert.equal(await page.locator('#excluded legend').textContent(), 'Notti escluse (1)');
     assert.equal(await page.evaluate(() => document.activeElement.textContent), 'Ripristina');
     // La notte si è chiusa anche nella sua vista.

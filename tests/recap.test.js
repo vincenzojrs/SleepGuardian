@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 'use strict';
-const {test} = require('node:test');
+const {test, before} = require('node:test');
 const assert = require('node:assert/strict');
 const {recap} = require('../engine/recap.js');
 
@@ -82,4 +82,55 @@ test('archivio vuoto', () => {
   assert.deepEqual([from, to, nights], [null, null, 0]);
   assert.deepEqual(Object.keys(metrics), ['events', 'leak', 'usage', 'pressure', 'flow', 'glasgow']);
   assert.ok(Object.values(metrics).every(m => m.value === null && m.nights === 0 && m.verdict === null));
+});
+
+let page;
+before(async () => { page = await import('../app/latest.js'); });
+
+// Una metrica come la dà recap(); le altre restano senza dati.
+const found = (value, verdict = null, prev = null, nights = 14) => ({value, nights, prev, usual: verdict && [0, 0], verdict, waiting: 0});
+const all = (values = {}) => ({events: found(null), leak: found(null), usage: found(null), pressure: found(null), flow: found(null), glasgow: found(null), ...values});
+const usual = {events: found(2, 'same', 2), leak: found(5.8, 'same', 5.8), usage: found(6.9, 'same', 6.9), pressure: found(9.8, 'same', 9.8)};
+const headline = values => page.headline(all(values));
+
+test('la frase apre con la prima metrica fuori dal solito, in ordine', () => {
+  assert.deepEqual(headline({...usual, events: found(3.7, 'more', 2), leak: found(9.3, 'more', 5.8)}), {
+    title: "Nelle ultime 14 notti gli eventi sono passati da 2,0 a 3,7 l'ora",
+    note: 'Anche le perdite sono più alte del solito. Uso e pressione restano nel loro intervallo abituale.'});
+  assert.deepEqual(headline({...usual, usage: found(4 + 1 / 6, 'less', 6), pressure: found(11, 'more', 9.8)}), {
+    title: "Nelle ultime 14 notti l'uso è passato da 6 h 00 a 4 h 10",
+    note: 'La pressione è più alta del solito. Eventi e perdite restano nel loro intervallo abituale.'});
+  assert.equal(headline({...usual, leak: found(9.3, 'more', 5.8)}).title, 'Nelle ultime 14 notti le perdite sono passate da 5,8 a 9,3 L/min');
+  assert.equal(headline({...usual, pressure: found(11, 'more', 9.8)}).title, 'Nelle ultime 14 notti la pressione è passata da 9,8 a 11,0 cmH2O');
+});
+
+test('senza un "prima" diverso la frase dice il valore e il giudizio', () => {
+  assert.equal(headline({...usual, events: found(3.7, 'more')}).title, "Nelle ultime 14 notti gli eventi sono 3,7 l'ora, più del solito");
+  assert.equal(headline({...usual, usage: found(4, 'less', 4.001)}).title, "Nelle ultime 14 notti l'uso è 4 h 00, meno del solito");
+});
+
+test('tutto nel solito', () => {
+  assert.deepEqual(headline(usual), {title: 'Nelle ultime 14 notti è tutto come al solito', note: 'Eventi, perdite, uso e pressione restano nel loro intervallo abituale.'});
+  assert.deepEqual(headline({...usual, pressure: found(null), usage: found(6, null, null, 3)}), {title: 'Nelle ultime 14 notti è tutto come al solito',
+    note: 'Eventi e perdite restano nel loro intervallo abituale. Per uso e pressione non ci sono abbastanza notti per il confronto.'});
+  assert.equal(headline({events: usual.events}).note, 'Gli eventi restano nel loro intervallo abituale. Per perdite, uso e pressione non ci sono abbastanza notti per il confronto.');
+});
+
+test('senza il solito la frase dice quante notti servono', () => {
+  assert.deepEqual(headline({events: found(3.7), leak: found(9)}), {title: "Nelle ultime 14 notti gli eventi sono 3,7 l'ora",
+    note: 'Per dire cosa è solito servono almeno 30 notti nei 90 giorni precedenti e 7 nelle ultime 14.'});
+  assert.equal(headline({usage: found(5)}).title, "Nelle ultime 14 notti l'uso è 5 h 00");
+  assert.deepEqual(headline({flow: found(1, 'more')}), {title: 'Medie delle ultime 14 notti', note: ''});
+});
+
+test('le schede: valore, unità, confronto e notti contate', () => {
+  const card = (key, value, philips) => page.card(key, value, philips);
+  assert.deepEqual(card('events', found(3.7, 'more', 2)), {name: 'Eventi per ora', value: '3,7', unit: '', compare: 'prima 2,0, più del solito', note: '14 notti con dati su 14. Non è un AHI clinico.'});
+  assert.deepEqual(card('leak', found(9, 'same', null, 1), true), {name: 'Perdite totali', value: '9,0', unit: 'L/min', compare: 'come al solito', note: '1 notte con dati su 14'});
+  assert.equal(card('usage', found(6.9, null, 6.9 + 1 / 60)).compare, 'prima 6 h 55, poche notti per il solito');
+  assert.equal(card('pressure', found(9.8)).compare, 'poche notti per il confronto');
+  assert.deepEqual(card('flow', found(0.02, 'less', 0.1)), {name: 'Limitazione di flusso', value: '0,02', unit: '', compare: 'prima 0,1, meno del solito', note: '14 notti con dati su 14'});
+  assert.equal(card('glasgow', {...found(1.5), waiting: 2}).compare, 'in calcolo');
+  assert.equal(card('glasgow', {...found(1.5), waiting: 2}).note, '14 notti con dati su 14. Indice sperimentale.');
+  assert.deepEqual([card('pressure', found(null, null, null, 0)).value, card('pressure', found(null, null, null, 0)).unit, card('pressure', found(null, null, null, 0)).compare], ['-', '', 'nessun dato']);
 });
