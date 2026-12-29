@@ -376,7 +376,8 @@ both('segnali scelti e riordinati si ritrovano alla riapertura', async (page, en
     assert.deepEqual(await signals(page), DEFAULTS, broken);
   }
   for (const signal of DEFAULTS) await page.locator(`#signals input[value="${signal}"]`).uncheck();
-  assert.equal(await text(page, 'plots'), 'Scegli almeno un segnale.');
+  assert.deepEqual(await signals(page), []);
+  assert.match(await page.locator('#group-respiro .group-note').textContent(), /^scheda SD, 0 curve di \d+$/);
 });
 
 test('un originale perso è nominato e il resto si vede', async () => {
@@ -1451,4 +1452,32 @@ for (const [what, events, presses, count, focus] of [
   for (let i = 0; i < presses; i++) { await page.keyboard.press('Enter'); await settle(page); }
   assert.equal(await text(page, 'event-count'), count);
   assert.equal(await page.evaluate(() => document.activeElement.id || document.activeElement.className), focus);
+}));
+
+test('le curve stanno in tre gruppi apribili; uno vuoto lo dice e propone come riempirlo', () => withNights('browser', async page => {
+  await openNight(page, '2026-12-20');
+  const head = name => page.locator(`#group-${name} .group-head`).innerText().then(t => t.replace(/\s+/g, ' ').trim());
+  assert.equal(await head('respiro'), 'Respiro scheda SD, 5 curve di 12');
+  assert.equal(await head('cuore'), 'Cuore nessun dato in questa notte Aggiungi dati Polar');
+  assert.equal(await head('sensori'), 'Sensori nessun dato in questa notte Aggiungi un sensore');
+  for (const name of ['Aggiungi dati Polar', 'Aggiungi un sensore']) {
+    const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.getByRole('button', {name}).click()]);
+    assert.ok(chooser);
+  }
+  // Un gruppo chiuso non mostra curve e non le chiede.
+  const toggle = page.locator('#group-respiro .group-toggle');
+  assert.equal(await toggle.getAttribute('aria-expanded'), 'true');
+  await toggle.press('Enter');
+  assert.equal(await toggle.getAttribute('aria-expanded'), 'false');
+  await settle(page);
+  assert.deepEqual(await signals(page), []);
+  const asked = () => page.evaluate(() => window.posted.filter(m => m.method === 'getSignalWindow').length);
+  const before = await asked();
+  await page.locator('#span button[value="600"]').click();
+  await settle(page);
+  assert.equal(await asked(), before);
+  await toggle.press('Enter');
+  await settle(page);
+  assert.deepEqual(await signals(page), DEFAULTS);
+  assert.ok(await curve(page, 'Press.2s', 0.5));
 }));

@@ -163,7 +163,20 @@
         <summary class="ap-sezione">Segnali</summary>
         <fieldset id="signals"></fieldset>
       </details>
-      <div class="ap-scheda" id="plots"></div>
+      <div class="ap-scheda" id="plots">
+        <section class="group" id="group-respiro">
+          <div class="group-head"><h3><button type="button" class="group-toggle" aria-expanded="true" aria-controls="curves-respiro">Respiro</button></h3><span class="group-note"></span></div>
+          <div class="group-body" id="curves-respiro"></div>
+        </section>
+        <section class="group" id="group-cuore">
+          <div class="group-head"><h3><button type="button" class="group-toggle" aria-expanded="true" aria-controls="curves-cuore">Cuore</button></h3><span class="group-note"></span><button class="ap-btn" type="button" data-file="polar-files">Aggiungi dati Polar</button></div>
+          <div class="group-body" id="curves-cuore"></div>
+        </section>
+        <section class="group" id="group-sensori">
+          <div class="group-head"><h3><button type="button" class="group-toggle" aria-expanded="true" aria-controls="curves-sensori">Sensori</button></h3><span class="group-note"></span><button class="ap-btn" type="button" data-file="sensor-files">Aggiungi un sensore</button></div>
+          <div class="group-body" id="curves-sensori"></div>
+        </section>
+      </div>
     </div>
     <details class="ap-scheda" id="night-glasgow" open hidden>
       <summary class="ap-sezione">Glasgow</summary>
