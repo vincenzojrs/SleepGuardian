@@ -193,7 +193,8 @@ export function createTrend({onOpen,glasgow}){
    $('trend').hidden=!nights.length;define();
    if($('exclude-zeros').checked&&!await reread())return;
    render();
-   await readNotes();
+   // Senza aspettarle: allungherebbero l'import, e la notte che si rilegge perderebbe il fuoco.
+   readNotes();
   },
   notes:()=>archive&&readNotes(),
   stop,resume:refresh,
