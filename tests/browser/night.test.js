@@ -1440,3 +1440,15 @@ for (const [what, events, label] of [['un tipo che si chiama come una proprietà
   assert.equal(await page.locator('#strip .strip-label').nth(2).textContent(), label);
   if (!events.length) assert.equal(await page.locator('#strip .strip-text').textContent(), 'Nessun evento registrato.');
 }));
+
+const at = (seconds, text = 'Hypopnea') => ({time: START + seconds * 1000, text});
+for (const [what, events, presses, count, focus] of [
+  ['eventi pari in fondo, Invio arriva all\'ultimo', [at(600), at(900), at(900, 'RERA')], 3, 'Evento 3 di 3', 'event-previous'],
+  ['un solo evento, il fuoco va sulla sua riga', [at(600)], 1, 'Evento 1 di 1', 'event-row']]) test(`tastiera: con ${what}`, () => withNights('browser', async page => {
+  await withEvents(page, events);
+  await openNight(page, '2026-12-20');
+  await page.locator('#event-next').focus();
+  for (let i = 0; i < presses; i++) { await page.keyboard.press('Enter'); await settle(page); }
+  assert.equal(await text(page, 'event-count'), count);
+  assert.equal(await page.evaluate(() => document.activeElement.id || document.activeElement.className), focus);
+}));
