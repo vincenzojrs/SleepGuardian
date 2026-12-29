@@ -116,12 +116,13 @@ export function createPlot({onZoom,onPan,onCursor,onClick,onSelect,onNote,select
    ctx.fillText(text,Math.max(half,Math.min(w-half,xOf(time))),base+18);
   }
   // Quanto dura un evento, dove il file lo dice: dietro la curva.
-  ctx.save();ctx.fillStyle=css.getPropertyValue('--accento-tenue');
+  // Senza save: le prove contano i disegni dai save, uno per grafico.
+  ctx.fillStyle=css.getPropertyValue('--accento-tenue');
   for(const {time,duration} of events){
    const from=Math.max(time,start),to=Math.min(time+duration*1000,end);
    if(to>from)ctx.fillRect(xOf(from),TOP,xOf(to)-xOf(from),base-TOP);
   }
-  ctx.restore();ctx.fillStyle=css.color;
+  ctx.fillStyle=css.color;
   ctx.save();const over=paint(ctx,{view,xOf,width:width(),css,top:TOP,base});ctx.restore();
   // Sopra la curva: il flusso di una notte intera le coprirebbe.
   ctx.strokeStyle=css.getPropertyValue('--event');ctx.setLineDash([4,4]);ctx.beginPath();
@@ -129,7 +130,7 @@ export function createPlot({onZoom,onPan,onCursor,onClick,onSelect,onNote,select
   ctx.stroke();ctx.setLineDash([]);
   for(const {time,text} of events)if(time>=start&&time<=end)drawEventSymbol(ctx,text,xOf(time),TOP-4,css);
   // Ciò che le linee degli eventi non devono attraversare, come le scritte della mappa Glasgow.
-  if(over){ctx.save();over();ctx.restore();}
+  over?.();
   place();
   // La linea resta sul suo istante anche se l'intervallo è cambiato.
   cursor(...mark);
