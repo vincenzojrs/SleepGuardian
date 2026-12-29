@@ -2057,3 +2057,52 @@ test('la durata di un evento è ombreggiata sulle curve', () => withNights('brow
   assert.ok(await shaded(900 / 12600) > 10);
   assert.equal(await shaded(300 / 12600), 0);
 }));
+
+// La fascia con un'annotazione alle 22:02 e rumore dalle 22:05 per 30 secondi.
+async function attachAnnotated(page, {session = {}, rows = true} = {}) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sg-polar-'));
+  const files = band.map(f => ({name: path.basename(f.path), data: f.data}));
+  const meta = files.find(f => f.name === 'session.json'), read = JSON.parse(meta.data);
+  meta.data = JSON.stringify({...read, ...session});
+  const ns = s => String(BigInt(read.start_unix_ns) + BigInt(s) * 1000000000n);
+  if (rows) files.push({name: 'annotations.csv', data: ['start_unix_ns,type,end_unix_ns,value,quality,segment',
+    `${ns(120)},manual,,"alzato",manual,1`, `${ns(300)},noise,${ns(330)},"",automatic,1`, ''].join('\n')});
+  for (const f of files) fs.writeFileSync(path.join(dir, f.name), f.data);
+  try {
+    await page.locator('#polar-files').setInputFiles(files.map(f => path.join(dir, f.name)));
+    await page.locator('#polar-confirm:enabled').click();
+    await linked(page);
+  } finally { fs.rmSync(dir, {recursive: true, force: true}); }
+}
+const marked = async (page, signal, fraction) => (await Promise.all([-2, -1, 0, 1, 2].map(px => curve(page, signal, fraction + px / 1100, '--event')))).some(Boolean);
+
+test('annotazioni di PolarPAP: elenco e segni sulle sole curve Polar', async () => {
+  await withNights('browser', async page => {
+    await attachAnnotated(page);
+    await openNight(page, '2026-12-20');
+    const rows = page.locator('#annotation-list button');
+    assert.deepEqual((await rows.allTextContents()).map(t => t.replace(/\s+/g, ' ').trim()), ['Annotazione · alzato 22:02:00', 'Rumore (automatico) 22:05:00 30 s']);
+    // Da tastiera: i due minuti attorno.
+    await rows.first().press('Enter');
+    await settle(page);
+    assert.equal(await text(page, 'range'), 'Dalle 22:01:00 alle 22:03:00');
+    assert.ok(await marked(page, 'polar:hr', 0.5));
+    assert.ok(!await marked(page, 'Flow.40ms', 0.5));
+    const tip = async () => { await hover(page, 'polar:hr', 0.5); return page.locator('.signal[data-signal="polar:hr"] .plot').textContent(); };
+    assert.match(await tip(), /22:02:00 · Annotazione/);
+    // Il rumore non ha la linea di un evento.
+    await rows.last().click();
+    await settle(page);
+    assert.equal(await text(page, 'range'), 'Dalle 22:04:00 alle 22:06:00');
+    assert.ok(!await marked(page, 'polar:hr', 0.5));
+    assert.match(await tip(), /Rumore \(automatico\) · 30 s/);
+  });
+});
+
+test('senza annotazioni la scheda Eventi resta come prima', async () => {
+  await withNights('browser', async page => {
+    await attachAnnotated(page, {rows: false});
+    await openNight(page, '2026-12-20');
+    assert.equal(await page.locator('#annotations').isVisible(), false);
+  });
+});

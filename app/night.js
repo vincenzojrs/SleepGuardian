@@ -5,7 +5,7 @@ import {createGlasgowPlot,chosen} from './glasgow-plot.js';
 import {createNotes} from './notes.js';
 import {createEventList} from './event-list.js';
 import {createStrip} from './strip.js';
-import {number,duration,clock,timeSpan,dateTitle,dateLong,datePrep,unitName,glasgowText,shiftText,sensorName,eventTip,nightSummary,NAMES} from './format.js';
+import {number,duration,clock,timeSpan,dateTitle,dateLong,datePrep,unitName,glasgowText,shiftText,sensorName,eventTip,annotationName,nightSummary,NAMES} from './format.js';
 import {createEventSymbol} from './symbols.js';
 import {iconSvg,createSelector,beside} from './ui.js';
 import {offsetText,clockText,milliseconds} from './alignment.js';
@@ -177,7 +177,7 @@ export function createNight({archive,onClose,glasgow,onHide,onExclude,onAlign}){
   if(!same){notes.close();$('night-notes').hidden=true;}
   for(const {plot,csv,block} of cards.values()){block(null);plot.clear();csv?.clear();}
   $('night-body').hidden=true;$('curve-legend').replaceChildren();$('night-summary').textContent='';$('night-problems').replaceChildren();
-  $('night-stats').hidden=true;$('stats-empty').hidden=true;eventList.clear();strip.clear();$('night-glasgow').hidden=true;$('night-polar').hidden=true;$('night-sensors').hidden=true;clearSettings('');
+  $('night-stats').hidden=true;$('stats-empty').hidden=true;eventList.clear();strip.clear();$('night-glasgow').hidden=true;$('night-polar').hidden=true;$('night-sensors').hidden=true;$('annotations').hidden=true;clearSettings('');
  }
  async function open(wanted,focus=true,keep=null){
   const same=wanted===key;
@@ -194,6 +194,7 @@ export function createNight({archive,onClose,glasgow,onHide,onExclude,onAlign}){
   figures();
   band();
   sensors();
+  annotations();
   eventList.show(night.events,night.partialEvents);
   $('night-notes').hidden=$('note-add').hidden=false;notes.open(night);
   if(labels().length&&night.origin!==null){
@@ -252,7 +253,21 @@ export function createNight({archive,onClose,glasgow,onHide,onExclude,onAlign}){
  // Il simbolo del tipo davanti al testo; le pause non ne hanno.
  function marked(element,type){if(type!==undefined)element.prepend(createEventSymbol(type));return element;}
  // Gli eventi del ventilatore stanno su tutti i grafici, quelli di un sensore solo sui suoi.
- const marksOf=name=>night.sensors.filter(r=>r.channels.some(c=>name===`sensor:${c.unit}:${c.name}`)).flatMap(r=>r.events);
+ const marksOf=name=>name.startsWith('polar:')?annotationsOf():night.sensors.filter(r=>r.channels.some(c=>name===`sensor:${c.unit}:${c.name}`)).flatMap(r=>r.events);
+ // Quelle di PolarPAP stanno su tutte le curve Polar, nella forma degli eventi. noise: segnato da solo, senza linea.
+ const annotationsOf=()=>night.polar.flatMap(r=>r.events??[]).sort((a,b)=>a.time-b.time)
+  .map(({time,end,type,note})=>({time,text:annotationName(type),note,noise:type==='noise',...(end!==undefined&&{duration:(end-time)/1000})}));
+ function annotations(){
+  const list=annotationsOf();
+  $('annotations').hidden=!list.length;
+  $('annotation-list').replaceChildren(...list.map(({time,text,note,duration})=>{
+   const span=(className,content)=>Object.assign(document.createElement('span'),{className,textContent:content});
+   const b=button('','',()=>go(time-60000,120000));
+   b.removeAttribute('aria-label');b.className='event-row';
+   b.replaceChildren(createEventSymbol(text),span('event-name',note?`${text} · ${note}`:text),' ',span('event-time',clock(time)),' ',span('event-duration',duration?`${number(duration)} s`:''));
+   return item(b);
+  }));
+ }
  // Dal catalogo: la notte intera, qualunque sia lo zoom.
  function stats(){
   const list=Object.entries(night.stats),values=c=>$('stats-zeros').checked&&c.withoutZeros!==undefined?c.withoutZeros:c.all;

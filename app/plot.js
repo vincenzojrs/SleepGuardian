@@ -126,8 +126,15 @@ export function createPlot({onZoom,onPan,onCursor,onClick,onSelect,onNote,select
   ctx.save();const over=paint(ctx,{view,xOf,width:width(),css,top:TOP,base});ctx.restore();
   // Sopra la curva: il flusso di una notte intera le coprirebbe.
   ctx.strokeStyle=css.getPropertyValue('--event');ctx.setLineDash([4,4]);ctx.beginPath();
-  for(const {time} of events)if(time>=start&&time<=end){ctx.moveTo(xOf(time),TOP);ctx.lineTo(xOf(time),base);}
+  for(const {time,noise} of events)if(!noise&&time>=start&&time<=end){ctx.moveTo(xOf(time),TOP);ctx.lineTo(xOf(time),base);}
   ctx.stroke();ctx.setLineDash([]);
+  // Il rumore segnato da solo: una riga punteggiata alla base, non la linea di una scelta fatta a mano.
+  ctx.strokeStyle=css.color;ctx.lineWidth=2;ctx.setLineDash([2,3]);ctx.beginPath();
+  for(const {time,duration,noise} of events){
+   const from=Math.max(time,start),to=Math.min(time+(duration??0)*1000,end);
+   if(noise&&to>from){ctx.moveTo(xOf(from),base-2);ctx.lineTo(xOf(to),base-2);}
+  }
+  ctx.stroke();ctx.setLineDash([]);ctx.lineWidth=1;
   for(const {time,text} of events)if(time>=start&&time<=end)drawEventSymbol(ctx,text,xOf(time),TOP-4,css);
   // Ciò che le linee degli eventi non devono attraversare, come le scritte della mappa Glasgow.
   over?.();
