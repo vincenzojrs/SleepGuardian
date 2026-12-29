@@ -1094,9 +1094,8 @@ both('la fascia si collega dalla pagina, si vede nella notte e si nasconde', asy
     return Array.from(c.getContext('2d').getImageData(x, 0, 1, c.height - 30 * devicePixelRatio).data);
   }, fraction);
   assert.notDeepEqual(await column(0.02), await column(0.5));
-  // Appena prima dell'avviso scritto nel grafico, che è grigio come la curva.
-  assert.equal(await curve(page, 'polar:ecg', 0.005), null);
-  assert.match((await hover(page, 'polar:hr', 0.02))['polar:ecg'], /ingrandisci per leggere$/);
+  assert.ok(await box(page, 'polar:ecg').isVisible());
+  assert.equal((await hover(page, 'polar:hr', 0.02))['polar:ecg'], null);
   await page.locator('#span button[value="120"]').click();
   await settle(page);
   assert.ok(await curve(page, 'polar:ecg', 0.5));
@@ -1134,13 +1133,13 @@ test('un originale della fascia perso si dice nel suo grafico, gli altri restano
     await page.locator('#span button[value="120"]').click();
     await settle(page);
     assert.ok(await curve(page, 'Press.2s', 0.5));
-    // Lontano dall'avviso scritto a sinistra nel grafico, che è grigio come la curva.
-    assert.equal(await curve(page, 'polar:ecg', 0.8), null);
+    assert.match(await box(page, 'polar:ecg').innerText(), /^Il file originale di questa curva non si legge\. Il resto della notte è visibile\.\s+Dati Polar non letti\./);
+    assert.equal(await plot(page, 'polar:ecg').isVisible(), false);
     // Il cursore degli altri segnali funziona ancora.
     const shown = await hover(page, 'Press.2s', 0.5);
     assert.match(shown['Press.2s'], /IPAP 6 cmH2O/);
     assert.match(shown['polar:hr'], /60 bpm$/);
-    assert.match(shown['polar:ecg'], /nessun dato$/);
+    assert.equal(shown['polar:ecg'], null);
     assert.equal(await text(page, 'night-status'), '');
   });
 });
@@ -1521,4 +1520,65 @@ test('il menu di una curva: sposta, togli e CSV; "Aggiungi una curva" elenca que
   for (const signal of await offered(page)) await add(page, signal);
   assert.ok(await page.locator('#curve-add').isDisabled());
   assert.equal((await signals(page)).length, 12);
+}));
+
+// Quanti pixel di un colore, in sei colonne attorno a un punto del grafico: il retino, o la riga dei campioni esclusi.
+const ink = (page, signal, fraction, color) => plot(page, signal).evaluate((host, [fraction, color]) => {
+  const canvas = host.querySelector('canvas'), dpr = devicePixelRatio, x = Math.round((60 + fraction * (host.clientWidth - 72)) * dpr);
+  const probe = document.createElement('i');
+  probe.style.color = `var(${color})`;
+  host.append(probe);
+  const [r, g, b] = getComputedStyle(probe).color.match(/\d+/g).map(Number);
+  probe.remove();
+  const {data} = canvas.getContext('2d').getImageData(x, 10 * dpr, 6, canvas.height - 40 * dpr);
+  let count = 0;
+  for (let i = 0; i < data.length; i += 4) if (data[i + 3] && Math.abs(data[i] - r) + Math.abs(data[i + 1] - g) + Math.abs(data[i + 2] - b) < 24) count++;
+  return count;
+}, [fraction, color]);
+const box = (page, signal) => page.locator(`.signal[data-signal="${signal}"] .curve-state`);
+
+test('dove mancano i dati c\'è il retino; i campioni esclusi hanno la riga punteggiata', () => withNights('portatile', async (page, env) => {
+  await page.evaluate(async ([module, files]) => {
+    const archive = await (await import(module)).openArchive();
+    await archive.importSensor(files.map(({path, data}) => new File([Uint8Array.from(atob(data), c => c.charCodeAt(0))], path)), {night: '2026-12-20'});
+    archive.close();
+  }, [env.module, encode(writeRegular({start: START, seconds: 2100, range: [0, 900]}))]);
+  await openApp(page, env);
+  await openNight(page, '2026-12-20');
+  const sensor = 'sensor:mV:EMG massetere';
+  // Il vuoto del flusso tra le 23:00 e le 23:15.
+  assert.ok(await ink(page, 'Flow.40ms', 4000 / 12600, '--empty') > 20);
+  assert.ok(await ink(page, 'Flow.40ms', 0.1, '--empty') < 5);
+  // Il sensore va dalle 23:00 alle 23:35: prima è tutto retino, dentro c'è la riga degli esclusi.
+  assert.ok(await ink(page, sensor, 0.1, '--empty') > 20);
+  assert.ok(await ink(page, sensor, 0.35, '--testo-secondario') > 0);
+  assert.equal(await ink(page, 'Press.2s', 0.35, '--testo-secondario'), 0);
+}));
+
+test('un segnale senza più il suo originale resta in elenco e lo dice; gli altri si leggono', () => withNights('portatile', async (page, env) => {
+  const {DatabaseSync} = require('node:sqlite');
+  const db = new DatabaseSync(path.join(env.server.dir, 'archive.sqlite'), {readOnly: true, timeout: 5000});
+  for (const {sha256} of db.prepare("SELECT sha256 FROM sources WHERE path LIKE '%20261220%_BRP.EDF'").all()) fs.rmSync(path.join(env.server.dir, 'sources', sha256));
+  db.close();
+  await openNight(page, '2026-12-20');
+  assert.ok((await signals(page)).includes('Flow.40ms'));
+  assert.equal(await box(page, 'Flow.40ms').innerText(), 'Il file originale di questa curva non si legge. Il resto della notte è visibile.');
+  assert.equal(await plot(page, 'Flow.40ms').isVisible(), false);
+  assert.equal(await box(page, 'Press.2s').isVisible(), false);
+  assert.ok(await curve(page, 'Press.2s', 0.5));
+  assert.match((await hover(page, 'Press.2s', 0.5))['Press.2s'], /IPAP 8 cmH2O/);
+  assert.equal(await page.locator('.signal[data-signal="Flow.40ms"] .curve-menu button', {hasText: 'CSV della finestra'}).isDisabled(), true);
+}));
+
+test('oltre dieci minuti al posto dell\'ECG c\'è il pulsante che ci porta', () => withNights('browser', async (page, env) => {
+  await storeBand(page, env.module);
+  await openApp(page, env);
+  await openNight(page, '2026-12-20');
+  assert.match(await box(page, 'polar:ecg').innerText(), /^L'ECG si vede con una finestra di 10 minuti o meno\./);
+  assert.equal(await plot(page, 'polar:ecg').isVisible(), false);
+  await page.getByRole('button', {name: 'Passa a 10 minuti'}).click();
+  await settle(page);
+  assert.equal(await page.evaluate(() => document.querySelector('#span [aria-pressed="true"]').value), '600');
+  assert.equal(await box(page, 'polar:ecg').isVisible(), false);
+  assert.ok(await plot(page, 'polar:ecg').isVisible());
 }));

@@ -12,6 +12,36 @@ export function lower(times,t){
  return a;
 }
 
+// Gli intervalli della vista senza campioni e con campioni esclusi, per il disegno; larghi almeno un pixel (least, ms).
+function states(channel,parts,start,end,least){
+ const near=channel.near??NEAR[channel.polarType]??0,have=[],bad=[];
+ const add=(runs,from,to)=>{const last=runs.at(-1);if(last&&from>=last[0]&&from<=last[1]+least)last[1]=Math.max(last[1],to);else runs.push([from,to]);};
+ for(const {s,first,last} of parts){
+  const step=s.dt*1000,top=(s.bins?s.bins.length/4:s.values.length)-1;
+  for(let i=Math.max(0,first-1);i<=Math.min(top,last+1);i++){
+   if(s.bins){
+    const [low,high,from,to]=s.bins.subarray(4*i,4*i+4),at=s.start+i*step;
+    if(Number.isNaN(low))continue;
+    add(have,at,at+step);
+    if(Number.isNaN(from)||low<from||high>to)add(bad,at,at+step);
+    continue;
+   }
+   const v=s.values[i];if(!Number.isFinite(v))continue;
+   const at=s.times?s.times[i]:s.start+i*step;
+   if(s.ends)add(have,at,s.ends[i]);else if(s.times)add(have,at-near,at+near);else add(have,at,at+step);
+   if(s.quality?s.quality[i]!==0:!(channel.sensor&&excluded(v,s.range)))continue;
+   if(s.ends)add(bad,at,s.ends[i]);else if(s.times)add(bad,at-step/2,at+step/2);else add(bad,at,at+step);
+  }
+ }
+ const missing=[];let at=start;
+ for(const [from,to] of have.sort((a,b)=>a[0]-b[0])){
+  if(Math.min(from,end)-at>least)missing.push([at,Math.min(from,end)]);
+  at=Math.max(at,to);
+ }
+ if(end-at>least)missing.push([at,end]);
+ return {missing,excluded:bad.filter(([from,to])=>to>start&&from<end).map(([from,to])=>[Math.max(start,from),Math.min(end,Math.max(to,from+least))])};
+}
+
 // Più di 2 campioni per pixel: minimo e massimo di ogni colonna, NaN se vuota. Altrimenti i campioni, uno in più per lato.
 // lo e hi sono la scala dei soli valori nell'intervallo, null se non ce ne sono.
 // I tratti step (Philips, finestre HRV) durano quanto il loro intervallo: sempre valori, con quelli in corso ai bordi.
@@ -42,6 +72,7 @@ export function signalWindow(channel,start,end,pixels){
  let low=Infinity,high=-Infinity;
  const see=(v,excluded)=>{if(excluded){if(v<low)low=v;if(v>high)high=v;}else{if(v<lo)lo=v;if(v>hi)hi=v;}};
  const out=(s,i)=>channel.sensor&&(s.quality?s.quality[i]===0:excluded(s.values[i],s.range));
+ const spans=states(channel,parts,start,end,(end-start)/pixels);
  const scale=()=>lo<=hi?{lo,hi}:low<=high?{lo:low,hi:high}:{lo:null,hi:null};
 
  if(binned||!intervals&&count>2*pixels){
@@ -61,7 +92,7 @@ export function signalWindow(channel,start,end,pixels){
    put(column(s.times?s.times[i]:s.start+i*step),v,v);
    see(v,out(s,i));
   }
-  return {...scale(),extremes};
+  return {...scale(),...spans,extremes};
  }
 
  const segments=[];
@@ -82,7 +113,7 @@ export function signalWindow(channel,start,end,pixels){
   if(before?.dt===part.dt&&Math.abs(part.start-before.start-before.values.length*step)<=1)before.values=Float64Array.of(...before.values,...part.values);
   else segments.push(part);
  }
- return {...scale(),segments};
+ return {...scale(),...spans,segments};
 }
 
 // Il campione originale più vicino, o l'intervallo in corso, come nella v1. Fuori dai tratti registrati e sui valori assenti non c'è.
