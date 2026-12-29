@@ -8,6 +8,7 @@ import {buildNights,uncovered,unionIntervals} from '../engine/nights.js';
 import {episodes as count,displayUnit} from '../engine/stats.js';
 import {nightKeys,onlyDay,buildNight,summarizeNight,eventCounts} from '../engine/catalog.js';
 import {signalWindow,sampleAt} from '../engine/window.js';
+import {movingAverage} from '../engine/average.js';
 import {createCache} from './cache.js';
 import {createPolar,labelsOf,PREFIX} from './polar.js';
 import {createSensors,sensorLabels,SENSOR} from './sensors.js';
@@ -352,7 +353,11 @@ export function createArchive(backend){
  // Le colonne del grafico Glasgow in un intervallo.
  const getGlasgowBins=(key,start,end,width,signal)=>detail(key,signal,result=>({bins:heatBins(result,start,end,width)}));
  async function channelOf(key,label,start,end,signal,pixels){
-  if(label.startsWith('polar:'))return polar.channel(key,label,start,end,signal);
+  if(label.startsWith('polar:')){
+   // "polar:hr~60000" è la media mobile di 60 s: FC e RMSSD si leggono per tutta la notte, quindi vale anche ai bordi.
+   const [name,ms]=label.split('~'),found=await polar.channel(key,name,start,end,signal);
+   return ms?movingAverage(found,Number(ms)):found;
+  }
   if(label.startsWith('sensor:'))return sensors.channel(key,label,start,end,pixels,signal);
   const {channels}=await openNight(key,signal);
   return channels[label]??{segments:[]};

@@ -11,6 +11,7 @@ const {chromium} = require('playwright');
 const {encode, settle, BACKENDS} = require('./helpers.js');
 const {sampleNight, therapyFile, stamp} = require('../synthetic/sample-night.js');
 const {writeEDF} = require('../synthetic/edf.js');
+const {writePolar} = require('../synthetic/polar.js');
 const {writeRegular} = require('../synthetic/sensor.js');
 const {philipsCard, flow, events: philipsEvents, later, laterSummary} = require('../synthetic/philips-card.js');
 const {brp, expected} = require('../synthetic/flow.js');
@@ -33,6 +34,7 @@ const spy = () => {
     set onmessage(handler) {
       this.addEventListener('message', e => {
         const asked = window.posted.find(m => m.id && m.id === e.data.id);
+        if (asked && window.broken?.(asked)) e.data.error = 'lettura fallita';
         if (asked && window.hold?.(asked)) window.held.push(() => handler(e)); else handler(e);
       });
     }
@@ -1698,3 +1700,58 @@ test('senza orari e senza originali restano il riepilogo e la nota al mezzogiorn
   await page.locator('#note-add').click();
   assert.match(await page.locator('#note-start').inputValue(), /^2026-12-20T12:00/);
 }));
+
+// Quaranta minuti di fascia con il battito che alterna 50 e 70 e finestre RMSSD che alternano 20 e 50.
+const jumpy = writePolar({night: 0, start: Date.UTC(2026, 11, 20, 21), fragments: 8, fragmentSeconds: 300, timeZone: 'Europe/Rome',
+  hr: i => i % 2 ? 70 : 50, rmssd: f => f % 2 ? 50 : 20});
+
+both('la media mobile si sceglie dal menu di FC e RMSSD, e si ritrova alla riapertura', async (page, env) => {
+  await page.evaluate(async ([module, files]) => {
+    const archive = await (await import(module)).openArchive();
+    await archive.importPolar(files.map(({path, data}) => new File([Uint8Array.from(atob(data), c => c.charCodeAt(0))], path)), {zone: 'Europe/Rome', night: '2026-12-20'});
+    archive.close();
+  }, [env.module, encode(jumpy)]);
+  await openApp(page, env);
+  await openNight(page, '2026-12-20');
+  const choices = signal => page.locator(`.signal[data-signal="${signal}"] .curve-menu button[aria-pressed]`).allTextContents();
+  assert.deepEqual(await choices('polar:hr'), ['Nessuna', '1 minuto', '5 minuti']);
+  assert.deepEqual(await choices('polar:hrv'), ['Nessuna', '15 minuti', '25 minuti']);
+  for (const signal of ['polar:rr', 'polar:ecg', 'Press.2s']) assert.deepEqual(await choices(signal), [], signal);
+  assert.ok(!(await legend(page)).includes('Media mobile'));
+  // Il mezzo della scala da 50 a 70, dentro i 40 minuti registrati.
+  const middle = () => curve(page, 'polar:hr', 0.1, '--testo', 40);
+  assert.equal(await middle(), null);
+
+  await action(page, 'polar:hr', '1 minuto');
+  await action(page, 'polar:hrv', '15 minuti');
+  await settle(page);
+  near(await middle(), [80, 80], 'media sulla notte intera');
+  assert.ok((await legend(page)).includes('Media mobile'));
+  const check = async () => {
+    await page.locator('#span button[value="600"]').click();
+    await settle(page);
+    const shown = await hover(page, 'polar:hr', 0.5);
+    assert.match(shown['polar:hr'], /Frequenza cardiaca (50, media 59,8|70, media 60,2)$/);
+    assert.match(shown['polar:hrv'], /\(RMSSD, candidato\) (20, media 40|50, media 30)$/);
+    assert.match(shown['polar:rr'], /Intervalli R-R 1\.?000$/);
+  };
+  await check();
+
+  await openApp(page, env);
+  await openNight(page, '2026-12-20');
+  assert.equal(await page.locator('.signal[data-signal="polar:hr"] .curve-menu [aria-pressed="true"]').textContent(), '1 minuto');
+  await check();
+
+  // Se non si legge solo la media, il resto si disegna e la legenda non la nomina.
+  await page.evaluate(() => { window.broken = m => m.method === 'getSignalWindow' && m.args[1].includes('~'); });
+  await page.locator('#span button[value="120"]').click();
+  await settle(page);
+  assert.ok(await curve(page, 'polar:ecg', 0.5));
+  assert.ok(await curve(page, 'polar:hr', 0.5));
+  assert.ok(!(await legend(page)).includes('Media mobile'));
+  await page.evaluate(() => { window.broken = null; });
+
+  await action(page, 'polar:hr', 'Nessuna');
+  await settle(page);
+  assert.match((await hover(page, 'polar:hr', 0.5))['polar:hr'], /Frequenza cardiaca (50|70)$/);
+});

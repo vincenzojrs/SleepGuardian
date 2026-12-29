@@ -34,7 +34,7 @@ function veil(ctx,spans,{xOf,css,top,base}){
 }
 
 // Scala e curva di un segnale. Una scala sola per window e overlay, come li dà getSignalWindow.
-function curves(ctx,{view:{window,overlay},xOf,width,css,top,base}){
+function curves(ctx,{view:{window,overlay,average},xOf,width,css,top,base}){
  const space={xOf,width,css,top,base};
  const both=[window,overlay].filter(w=>w&&w.lo!==null);
  const lo=both.length?Math.min(...both.map(w=>w.lo)):null,hi=both.length?Math.max(...both.map(w=>w.hi)):null;
@@ -46,15 +46,15 @@ function curves(ctx,{view:{window,overlay},xOf,width,css,top,base}){
  hatch(ctx,window.missing??[],space);
  // La scala finisce sui valori tondi: un massimo o un minimo sul bordo non si taglia a metà.
  ctx.beginPath();ctx.rect(LEFT,top-2,width,base-top+4);ctx.clip();
- const curve=({extremes,segments},color)=>{
-  ctx.strokeStyle=ctx.fillStyle=css.getPropertyValue(color);
+ const curve=({extremes,segments},color,thick=1)=>{
+  ctx.strokeStyle=ctx.fillStyle=css.getPropertyValue(color);ctx.lineWidth=thick;
   if(extremes){
    const columns=extremes.length/2,step=width/columns;
    for(let i=0;i<columns;i++){
     let low=extremes[2*i],high=extremes[2*i+1];if(Number.isNaN(low))continue;
     // Due colonne vicine si toccano, come farebbe la linea tra i loro campioni.
     if(i&&!Number.isNaN(extremes[2*i-1])){low=Math.min(low,extremes[2*i-1]);high=Math.max(high,extremes[2*i-2]);}
-    ctx.fillRect(LEFT+i*step,y(high)-.5,step,y(low)-y(high)+1);
+    ctx.fillRect(LEFT+i*step,y(high)-thick/2,step,y(low)-y(high)+thick);
    }
   }else{
    ctx.beginPath();
@@ -80,8 +80,11 @@ function curves(ctx,{view:{window,overlay},xOf,width,css,top,base}){
    ctx.stroke();
   }
  };
- curve(window,'--curve');if(overlay)curve(overlay,'--epap');
+ // Con la media gli originali restano dietro, più chiari.
+ if(average)ctx.globalAlpha=.45;
+ curve(window,'--curve');ctx.globalAlpha=1;if(overlay)curve(overlay,'--epap');
  veil(ctx,window.excluded??[],space);
+ if(average)curve(average,'--testo',2);
 }
 
 // onZoom(da, a), onPan(inizio), onCursor(istante|null), onClick(istante), onSelect(da, a), onNote(istante). Tempi in ms.
