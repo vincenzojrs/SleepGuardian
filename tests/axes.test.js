@@ -13,6 +13,7 @@ test('niceScale copre l\'intervallo con tacche tonde', () => {
     [0.05, 0.27, [0, 0.1, 0.2, 0.3]],
     [0, 1825, [0, 500, 1000, 1500, 2000]],
     [5, 5, [4, 4.5, 5, 5.5, 6]],
+    [0, 0, [0, 0.25, 0.5, 0.75, 1]],
   ]) {
     const scale = axes.niceScale(lo, hi);
     assert.deepEqual(scale.ticks, ticks, `${lo}..${hi}`);
