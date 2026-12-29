@@ -265,7 +265,7 @@ test('le quattro viste si raggiungono da tastiera e la attiva ha aria-current', 
   assert.equal(await page.evaluate(() => document.activeElement.id), 'add');
   for (const input of ['polar-files', 'polar-folder', 'sensor-files', 'sensor-folder']) {
     await page.locator('#add').click();
-    const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.locator(`[data-file="${input}"]`).click()]);
+    const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.locator(`#add-menu [data-file="${input}"]`).click()]);
     assert.equal(await chooser.element().getAttribute('id'), input);
     assert.equal(await page.locator('#add-menu').isVisible(), false);
   }

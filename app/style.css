@@ -132,7 +132,7 @@ ul.ap-avviso { padding-left: 32px; }
 .group-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--spazio-2) var(--spazio-3); padding: var(--spazio-1) var(--spazio-3); border-radius: var(--raggio-scheda); background: var(--superficie-quieta); }
 .group-head .ap-btn { margin-left: auto; }
 .group-note { font-size: 14px; color: var(--testo-secondario); }
-.group-toggle { display: inline-flex; align-items: center; gap: var(--spazio-2); min-height: var(--spazio-8); padding: 0; border: 0; background: none; color: var(--testo); font: inherit; font-weight: 600; cursor: pointer; }
+.group-head .group-toggle { margin: 0; gap: var(--spazio-2); padding: 0; border: 0; background: none; font-weight: 600; }
 .group-toggle::before { content: ""; width: 0.45em; height: 0.45em; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(-45deg); }
 .group-toggle[aria-expanded="true"]::before { transform: rotate(45deg); }
 .group-body:empty { display: none; }
