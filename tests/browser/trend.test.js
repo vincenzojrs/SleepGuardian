@@ -429,7 +429,12 @@ test('un import azzera i risultati, anche a calcolo in corso', async () => {
       await only(page);
       await pick(page, 'flowLim');
       await counted(page);
+      await page.getByRole('button', {name: '30 notti'}).click();
+      await slide(page, 10);
+      const at = await period(page);
       await reimport(420);
+      // Il periodo passato che si guardava resta.
+      assert.equal(await period(page), at);
       assert.equal(await press(page, 'End'), `${dateLong(keyOf(0))} · ${EPISODES}3 episodi`);
       await page.evaluate(() => { document.getElementById('status').textContent = ''; });
       await threshold(page, '0.12');
@@ -543,7 +548,13 @@ test('il fuoco non si perde, il menu resta nella finestra, la barra dice la data
     await settle(page);
     await page.locator('#metrics-menu').evaluate(menu => { const more = document.createElement('div'); more.style.height = '400px'; menu.append(more); });
     await settle(page);
-    assert.ok(await page.locator('#metrics-menu').evaluate(menu => menu.getBoundingClientRect().bottom <= innerHeight));
+    const inside = () => page.locator('#metrics-menu').evaluate(menu => { const box = menu.getBoundingClientRect(); return box.top >= 0 && box.bottom <= innerHeight; });
+    assert.ok(await inside());
+    // Scorrendo a menu aperto il pulsante esce dalla finestra: il menu no.
+    await page.evaluate(() => scrollBy(0, 500));
+    await page.locator('#metrics-menu').evaluate(menu => { menu.lastElementChild.style.height = '10px'; });
+    await settle(page);
+    assert.ok(await inside());
   }, {viewport: {width: 1200, height: 700}});
 });
 

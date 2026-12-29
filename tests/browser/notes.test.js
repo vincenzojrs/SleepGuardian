@@ -723,14 +723,31 @@ both('la riga delle note non va e viene scorrendo, e se non si leggono il grafic
   await page.locator('nav a[href="#recap"]').click();
   await page.locator('#chart').evaluate(chart => chart.scrollIntoView({block: 'center'}));
   await page.waitForFunction(() => document.querySelector('.chart-note'));
-  const height = () => page.locator('#chart').evaluate(e => e.getBoundingClientRect().height);
-  const tall = await height();
-  // Un periodo senza note: la riga resta al suo posto.
-  await page.locator('#chart').evaluate(chart => chart.querySelectorAll('.chart-note').forEach(m => m.remove()));
-  assert.equal(await height(), tall);
+  // Quaranta giorni prima: una notte senza note, fuori dal periodo dell'altra.
+  await page.evaluate(async ([module, files]) => {
+    const archive = await (await import(module)).openArchive();
+    await archive.importSources(files.map(({path, data}) => ({path, file: new File([Uint8Array.from(atob(data), c => c.charCodeAt(0))], path.split('/').at(-1))})));
+    archive.close();
+  }, [env.module, encode([older()])]);
+  await page.reload();
+  await page.locator('#chart').evaluate(chart => chart.scrollIntoView({block: 'center'}));
+  await page.getByRole('button', {name: '30 notti'}).click();
+  await page.waitForFunction(() => document.querySelector('.chart-note'));
+  const below = () => page.locator('#overview').evaluate(e => e.offsetTop);
+  const top = await below();
+  await page.locator('#first-night').click();
+  await settle(page);
+  assert.equal(await page.locator('.chart-note').count(), 0);
+  assert.equal(await below(), top);
   if (env.name !== 'portatile') return;
   await page.route('**/api/annotations*', route => route.abort());
   await page.reload();
   await page.waitForFunction(() => /Note non lette/.test(document.getElementById('notes-status').textContent));
   assert.ok(await page.locator('.metric-chart').count() > 0);
 });
+
+// Una notte di quaranta giorni prima di quella campione.
+function older() {
+  const start = Date.UTC(2026, 10, 10, 22);
+  return {path: `DATALOG/20261110/${stamp(start)}_PLD.edf`, data: therapyFile('PLD', 0, start, 600)};
+}
