@@ -162,6 +162,7 @@ export function createCharts({host,onHover,onSelect,onMove,onOrder}){
    if(selected!==null&&!days.some(day=>day.key===selected&&day.row))select(null);
    request();
   },
+  select,
   // false: quel grafico non c'è più.
   focus(metric){cards.get(metric)?.actions.focus();return cards.has(metric);}
  };

@@ -105,6 +105,7 @@
   </section>
   <section class="ap-scheda" id="trend" aria-label="Andamento" hidden>
     <div class="trend-head">
+      <span id="view-selector"></span>
       <button id="metrics-choose" class="ap-btn ap-btn--icona" type="button" aria-label="Scegli le metriche del grafico" popovertarget="metrics-menu"></button>
     </div>
     <div id="metrics-menu" class="ap-menu" popover>
@@ -122,9 +123,19 @@
       <p id="period" class="ap-nota"></p>
       <span id="span-selector"></span>
     </div>
+    <div id="calendar-bar" class="span-row" hidden>
+      <p id="calendar-period" class="ap-nota"></p>
+      <div class="bar">
+        <button class="ap-btn" id="calendar-first" type="button">Prima notte</button>
+        <button class="ap-btn ap-btn--icona" id="calendar-previous" type="button" aria-label="Settimane precedenti">&lsaquo;</button>
+        <button class="ap-btn ap-btn--icona" id="calendar-next" type="button" aria-label="Settimane successive">&rsaquo;</button>
+        <button class="ap-btn" id="calendar-last" type="button">Ultima notte</button>
+      </div>
+    </div>
     <p id="empty"></p>
+    <div id="calendar" hidden></div>
     <div id="chart" tabindex="0" role="group" aria-label="Grafici per notte. Frecce, Inizio e Fine per scegliere la notte."></div>
-    <p class="legend"><span class="recent">Ultime 14 notti</span><span class="past">Notti precedenti</span><span class="average">Media mobile, 14 notti</span><span class="left-out">Notte esclusa</span><span class="" id="gap-legend"></span></p>
+    <p class="legend" id="chart-legend"><span class="recent">Ultime 14 notti</span><span class="past">Notti precedenti</span><span class="average">Media mobile, 14 notti</span><span class="left-out">Notte esclusa</span><span class="" id="gap-legend"></span></p>
     <div id="overview">
       <button class="ap-btn" id="first-night" type="button">Prima notte</button>
       <div class="overview-track">

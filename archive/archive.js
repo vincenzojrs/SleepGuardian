@@ -10,7 +10,7 @@ import {nightKeys,onlyDay,buildNight,summarizeNight,eventCounts} from '../engine
 import {signalWindow,sampleAt} from '../engine/window.js';
 import {movingAverage} from '../engine/average.js';
 import {createCache} from './cache.js';
-import {createPolar,labelsOf,PREFIX} from './polar.js';
+import {createPolar,labelsOf,PREFIX,visible} from './polar.js';
 import {createSensors,sensorLabels,SENSOR} from './sensors.js';
 import {createAlignment} from './alignment.js';
 import {analyzeChannel,heatBins,breathStats,VERSION as GLASGOW} from '../engine/glasgow.js';
@@ -544,6 +544,12 @@ export function createArchive(backend){
   for(const {night} of await backend.annotations())if(!out.has(night))count[night]=(count[night]??0)+1;
   return count;
  }
+ // Che cosa è collegato a ogni notte oltre al ventilatore, per il calendario del Recap.
+ async function getSourceNights(){
+  const found={};
+  for(const r of visible(await backend.polar(),new Set(await backend.excluded())))for(const name of r.type?r.channels.map(c=>c.name):['Polar'])(found[r.night]??=new Set()).add(name);
+  return Object.fromEntries(Object.entries(found).map(([night,names])=>[night,[...names]]));
+ }
  // change: la nota; in media le voci già salvate o i File nuovi. expected 0 per una nota nuova.
  async function saveAnnotation({id,night,start,end,title,text,media},expected){
   if(!(await catalog({from:night,to:night})).length)throw fail('NO_NIGHT',`La notte ${night} non è nell'archivio.`);
@@ -579,5 +585,5 @@ export function createArchive(backend){
   return new Blob([bytes],{type});
  }
 
- return {getAnnotations,getNoteNights,saveAnnotation,removeAnnotation,loadMedia,previewPolar:polar.preview,importPolar,getPolar:polar.rows,hidePolar,previewAlignment:alignment.preview,alignRecording,previewSensor:sensors.preview,importSensor,getExcluded,excludeNight,restoreNight,listNights,getTrend,getNight,getSettings,getSignalWindow,exportSignal,getSamples,episodes,getGlasgow,getGlasgowDetail,getGlasgowBins,getRevision,analyzeGlasgow,importSources,exportArchive,folder,backup,migrate,backend,where:backend.where,persist:backend.persist,close:backend.close};
+ return {getAnnotations,getNoteNights,getSourceNights,saveAnnotation,removeAnnotation,loadMedia,previewPolar:polar.preview,importPolar,getPolar:polar.rows,hidePolar,previewAlignment:alignment.preview,alignRecording,previewSensor:sensors.preview,importSensor,getExcluded,excludeNight,restoreNight,listNights,getTrend,getNight,getSettings,getSignalWindow,exportSignal,getSamples,episodes,getGlasgow,getGlasgowDetail,getGlasgowBins,getRevision,analyzeGlasgow,importSources,exportArchive,folder,backup,migrate,backend,where:backend.where,persist:backend.persist,close:backend.close};
 }

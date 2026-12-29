@@ -850,3 +850,80 @@ test('FC e RMSSD Polar sono nel trend senza leggere originali', async () => {
     assert.equal(originals, 0);
   } finally { await env.close(); }
 });
+
+// Quattro settimane dal lunedì 23 novembre al 20 dicembre 2026, con un giorno senza dati.
+const MONTH = Array.from({length: 28}, (_, i) => 27 - i).filter(i => i !== 10).map(i => night(keyOf(i), 5 + i % 3, {events: {apnea: 2, hypopnea: 3}, channels: {'Leak.2s': channel(4, 'L/min')}}));
+
+test('calendario: settimane da lunedì a domenica con la media, stesse metriche del grafico e scelta da tastiera', async () => {
+  await withCatalog(MONTH, async page => {
+    await page.getByRole('button', {name: 'Calendario'}).click();
+    assert.ok(await page.locator('#chart').isHidden());
+    assert.deepEqual(await page.locator('#calendar thead th').allTextContents(), ['Metrica', 'Lun', 'Mar', 'Mer', 'Gio', 'Ven', 'Sab', 'Dom', 'Media']);
+    assert.equal(await page.locator('#calendar tbody tr').count(), 4);
+    const last = page.locator(`#calendar [data-night="${keyOf(0)}"]`);
+    assert.equal(await last.getAttribute('aria-label'), `${dateLong(keyOf(0))}: Eventi per ora 1, Perdite 4 L/min, Uso 5 h 00`);
+    assert.match(await page.locator(`#calendar [data-day="${keyOf(10)}"]`).textContent(), /Nessun dato/);
+    // La media della settimana: totale degli eventi su totale delle ore.
+    const usage = [6, 5, 4, 3, 2, 1, 0].map(i => 5 + i % 3), events = (35 / usage.reduce((a, b) => a + b)).toLocaleString('it-IT', {maximumFractionDigits: 2});
+    assert.equal(await page.locator('#calendar tbody tr').last().locator('.week-mean span').first().textContent(), events);
+    // Una tabulazione porta nel calendario, le frecce si muovono tra le notti, Invio sceglie.
+    await last.focus();
+    await page.keyboard.press('ArrowLeft');
+    await page.keyboard.press('ArrowUp');
+    await page.keyboard.press('Enter');
+    assert.equal(await page.evaluate(() => document.activeElement.dataset.night), keyOf(8));
+    assert.equal(await page.locator('#calendar [aria-pressed="true"]').getAttribute('data-night'), keyOf(8));
+    assert.ok((await readout(page)).startsWith(dateLong(keyOf(8))));
+    await pick(page, 'mean:Leak.2s', false);
+    assert.doesNotMatch(await last.getAttribute('aria-label'), /Perdite/);
+    await page.setViewportSize({width: 390, height: 800});
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  });
+});
+
+test('calendario: sei settimane per volta, avanti, indietro, prima e ultima notte', async () => {
+  await withCatalog(YEARS, async page => {
+    await page.getByRole('button', {name: 'Calendario'}).click();
+    const shown = () => page.locator('#calendar [data-day]').evaluateAll(list => [list[0].dataset.day, list.at(-1).dataset.day]);
+    assert.equal(await page.locator('#calendar tbody tr').count(), 6);
+    assert.equal((await shown())[1], keyOf(0));
+    assert.ok(await page.getByRole('button', {name: 'Settimane successive'}).isDisabled());
+    await page.getByRole('button', {name: 'Settimane precedenti'}).click();
+    assert.ok((await shown())[1] < keyOf(35));
+    await page.locator('#calendar-first').click();
+    assert.equal((await shown())[0], keyOf(1824));
+    assert.ok(await page.getByRole('button', {name: 'Settimane precedenti'}).isDisabled());
+    await page.locator('#calendar-last').click();
+    assert.equal((await shown())[1], keyOf(0));
+  });
+});
+
+test('calendario: si distinguono notte esclusa, note e sorgenti', async () => {
+  await withCatalog(MONTH, async page => {
+    await page.evaluate(async ({noted, linked, out}) => {
+      const {openArchive} = await import('/archive/browser.js');
+      const archive = await openArchive();
+      const noon = Date.parse(noted + 'T23:00:00Z');
+      await archive.saveAnnotation({id: crypto.randomUUID(), night: noted, start: noon, end: noon, title: 'prova', text: '', media: []}, 0);
+      await archive.excludeNight(out);
+      archive.close();
+      await new Promise((resolve, reject) => {
+        const request = indexedDB.open('sleep-guardian');
+        request.onsuccess = () => {
+          const tx = request.result.transaction('polar', 'readwrite');
+          tx.objectStore('polar').put({id: 's', type: 'sensor', night: linked, start: 0, hidden: false, channels: [{name: 'EMG', unit: 'mV'}]});
+          tx.objectStore('polar').put({id: 'p', night: linked, start: 1, hidden: false, summary: {}, files: []});
+          tx.oncomplete = () => { request.result.close(); resolve(); };
+          tx.onerror = () => reject(tx.error);
+        };
+      });
+    }, {noted: keyOf(1), linked: keyOf(2), out: keyOf(3)});
+    await openApp(page, ORIGIN);
+    await page.getByRole('button', {name: 'Calendario'}).click();
+    const day = i => page.locator(`#calendar [data-day="${keyOf(i)}"]`);
+    await day(1).locator('svg').waitFor();
+    assert.match(await day(1).getAttribute('aria-label'), /, 1 nota$/);
+    assert.match(await day(2).textContent(), /EMG \+ Polar|Polar \+ EMG/);
+    assert.equal(await day(3).locator('.day-state').textContent(), 'Esclusa');
+  });
+});
