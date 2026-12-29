@@ -10,12 +10,11 @@ export function createGlasgow({onChange}){
  const missing=()=>[...flow].filter(key=>!results.has(key)).length;
  function report(){
   const broken=[...results].filter(([,r])=>r.error).map(([key])=>key).sort().reverse(),left=missing();
-  $('glasgow-status').textContent=[failure?`Calcolo di Glasgow interrotto. ${failure}`:left&&`Calcolo di Glasgow: mancano ${number(left)} notti.`+(Number($('smoothing').value)>1?' Le medie mobili sono provvisorie.':''),
+  $('glasgow-status').textContent=[failure?`Calcolo di Glasgow interrotto. ${failure}`:left&&`Calcolo di Glasgow: mancano ${number(left)} notti.`+' Le medie mobili sono provvisorie.',
    broken.length&&`Glasgow non calcolato per ${number(broken.length)} notti, originale non letto: ${broken.slice(0,5).map(dateLong).join(', ')}${broken.length>5?' e altre':''}.`].filter(Boolean).join(' ');
  }
  function stop(){worker?.terminate();worker=null;clearTimeout(timer);timer=0;}
  function changed(){clearTimeout(timer);timer=0;report();onChange();}
- $('smoothing').parentElement.addEventListener('change',report);
  return {
   // Legge solo ciò che è salvato. Il calcolo parte con resume.
   async load(source,nights){

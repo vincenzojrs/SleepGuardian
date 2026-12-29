@@ -98,11 +98,11 @@ for (const name of Object.keys(BACKENDS)) test(`${name}: import dalla cartella, 
     assert.equal(reads.workers, 0);
     // Oltre ai file dell'app, solo stato, catalogo e risultati salvati: nessun originale.
     assert.deepEqual([...new Set(requests.filter(r => r.includes('/api/')))].sort(),
-      name === 'browser' ? ['GET /api/status'] : ['GET /api/backup/state', 'GET /api/catalog', 'GET /api/excluded', 'GET /api/folder', 'GET /api/glasgow', 'GET /api/polar', 'GET /api/status']);
+      name === 'browser' ? ['GET /api/status'] : ['GET /api/annotations', 'GET /api/backup/state', 'GET /api/catalog', 'GET /api/excluded', 'GET /api/folder', 'GET /api/glasgow', 'GET /api/polar', 'GET /api/status']);
     assert.ok(requests.every(r => r.startsWith('GET ')));
     if (name === 'browser') {
       assert.ok(reads.stores.includes('catalog'));
-      assert.deepEqual(reads.stores.filter(s => !['catalog', 'excluded', 'meta', 'glasgow', 'polar'].includes(s)), []);
+      assert.deepEqual(reads.stores.filter(s => !['catalog', 'excluded', 'meta', 'glasgow', 'polar', 'annotations'].includes(s)), []);
       assert.match(await page.locator('#where').textContent(), /in questo browser/);
     } else {
       assert.deepEqual(reads.stores, []);
@@ -319,7 +319,7 @@ test('il tasto indietro e la ricarica tengono la vista e il grafico; la notte ap
   await page.locator('#import:enabled').waitFor();
   await at(page, 'impostazioni');
   await page.locator('nav a[href="#recap"]').click();
-  await page.locator('#chart canvas').waitFor();
+  await page.locator('#chart canvas').first().waitFor();
   assert.notEqual((await picture())[0], 0);
 }));
 
@@ -466,12 +466,12 @@ test('componenti comuni: selettore da tastiera, pulsanti a icona, schede mai ann
     assert.equal(await page.locator('.ap-scheda .ap-scheda').count(), 0);
     assert.equal(await page.locator('button:not(.ap-btn):not(.ap-selettore button):not(.ap-menu button)').count(), 0);
     // Il selettore si usa da tastiera e dice la scelta.
-    const smoothing = page.locator('#smoothing');
-    assert.equal(await smoothing.getAttribute('aria-label'), 'Media mobile');
-    await smoothing.evaluate(e => { for (let at = e; at; at = at.parentElement) at.hidden = false; });
-    await smoothing.getByRole('button', {name: '7 giorni'}).focus();
+    const span = page.locator('#period-span');
+    assert.equal(await span.getAttribute('aria-label'), 'Periodo');
+    await span.evaluate(e => { for (let at = e; at; at = at.parentElement) at.hidden = false; });
+    await span.getByRole('button', {name: '1 anno'}).focus();
     await page.keyboard.press('Enter');
-    assert.deepEqual(await smoothing.locator('button').evaluateAll(list => list.map(b => b.ariaPressed)), ['false', 'false', 'true', 'false']);
+    assert.deepEqual(await span.locator('button').evaluateAll(list => list.map(b => b.ariaPressed)), ['false', 'false', 'true']);
     for (const id of ['event-previous', 'event-next', 'night-previous', 'night-next']) {
       assert.ok(await page.locator('#' + id).getAttribute('aria-label'), id);
       assert.equal(await page.locator('#' + id).evaluate(b => getComputedStyle(b).width + ' ' + getComputedStyle(b).minHeight), '44px 44px', id);

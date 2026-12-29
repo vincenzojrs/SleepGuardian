@@ -1,81 +1,168 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Barre per notte. Il canvas è largo quanto l'area visibile: a scorrere è il contenitore.
-import {dateShort} from './format.js';
-const HEIGHT=300,TOP=16,BASE=262,LABEL=92;
+// Un grafico per metrica, una colonna per giorno di calendario. Si vede solo il periodo scelto: non c'è scorrimento nativo.
+import {niceScale} from './axes.js';
+import {number,dateShort} from './format.js';
+import {beside,iconSvg} from './ui.js';
 
-// host: elemento che scorre. onHover(key|null) e onSelect(key|null).
-export function createChart({host,onHover,onSelect}){
- const track=document.createElement('div'),canvas=document.createElement('canvas'),ctx=canvas.getContext('2d');
- track.append(canvas);host.replaceChildren(track);
- let keys=[],series=[],selected=null,group=1,width=0,right=0,drawnLeft=-1,frame=0,visible=false,changed=false,stale=false;
+const HEIGHT=120,TOP=8,BASE=108,LEFT=48,AXIS=24,LABEL=92;
+
+const make=(tag,className,text)=>{const e=document.createElement(tag);if(className)e.className=className;if(text!==undefined)e.textContent=text;return e;};
+
+export const noteCount=n=>n===1?'1 nota':n+' note';
+
+// onHover(key|null), onSelect(key|null), onMove(from): la notte scelta è fuori dal periodo. onOrder(metric,altra|-1|1|null).
+export function createCharts({host,onHover,onSelect,onMove,onOrder}){
+ const list=make('div','charts-list'),axis=make('canvas','chart-axis'),noteRow=make('div','chart-notes'),cards=new Map();
+ host.replaceChildren(list,axis,noteRow);
+ let days=[],series=[],from=0,span=90,recentFrom='',selected=null,notes={},width=0,frame=0,visible=false,stale=false,dragged=null;
 
  // Più richieste nello stesso fotogramma fanno un disegno solo. A vista nascosta si aspetta che ricompaia.
  function request(){
   stale=true;
   if(visible&&!frame)frame=requestAnimationFrame(()=>{frame=0;if(visible)draw();});
  }
- function layout(){
-  width=host.clientWidth;group=Math.max(50,series.length*15+20,width/keys.length);
-  track.style.width=keys.length*group+'px';canvas.style.width=width+'px';
-  // Resta ferma la notte sul bordo destro, anche se cambia la larghezza delle barre.
-  host.scrollLeft=right*group-width;
-  changed=false;
+ const slot=()=>(width-LEFT)/span;
+ const shown=()=>days.slice(from,from+span);
+
+ function card(metric){
+  let found=cards.get(metric);
+  if(found)return found;
+  const element=make('section','metric-chart'),header=make('header'),title=make('h3'),note=make('span','ap-nota'),handle=make('span','handle'),
+   actions=make('button','ap-btn ap-btn--icona'),menu=make('div','ap-menu curve-menu'),canvas=make('canvas');
+  element.dataset.metric=metric;
+  actions.type='button';actions.append(iconSvg('grip'));menu.popover='auto';actions.popoverTargetElement=menu;beside(actions,menu);
+  const item=(text,what)=>{const b=make('button','',text);b.type='button';b.onclick=()=>{menu.hidePopover();onOrder(metric,what);};menu.append(b);return b;};
+  const up=item('Sposta su',-1),down=item('Sposta giù',1);item('Togli',null);
+  handle.title='Trascina per riordinare';handle.draggable=true;handle.append(actions);
+  handle.ondragstart=e=>{dragged=metric;e.dataTransfer.setData('text/plain',metric);e.dataTransfer.effectAllowed='move';};
+  handle.ondragend=()=>{dragged=null;list.querySelector('.target')?.classList.remove('target');};
+  element.ondragover=e=>{if(dragged&&dragged!==metric){e.preventDefault();element.classList.add('target');}};
+  element.ondragleave=e=>{if(!element.contains(e.relatedTarget))element.classList.remove('target');};
+  element.ondrop=e=>{if(!dragged)return;e.preventDefault();element.classList.remove('target');onOrder(dragged,metric);};
+  canvas.onpointermove=e=>onHover(days[index(e)]?.key??null);
+  canvas.onpointerleave=()=>onHover(null);
+  canvas.onclick=e=>select(nearest(index(e)));
+  header.append(title,note,handle);element.append(header,menu,canvas);
+  cards.set(metric,found={element,title,note,actions,up,down,canvas});
+  return found;
+ }
+
+ // Il giorno sotto il puntatore.
+ function index(e){
+  // La larghezza è quella vera: il clic può arrivare prima di un nuovo disegno.
+  const x=e.clientX-e.currentTarget.getBoundingClientRect().left-LEFT;
+  return from+Math.max(0,Math.min(shown().length-1,Math.floor(x/((e.currentTarget.clientWidth-LEFT)/span))));
+ }
+ // La notte più vicina a quel giorno, nel periodo.
+ function nearest(at){
+  for(let d=0;d<span;d++)for(const i of [at-d,at+d])if(i>=from&&i<from+span&&days[i]?.row)return days[i].key;
+  return selected;
+ }
+
+ function size(canvas,height){
+  const dpr=devicePixelRatio||1,w=Math.round(width*dpr),h=Math.round(height*dpr),ctx=canvas.getContext('2d');
+  if(canvas.width!==w)canvas.width=w;if(canvas.height!==h)canvas.height=h;
+  ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,width,height);
+  return ctx;
  }
  function draw(){
   // In una vista nascosta non c'è larghezza: si disegna quando ricompare.
   if(!host.clientWidth)return;
   stale=false;
-  if(!keys.length)return;
-  if(changed||width!==host.clientWidth)layout();
-  const dpr=devicePixelRatio||1,left=drawnLeft=host.scrollLeft,css=getComputedStyle(host);
-  const w=Math.round(width*dpr),h=Math.round(HEIGHT*dpr);
-  if(canvas.width!==w)canvas.width=w;if(canvas.height!==h)canvas.height=h;
-  ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,width,HEIGHT);
-  const first=Math.max(0,Math.floor(left/group)-1),last=Math.min(keys.length,Math.ceil((left+width)/group)+1),x=i=>i*group-left;
-  if(selected!==null){ctx.fillStyle=css.getPropertyValue('--selected');ctx.fillRect(x(keys.indexOf(selected)),0,group,HEIGHT);}
-  ctx.fillStyle=css.getPropertyValue('--line');
-  for(let j=0;j<=4;j++)ctx.fillRect(0,BASE-j*(BASE-TOP)/4,width,1);
-  const bar=Math.min(19,(group-12)/series.length);
-  series.forEach(({color,values,lo,hi},n)=>{
-   const y=v=>BASE-(v-lo)/(hi-lo||1)*(BASE-TOP),zero=y(0);
-   ctx.fillStyle=color;
-   for(let i=first;i<last;i++){
-    if(values[i]===null)continue;
-    // Due pixel anche per lo zero: si distingue da un valore assente.
-    ctx.fillRect(x(i)+group/2+(n-series.length/2)*bar,Math.min(zero,y(values[i])),bar,Math.max(2,Math.abs(zero-y(values[i]))));
+  width=host.clientWidth;
+  if(!series.length)return;
+  const css=getComputedStyle(host),colour=name=>css.getPropertyValue(name),view=shown(),step=slot(),bar=Math.max(1,step*.8),x=i=>LEFT+i*step;
+  const at=view.findIndex(day=>day.key===selected);
+  for(const {metric,values,average,unit} of series){
+   const ctx=size(cards.get(metric).canvas,HEIGHT),slice=values.slice(from,from+span),mean=average.slice(from,from+span);
+   const known=[...slice,...mean].filter(v=>v!==null);
+   const {min,max,ticks}=niceScale(Math.min(0,...known),Math.max(0,...known)||1,4),y=v=>BASE-(v-min)/(max-min)*(BASE-TOP),zero=y(0);
+   ctx.font='14px '+css.fontFamily;ctx.textAlign='right';
+   for(const tick of ticks){
+    ctx.fillStyle=colour('--filetto');ctx.fillRect(LEFT,Math.round(y(tick)),width-LEFT,1);
+    ctx.fillStyle=css.color;ctx.fillText(number(tick)+(unit==='h'?' h':''),LEFT-8,y(tick)+5);
    }
-  });
+   view.forEach((day,i)=>{
+    if(day.excluded){
+     ctx.strokeStyle=css.color;ctx.lineWidth=1;ctx.setLineDash([3,3]);ctx.strokeRect(x(i)+.5,TOP+.5,Math.max(1,bar-1),BASE-TOP-1);ctx.setLineDash([]);
+    }
+    const v=slice[i];
+    if(v===null)return;
+    ctx.fillStyle=colour(day.key>=recentFrom?'--accento':'--dato-passato');
+    // Due pixel anche per lo zero: si distingue da un giorno senza dato.
+    ctx.fillRect(x(i)+(step-bar)/2,Math.min(zero,y(v)),bar,Math.max(2,Math.abs(zero-y(v))));
+   });
+   ctx.strokeStyle=ctx.fillStyle=colour('--testo');ctx.lineWidth=1.6;ctx.beginPath();
+   mean.forEach((v,i)=>{
+    if(v===null)return;
+    const px=x(i)+step/2,py=y(v);
+    if(i&&mean[i-1]!==null)ctx.lineTo(px,py);
+    else{
+     ctx.moveTo(px,py);
+     // Un punto solo tra due vuoti non farebbe linea.
+     if((mean[i+1]??null)===null)ctx.fillRect(px-1,py-1,2,2);
+    }
+   });
+   ctx.stroke();
+   if(at>=0){ctx.strokeStyle=colour('--accento-forte');ctx.lineWidth=2;ctx.strokeRect(Math.min(x(at),width-Math.max(3,step)-1),1,Math.max(3,step),HEIGHT-2);}
+  }
+  const ctx=size(axis,AXIS),every=Math.max(1,Math.ceil(LABEL/step)),multiYear=view.length>0&&view[0].key.slice(0,4)!==view.at(-1).key.slice(0,4);
   ctx.fillStyle=css.color;ctx.font='14px '+css.fontFamily;ctx.textAlign='center';
-  const step=Math.ceil(LABEL/group),multiYear=keys[0].slice(0,4)!==keys.at(-1).slice(0,4);
-  for(let i=first;i<last;i++)if(i%step===0)ctx.fillText(dateShort(keys[i],multiYear),Math.max(LABEL/2-left,Math.min(keys.length*group-left-LABEL/2,x(i)+group/2)),BASE+22);
+  // Dal mezzo del primo intervallo, così la prima data non va spinta sopra la seconda.
+  view.forEach((day,i)=>{if(i%every===Math.floor(every/2))ctx.fillText(dateShort(day.key,multiYear),Math.max(LABEL/2,Math.min(width-LABEL/2,x(i)+step/2)),16);});
+  // Un segno per giorno con note, sotto la sua colonna. La riga dei valori dice quante sono.
+  const marks=view.flatMap((day,i)=>{
+   if(!notes[day.key])return [];
+   const mark=make('span','chart-note');
+   mark.style.left=x(i)+step/2+'px';mark.title=`${dateShort(day.key,true)}: ${noteCount(notes[day.key])}`;mark.dataset.night=day.key;
+   mark.append(iconSvg('text'));
+   return [mark];
+  });
+  // La riga resta finché l'archivio ha note: scorrendo non sposta i comandi.
+  noteRow.hidden=!Object.keys(notes).length;
+  noteRow.replaceChildren(make('span','chart-notes-label','Note'),...marks);
  }
 
  function select(key){if(key===selected)return;selected=key;onSelect(key);request();}
- const at=e=>keys[Math.max(0,Math.min(keys.length-1,Math.floor((e.clientX-host.getBoundingClientRect().left+host.scrollLeft)/group)))];
- // Scorrendo o usando la tastiera la notte sotto il puntatore fermo non conta più.
- host.onscroll=()=>{if(host.scrollLeft===drawnLeft)return;onHover(null);right=(host.scrollLeft+host.clientWidth)/group;request();};
- canvas.onpointermove=e=>onHover(at(e));
- canvas.onpointerleave=()=>onHover(null);
- canvas.onclick=e=>select(at(e));
  host.onkeydown=e=>{
-  const now=selected===null?keys.length:keys.indexOf(selected),i={ArrowLeft:now-1,ArrowRight:now+1,Home:0,End:keys.length-1}[e.key];
-  if(i===undefined||e.altKey||e.ctrlKey||e.metaKey)return;
-  e.preventDefault();onHover(null);
-  const next=Math.max(0,Math.min(keys.length-1,i));
-  if(next*group<host.scrollLeft)host.scrollLeft=next*group;
-  else if((next+1)*group>host.scrollLeft+width)host.scrollLeft=(next+1)*group-width;
-  select(keys[next]);
+  // La tastiera dei pulsanti dentro il grafico resta loro.
+  if(e.target!==host||e.altKey||e.ctrlKey||e.metaKey||!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;
+  e.preventDefault();
+  const nights=days.flatMap((day,i)=>day.row?[i]:[]);
+  if(!nights.length)return;
+  const now=nights.findIndex(i=>days[i].key===selected),last=nights.length-1;
+  const i=nights[{Home:0,End:last,ArrowLeft:now<0?last:Math.max(0,now-1),ArrowRight:now<0?last:Math.min(last,now+1)}[e.key]];
+  onHover(null);
+  if(i<from)onMove(i);else if(i>=from+span)onMove(i-span+1);
+  select(days[i].key);
  };
- // Nascosto e poi mostrato, il contenitore perde lo scorrimento: la larghezza cambiata lo rimette.
- new ResizeObserver(()=>{if(host.clientWidth!==width){changed=true;request();}}).observe(host);
+ new ResizeObserver(()=>{if(host.clientWidth!==width)request();}).observe(host);
  addEventListener('resize',request);
  new IntersectionObserver(entries=>{visible=entries.at(-1).isIntersecting;if(visible&&stale)request();}).observe(host);
 
- // series: [{color, values, lo, hi}], un valore o null per notte. Con notti diverse si riparte dalle più recenti.
- return {show(view){
-  if(view.keys.length!==keys.length||view.keys.some((k,i)=>k!==keys[i]))right=view.keys.length;
-  ({keys,series}=view);changed=true;
-  if(selected!==null&&!keys.includes(selected))select(null);
-  request();
- }};
+ return {
+  // series: [{metric,label,name,unit,values,average,state}], valori allineati a days. recentFrom: da qui le colonne sono azzurre.
+  show(view){
+   ({days,series,from,span,recentFrom,notes}=view);
+   const wanted=series.map(s=>s.metric);
+   for(const [metric,{element}] of cards)if(!wanted.includes(metric)){element.remove();cards.delete(metric);}
+   series.forEach(({metric,label,name,unit,state},i)=>{
+    const found=card(metric);
+    const small=make('span','',unit&&unit!=='h'?' '+unit:'');
+    found.title.replaceChildren(label,small);
+    found.note.textContent=state;
+    found.canvas.ariaLabel=`${label}, una colonna per notte. I valori sono nella riga sotto i grafici.`;found.canvas.role='img';
+    found.actions.ariaLabel=`Sposta o togli: ${name??label}`;
+    found.up.disabled=!i;found.down.disabled=i===series.length-1;
+    // Spostare un grafico già al suo posto toglierebbe il fuoco.
+    if(list.children[i]!==found.element)list.insertBefore(found.element,list.children[i]??null);
+   });
+   axis.hidden=!series.length;
+   if(!series.length)noteRow.hidden=true;
+   if(selected!==null&&!days.some(day=>day.key===selected&&day.row))select(null);
+   request();
+  },
+  // false: quel grafico non c'è più.
+  focus(metric){cards.get(metric)?.actions.focus();return cards.has(metric);}
+ };
 }

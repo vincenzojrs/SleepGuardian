@@ -540,6 +540,24 @@ test('un import senza novità non sposta il fuoco, Esc vale anche dai comandi', 
   });
 });
 
+test('con la notte riletta lentamente dopo un import il fuoco torna sul suo comando', async () => {
+  await withNights('browser', async page => {
+    await openNight(page, '2026-12-21');
+    const card = fs.mkdtempSync(path.join(os.tmpdir(), 'sg-sd-')), file = path.join(card, other().path);
+    fs.mkdirSync(path.dirname(file), {recursive: true});
+    fs.writeFileSync(file, other().data);
+    try {
+      // Passano dei fotogrammi fra la notte svuotata e quella ridisegnata: il grafico del Recap non deve chiudere prima l'import.
+      await page.evaluate(() => { const post = Worker.prototype.postMessage; Worker.prototype.postMessage = function (...a) { setTimeout(() => post.apply(this, a), 150); }; });
+      await page.locator('.signal[data-signal="Press.2s"] .handle button').focus();
+      await page.locator('#folder').setInputFiles(card);
+      await page.waitForFunction(() => /Importate 0/.test(document.getElementById('status').textContent));
+      await settle(page);
+      assert.equal(await page.evaluate(() => document.activeElement.ariaLabel), 'Azioni: Pressione IPAP');
+    } finally { fs.rmSync(card, {recursive: true, force: true}); }
+  });
+});
+
 const rows = (page, id) => page.locator(`#${id} tbody tr`).evaluateAll(list => list.map(tr => [...tr.cells].map(c => c.textContent)));
 const show = (page, id) => page.locator(`#${id}`).evaluate(e => { e.open = true; });
 const tab = (page, name) => page.locator(`#night-tabs button[value="${name}"]`).click();
@@ -1074,8 +1092,6 @@ test('a calcolo in corso la media mobile di Glasgow è detta provvisoria', async
     await store(page, env.module, [brp(20), brp(21, 1)]);
     await openApp(page, env);
     await page.waitForFunction(() => window.held.length >= 3);
-    assert.equal(await text(page, 'glasgow-status'), 'Calcolo di Glasgow: mancano 2 notti.');
-    await page.locator('#smoothing').getByRole('button', {name: '7 giorni'}).click();
     assert.equal(await text(page, 'glasgow-status'), 'Calcolo di Glasgow: mancano 2 notti. Le medie mobili sono provvisorie.');
   } finally { await env.close(); }
 });
@@ -1323,8 +1339,10 @@ test('al cambio di tema i grafici della notte e dell\'andamento si ridisegnano',
   await page.emulateMedia({colorScheme: 'dark'});
   await painted(page, '.signal[data-signal="Flow.40ms"] canvas', '#curve-colour', 'color');
   await page.locator('#night-close').click();
-  await page.locator('#chart canvas').scrollIntoViewIfNeeded();
-  await painted(page, '#chart canvas', '#metrics input:checked + .swatch', 'backgroundColor');
+  await page.locator('#chart canvas').first().scrollIntoViewIfNeeded();
+  // Le ultime 14 notti, nel colore del tema nuovo.
+  await page.evaluate(() => { document.getElementById('curve-colour').style.color = 'var(--accento)'; });
+  await painted(page, '#chart canvas', '#curve-colour', 'color');
 }));
 
 test('pannello a destra con quattro schede, Glasgow sotto i grafici', () => withNights('browser', async page => {

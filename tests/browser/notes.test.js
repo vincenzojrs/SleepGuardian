@@ -693,3 +693,61 @@ test('rifiutando di lasciare la nota dal Recap, il fuoco va sul titolo della not
   assert.equal(await page.evaluate(() => document.activeElement.id), 'night-title');
   assert.equal((await fields(page))[3], 'Da non perdere');
 }));
+
+both('il grafico del Recap segna le notti con note, senza il mouse e anche dopo una modifica', async page => {
+  const toRecap = async () => {
+    await page.locator('nav a[href="#recap"]').click();
+    await page.locator('#chart').evaluate(chart => chart.scrollIntoView({block: 'center'}));
+    await page.locator('#chart').press('End');
+    await settle(page);
+  };
+  const shown = () => page.locator('.chart-note').evaluateAll(list => list.map(m => `${m.dataset.night} ${m.title}`));
+  await toRecap();
+  assert.deepEqual(await shown(), []);
+  assert.doesNotMatch(await page.locator('#readout').textContent(), /nota|note/);
+
+  await page.locator('#open-night').click();
+  await page.locator('#note-add').click();
+  await fill(page, {text: 'Prima'});
+  await save(page);
+  await toRecap();
+  await page.waitForFunction(() => document.querySelector('.chart-note'));
+  assert.deepEqual(await shown(), ['2026-12-20 20 dic 2026: 1 nota']);
+  assert.match(await page.locator('#readout').textContent(), / · 1 nota$/);
+});
+
+both('la riga delle note non va e viene scorrendo, e se non si leggono il grafico resta', async (page, env) => {
+  await page.locator('#note-add').click();
+  await fill(page, {text: 'Prima'});
+  await save(page);
+  await page.locator('nav a[href="#recap"]').click();
+  await page.locator('#chart').evaluate(chart => chart.scrollIntoView({block: 'center'}));
+  await page.waitForFunction(() => document.querySelector('.chart-note'));
+  // Quaranta giorni prima: una notte senza note, fuori dal periodo dell'altra.
+  await page.evaluate(async ([module, files]) => {
+    const archive = await (await import(module)).openArchive();
+    await archive.importSources(files.map(({path, data}) => ({path, file: new File([Uint8Array.from(atob(data), c => c.charCodeAt(0))], path.split('/').at(-1))})));
+    archive.close();
+  }, [env.module, encode([older()])]);
+  await page.reload();
+  await page.locator('#chart').evaluate(chart => chart.scrollIntoView({block: 'center'}));
+  await page.getByRole('button', {name: '30 notti'}).click();
+  await page.waitForFunction(() => document.querySelector('.chart-note'));
+  const below = () => page.locator('#overview').evaluate(e => e.offsetTop);
+  const top = await below();
+  await page.locator('#first-night').click();
+  await settle(page);
+  assert.equal(await page.locator('.chart-note').count(), 0);
+  assert.equal(await below(), top);
+  if (env.name !== 'portatile') return;
+  await page.route('**/api/annotations*', route => route.abort());
+  await page.reload();
+  await page.waitForFunction(() => /Note non lette/.test(document.getElementById('notes-status').textContent));
+  assert.ok(await page.locator('.metric-chart').count() > 0);
+});
+
+// Una notte di quaranta giorni prima di quella campione.
+function older() {
+  const start = Date.UTC(2026, 10, 10, 22);
+  return {path: `DATALOG/20261110/${stamp(start)}_PLD.edf`, data: therapyFile('PLD', 0, start, 600)};
+}

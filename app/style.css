@@ -5,12 +5,7 @@
   /* Nomi usati dai grafici: il canvas legge questi. */
   --line: var(--filetto); --selected: var(--accento-tenue); --curve: var(--dato-azzurro); --epap: var(--accento-medio); --event: var(--testo); --note: var(--accento);
   --glasgow: var(--accento); --empty: var(--dato-passato); --paper: var(--superficie);
-  /* Provvisorio: con molte metriche insieme nell'andamento il solo grigio non le distingue. */
-  --series: 20% 40%;
 }
-@media (prefers-color-scheme: dark) { :root:not([data-theme="chiaro"]) {
-  --series: 22% 68%;
-} }
 /* Solo disposizione, grafici e ciò che non può avere una classe: l'aspetto dei comandi è in componenti.css. */
 [hidden] { display: none !important; }
 body { margin: 0; min-height: 100vh; }
@@ -60,14 +55,13 @@ nav a[href="#impostazioni"] { margin-left: auto; }
 .ap-tabella { width: auto; }
 td { white-space: nowrap; }
 #sensor-channels th, #sensor-channels td { vertical-align: top; white-space: normal; }
-#metrics, .series, .filters, .bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--spazio-2) var(--spazio-4); border: 0; padding: 0; margin-inline: 0; min-width: 0; }
+.series, .filters, .bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--spazio-2) var(--spazio-4); border: 0; padding: 0; margin-inline: 0; min-width: 0; }
 .filters { align-items: flex-end; }
 .filters label { max-width: 100%; }
 .choice { display: flex; flex-wrap: wrap; align-items: center; gap: var(--spazio-2); }
 .bar label { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--spazio-2); }
 .bar .ap-campo select, .bar .ap-campo input { width: auto; margin: 0; }
 .sensor-events { display: flex; flex-wrap: wrap; gap: var(--spazio-2); padding: 3px; list-style: none; max-height: 12rem; overflow-y: auto; }
-#ranges { padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: 0 var(--spazio-5); font-size: 15px; }
 .ap-avviso:empty { display: none; }
 ul.ap-avviso { padding-left: 32px; }
 
@@ -129,12 +123,33 @@ ul.ap-avviso { padding-left: 32px; }
 .stroke[data-stroke="dotted"] { border-top-style: dotted; }
 .stroke[data-stroke=""] { border-color: transparent; }
 .series input:disabled { cursor: default; }
-.swatch { display: inline-block; flex: none; width: 0.8em; height: 0.8em; background: hsl(calc(var(--i) * 137.508 + 210) var(--series)); }
-/* Le prime due metriche, quelle scelte all'inizio, stanno nella palette. */
-#metrics label:nth-child(1) .swatch { background: var(--accento); }
-#metrics label:nth-child(2) .swatch { background: var(--dato-azzurro); }
-#chart { overflow-x: auto; color: var(--testo-secondario); }
-#chart canvas { display: block; position: sticky; left: 0; height: 300px; }
+.trend-head { display: flex; justify-content: flex-end; }
+#metrics-menu { position: fixed; inset: auto; margin: 0; width: min(520px, calc(100vw - 16px)); max-height: calc(100vh - 16px); overflow-y: auto; }
+.menu-body { border: 0; margin: 0; padding: var(--spazio-2) var(--spazio-4); min-width: 0; }
+.metric-group { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(14rem, 100%), 1fr)); column-gap: var(--spazio-4); }
+.metric-group h4 { grid-column: 1 / -1; margin: var(--spazio-2) 0 0; font-size: 14px; font-weight: 600; color: var(--testo-secondario); }
+.span-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--spazio-2) var(--spazio-4); }
+#chart { color: var(--testo-secondario); }
+#chart canvas { display: block; width: 100%; height: 120px; touch-action: pan-y; }
+#chart .chart-axis { height: 24px; }
+.metric-chart + .metric-chart { margin-top: var(--spazio-3); }
+.metric-chart header { display: flex; align-items: center; gap: var(--spazio-2); margin-left: 48px; color: var(--testo); }
+.metric-chart h3 { font-size: 15px; }
+.metric-chart h3 span { font-weight: 400; color: var(--testo-secondario); }
+.metric-chart .handle { margin-left: auto; }
+.metric-chart .handle button { border-color: transparent; }
+.metric-chart.target { outline: 2px solid var(--accento); outline-offset: 4px; }
+.ap-scheda > .legend { margin-top: var(--spazio-3); }
+.legend .recent::before { height: 0.8em; width: 0.8em; background: var(--accento); }
+.legend .past::before { height: 0.8em; width: 0.8em; background: var(--dato-passato); }
+.legend .left-out::before { height: 0.8em; width: 0.6em; border: 1px dashed var(--testo-secondario); }
+#overview { display: flex; flex-wrap: wrap; align-items: center; gap: var(--spazio-3); }
+.overview-track { flex: 1 1 12rem; min-width: 0; }
+.overview-track canvas { display: block; width: 100%; height: 32px; background: var(--superficie-quieta); }
+.overview-track p { display: flex; justify-content: space-between; gap: var(--spazio-2); }
+.overview-track input { width: 100%; padding: 0; border: 0; accent-color: var(--accento); }
+.chart-notes { position: relative; height: 24px; font-size: 14px; }
+.chart-note { position: absolute; top: 0; transform: translateX(-50%); line-height: 0; color: var(--testo); }
 #readout { min-height: 1.5em; font-variant-numeric: tabular-nums; }
 #range { color: var(--testo-secondario); font-variant-numeric: tabular-nums; }
 .group + .group { margin-top: var(--spazio-4); }

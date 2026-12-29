@@ -25,6 +25,9 @@ let archive,onHide,onAlign,onExclude,onRestore,excluding=false;
 const night=createNight({archive:()=>archive,glasgow:glasgow.get,onClose(){$('nights-list').hidden=false;if(!excluding&&views.current()==='notti'){views.go('recap');$('open-night').focus();}},onHide:id=>onHide(id),onAlign:(id,options)=>onAlign(id,options),onExclude:key=>onExclude(key)});
 const trend=createTrend({glasgow:glasgow.get,onOpen(key){$('nights-list').hidden=true;views.go('notti');night.open(key);}});
 
+// Tornando al Recap le note possono essere cambiate.
+addEventListener('hashchange',()=>{if(views.current()==='recap')trend.notes();});
+
 async function show(archive){
  const nights=await archive.listNights(),columns=nights.some(n=>n.channels.some(c=>c.startsWith('PRS1.')))?PHILIPS:COLUMNS;
  const read=await archive.getTrend({},[...new Set([...catalogMetrics(nights),...columns.map(([metric])=>metric)])]),{units,rows}=read;
@@ -40,7 +43,7 @@ async function show(archive){
  await glasgow.load(archive,nights);
  latest.load(rows);
  night.load(nights.map(n=>n.key));
- await trend.load(archive,nights,read);
+ await trend.load(archive,nights,read,left);
  glasgow.resume();
 }
 

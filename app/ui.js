@@ -30,12 +30,15 @@ export function iconSvg(name){
 
 // Un menu (popover) si apre accanto al suo pulsante, senza uscire dalla finestra.
 export function beside(button,menu){
- menu.addEventListener('toggle',e=>{
-  if(e.newState!=='open')return;
+ const place=()=>{
   const from=button.getBoundingClientRect(),{offsetWidth:width,offsetHeight:height}=menu;
   menu.style.left=Math.max(8,Math.min(innerWidth-width-8,from.left))+'px';
-  menu.style.top=(from.bottom+height>innerHeight?Math.max(8,from.top-height):from.bottom)+'px';
- });
+  // Anche con il pulsante fuori dalla finestra, il menu resta dentro.
+  menu.style.top=Math.max(8,Math.min(innerHeight-height-8,from.bottom+height>innerHeight?from.top-height:from.bottom))+'px';
+ };
+ menu.addEventListener('toggle',e=>{if(e.newState==='open')place();});
+ // Il contenuto può allungarsi a menu aperto.
+ new ResizeObserver(()=>{if(menu.matches(':popover-open'))place();}).observe(menu);
 }
 
 // Il testo al passaggio del mouse o col fuoco, dentro il suo contenitore. Da rimettere se il contenitore si svuota.
