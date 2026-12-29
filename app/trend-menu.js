@@ -18,14 +18,14 @@ export function createTrendMenu({onChange}){
  const button=$('metrics-choose'),menu=$('metrics-menu');
  button.prepend(iconSvg('gear'));
  beside(button,menu);
- const store=()=>{try{localStorage.setItem(STORE,JSON.stringify({metrics:metrics??chosen(),span}));}catch{}};
+ const store=()=>{try{localStorage.setItem(STORE,JSON.stringify({metrics,span}));}catch{}};
  const defaults=()=>definitions.filter(d=>d.standard).map(d=>d.metric);
  // Le accese che l'archivio ha, in ordine. Quelle salvate di altri archivi restano salvate.
  const chosen=()=>(metrics??defaults()).filter(m=>definitions.some(d=>d.metric===m)).slice(0,MAX);
 
  function sync(){
   const on=chosen();
-  $('metrics-count').textContent=`${on.length} di ${MAX}.${on.length===MAX?" Per aggiungerne una, toglierne un'altra.":''}`;
+  $('metrics-count').textContent=`${on.length} di ${MAX}.${on.length===MAX?" Per aggiungerne una, togline un'altra.":''}`;
   for(const input of $('metrics').querySelectorAll('input')){input.checked=on.includes(input.value);input.disabled=!input.checked&&on.length===MAX;}
   const needs=name=>definitions.some(d=>on.includes(d.metric)&&d.needs===name);
   for(const [id,name] of [['snore-field','snore'],['flow-field','flow'],['zeros-field','zeros']])$(id).hidden=!needs(name);

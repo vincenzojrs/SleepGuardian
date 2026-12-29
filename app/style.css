@@ -130,7 +130,8 @@ ul.ap-avviso { padding-left: 32px; }
 .metric-group h4 { grid-column: 1 / -1; margin: var(--spazio-2) 0 0; font-size: 14px; font-weight: 600; color: var(--testo-secondario); }
 .span-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--spazio-2) var(--spazio-4); }
 #chart { color: var(--testo-secondario); }
-#chart canvas { display: block; width: 100%; touch-action: pan-y; }
+#chart canvas { display: block; width: 100%; height: 120px; touch-action: pan-y; }
+#chart .chart-axis { height: 24px; }
 .metric-chart + .metric-chart { margin-top: var(--spazio-3); }
 .metric-chart header { display: flex; align-items: center; gap: var(--spazio-2); margin-left: 48px; color: var(--testo); }
 .metric-chart h3 { font-size: 15px; }

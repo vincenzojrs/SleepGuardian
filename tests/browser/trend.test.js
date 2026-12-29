@@ -292,7 +292,7 @@ test('ingranaggio: al massimo 5 metriche, in ordine, ritrovate alla riapertura',
     assert.deepEqual(await titles(page), ['Eventi per ora', 'Perdite L/min', 'Uso']);
     for (const metric of ['mean:Press.2s', 'apnea']) await pick(page, metric);
     await page.setViewportSize({width: 1280, height: 1600});
-    assert.equal(await page.locator('#metrics-count').textContent(), "5 di 5. Per aggiungerne una, toglierne un'altra.");
+    assert.equal(await page.locator('#metrics-count').textContent(), "5 di 5. Per aggiungerne una, togline un'altra.");
     assert.ok(await page.locator('#metrics input[value="hypopnea"]').isDisabled());
     const order = ['Eventi per ora', 'Perdite L/min', 'Uso', 'Pressione cmH2O', 'Apnee eventi'];
     assert.deepEqual(await titles(page), order);
@@ -492,15 +492,83 @@ for (const deviceScaleFactor of [1, 2]) test(`colonne al posto giusto a densità
 });
 
 test('le ultime 14 notti hanno un altro colore, la notte esclusa è un contorno e non si sceglie', async () => {
-  await withCatalog([night(keyOf(20), 8), night(keyOf(2), 8), night(keyOf(0), 8)], async page => {
-    await page.evaluate(async key => (await (await import('/archive/browser.js')).openArchive()).saveExcluded?.([key]), keyOf(1));
+  await withCatalog([night(keyOf(20), 8), night(keyOf(2), 8), night(keyOf(1), 8), night(keyOf(0), 8)], async page => {
+    await page.evaluate(async key => (await (await import('/archive/browser.js')).openArchive()).excludeNight(key), keyOf(1));
+    await openApp(page, ORIGIN);
     await only(page, 'usage');
     await page.getByRole('button', {name: '30 notti'}).click();
     await page.locator('#chart').evaluate(chart => chart.scrollIntoView({block: 'center'}));
     await settle(page);
-    const width = await page.locator('#chart').evaluate(e => e.clientWidth), centre = i => 48 + (width - 48) * (i + 0.5) / 30;
-    assert.notEqual(await pixel(page, centre(0) - 4, 100), await pixel(page, centre(18) - 4, 100));
+    const width = await page.locator('#chart').evaluate(e => e.clientWidth), step = (width - 48) / 30, centre = i => 48 + step * (i + 0.5);
+    assert.notEqual(await pixel(page, centre(0) - 4, 80), await pixel(page, centre(18) - 4, 80));
+    // Il posto dell'esclusa, il 19 di 21: vuoto dentro, con il contorno in cima.
+    assert.equal(await pixel(page, centre(19), 60), await pixel(page, centre(1), 60));
+    const top = await page.evaluate(([from, to]) => {
+      const canvas = document.querySelector('#chart canvas'), dpr = devicePixelRatio;
+      const {data} = canvas.getContext('2d').getImageData(Math.ceil(from * dpr), 7 * dpr, Math.floor((to - from) * dpr), 3 * dpr);
+      return data.some((v, i) => i % 4 === 3 && v > 0);
+    }, [48 + step * 19 + 4, 48 + step * 20 - 4]);
+    assert.ok(top);
     assert.deepEqual((await shown(page)).map(t => t.split(' · ')[0]), [keyOf(20), keyOf(2), keyOf(0)].map(dateLong));
+    const box = await page.locator('#chart canvas').first().boundingBox();
+    await page.mouse.move(box.x + centre(19), box.y + 60);
+    assert.equal(await readout(page), `${dateLong(keyOf(1))} · notte esclusa`);
+  });
+});
+
+test('al cambio di tema a Recap aperto grafici e miniatura si ridisegnano', async () => {
+  await withCatalog(YEARS.slice(-100), async page => {
+    const picture = () => page.locator('#trend canvas').evaluateAll(list => list.map(c => c.toDataURL()));
+    const before_ = await picture();
+    await page.emulateMedia({colorScheme: 'dark'});
+    await settle(page);
+    (await picture()).forEach((now, i) => assert.notEqual(now, before_[i], 'canvas ' + i));
+  });
+});
+
+test('il fuoco non si perde, il menu resta nella finestra, la barra dice la data e le metriche non scelte non si salvano', async () => {
+  await withCatalog(YEARS.slice(-200), async page => {
+    await page.getByRole('button', {name: '30 notti'}).click();
+    assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('sleep-guardian:trend')).metrics), null);
+    for (const id of ['first-night', 'last-night']) {
+      await page.locator('#' + id).press('Enter');
+      assert.equal(await page.evaluate(() => document.activeElement.type), 'range', id);
+    }
+    assert.match(await page.locator('#overview input').getAttribute('aria-valuetext'), /2026/);
+    await page.getByRole('button', {name: 'Sposta o togli: Uso'}).press('Enter');
+    await page.getByRole('button', {name: 'Togli', exact: true}).press('Enter');
+    assert.equal(await page.evaluate(() => document.activeElement.id), 'metrics-choose');
+    // Il menu si allunga mentre è aperto.
+    await page.locator('#metrics-choose').press('Enter');
+    await settle(page);
+    await page.locator('#metrics-menu').evaluate(menu => { const more = document.createElement('div'); more.style.height = '400px'; menu.append(more); });
+    await settle(page);
+    assert.ok(await page.locator('#metrics-menu').evaluate(menu => menu.getBoundingClientRect().bottom <= innerHeight));
+  }, {viewport: {width: 1200, height: 700}});
+});
+
+test('i grafici hanno la loro altezza anche prima di essere disegnati', async () => {
+  await withCatalog(YEARS.slice(-3), async page => {
+    await page.evaluate(() => { // Come appena creati: 300 per 150.
+      for (const c of document.querySelectorAll('#chart canvas')) { c.removeAttribute('style'); c.width = 300; c.height = 150; } });
+    assert.deepEqual(await page.locator('#chart canvas').evaluateAll(list => list.map(c => c.getBoundingClientRect().height)), [120, 120, 120, 24]);
+  });
+});
+
+test('dopo un\'esclusione il periodo passato che si guardava resta', async () => {
+  await withCatalog(YEARS.slice(-200), async page => {
+    await slide(page, 20);
+    const at = await period(page);
+    await page.locator('#first-night').evaluate(() => { location.hash = 'notti'; });
+    await back(page);
+    // Una notte del periodo, con il puntatore: le frecce senza scelta vanno alla fine.
+    await page.locator('#chart canvas').first().click({position: {x: 300, y: 60}});
+    await page.locator('#open-night').click();
+    page.once('dialog', dialog => dialog.accept());
+    await page.locator('#night-exclude').click();
+    await page.waitForFunction(() => /esclusa/.test(document.getElementById('status').textContent));
+    await back(page);
+    assert.equal(await period(page), at);
   });
 });
 

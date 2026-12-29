@@ -715,3 +715,22 @@ both('il grafico del Recap segna le notti con note, senza il mouse e anche dopo 
   assert.deepEqual(await shown(), ['2026-12-20 20 dic 2026: 1 nota']);
   assert.match(await page.locator('#readout').textContent(), / · 1 nota$/);
 });
+
+both('la riga delle note non va e viene scorrendo, e se non si leggono il grafico resta', async (page, env) => {
+  await page.locator('#note-add').click();
+  await fill(page, {text: 'Prima'});
+  await save(page);
+  await page.locator('nav a[href="#recap"]').click();
+  await page.locator('#chart').evaluate(chart => chart.scrollIntoView({block: 'center'}));
+  await page.waitForFunction(() => document.querySelector('.chart-note'));
+  const height = () => page.locator('#chart').evaluate(e => e.getBoundingClientRect().height);
+  const tall = await height();
+  // Un periodo senza note: la riga resta al suo posto.
+  await page.locator('#chart').evaluate(chart => chart.querySelectorAll('.chart-note').forEach(m => m.remove()));
+  assert.equal(await height(), tall);
+  if (env.name !== 'portatile') return;
+  await page.route('**/api/annotations*', route => route.abort());
+  await page.reload();
+  await page.waitForFunction(() => /Note non lette/.test(document.getElementById('notes-status').textContent));
+  assert.ok(await page.locator('.metric-chart').count() > 0);
+});

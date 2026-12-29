@@ -32,10 +32,12 @@ export function createTrend({onOpen,glasgow}){
  // from: il primo giorno del periodo, per data. null: si guarda la fine e la si segue.
  let archive,nights=[],rows=[],units={},definitions=[],days=[],active=[],excluded=[],notes={},noteTurn=0,from=null,hovered=null,selected=null,job=null,timer=0,failure='',turn=0,withoutZeros=false;
  const chart=createCharts({host:$('chart'),onHover:key=>{hovered=key;readout();},onSelect:key=>{selected=key;$('open-night').disabled=key===null;readout();},
-  onMove:move,onOrder:(metric,what)=>{menu.move(metric,what);chart.focus(metric);}});
+  onMove:move,onOrder:(metric,what)=>{menu.move(metric,what);if(!chart.focus(metric))$('metrics-choose').focus();}});
  const overview=createOverview({host:$('overview'),onMove:move});
  const menu=createTrendMenu({onChange:refresh});
  $('open-night').onclick=()=>onOpen(selected);
+ // I colori stanno nel foglio di stile: i canvas li prendono da lì.
+ matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{if(archive)show();});
  const threshold=d=>Math.max(0,$(d.input).valueAsNumber||0);
  const id=(key,channel,limit)=>`${key}|${channel}|${limit}`;
  const text=(d,v)=>d.metric==='usage'?duration(v):[number(v),d.unit].filter(Boolean).join(' ');

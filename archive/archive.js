@@ -538,13 +538,13 @@ export function createArchive(backend){
  // Note: hanno una revisione ciascuna e non toccano quella dell'archivio, quindi nemmeno import e calcoli in corso.
  const getAnnotations=async key=>(await backend.excluded()).includes(key)?[]
   :(await backend.annotations(key)).sort((a,b)=>a.start-b.start||(a.id<b.id?-1:1));
- // change: la nota; in media le voci già salvate o i File nuovi. expected 0 per una nota nuova.
  // Quante note ha ogni notte, per il grafico del Recap: senza le escluse e senza leggere allegati.
  async function getNoteNights(){
   const out=new Set(await backend.excluded()),count={};
   for(const {night} of await backend.annotations())if(!out.has(night))count[night]=(count[night]??0)+1;
   return count;
  }
+ // change: la nota; in media le voci già salvate o i File nuovi. expected 0 per una nota nuova.
  async function saveAnnotation({id,night,start,end,title,text,media},expected){
   if(!(await catalog({from:night,to:night})).length)throw fail('NO_NIGHT',`La notte ${night} non è nell'archivio.`);
   // Il giorno terapeutico va dalle 12 alle 12 successive, sull'orologio dell'apparecchio.

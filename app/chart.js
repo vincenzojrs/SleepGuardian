@@ -62,7 +62,6 @@ export function createCharts({host,onHover,onSelect,onMove,onOrder}){
  function size(canvas,height){
   const dpr=devicePixelRatio||1,w=Math.round(width*dpr),h=Math.round(height*dpr),ctx=canvas.getContext('2d');
   if(canvas.width!==w)canvas.width=w;if(canvas.height!==h)canvas.height=h;
-  canvas.style.height=height+'px';
   ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,width,height);
   return ctx;
  }
@@ -119,7 +118,8 @@ export function createCharts({host,onHover,onSelect,onMove,onOrder}){
    mark.append(iconSvg('text'));
    return [mark];
   });
-  noteRow.hidden=!marks.length;
+  // La riga resta finché l'archivio ha note: scorrendo non sposta i comandi.
+  noteRow.hidden=!Object.keys(notes).length;
   noteRow.replaceChildren(make('span','chart-notes-label','Note'),...marks);
  }
 
@@ -162,6 +162,7 @@ export function createCharts({host,onHover,onSelect,onMove,onOrder}){
    if(selected!==null&&!days.some(day=>day.key===selected&&day.row))select(null);
    request();
   },
-  focus(metric){cards.get(metric)?.actions.focus();}
+  // false: quel grafico non c'è più.
+  focus(metric){cards.get(metric)?.actions.focus();return cards.has(metric);}
  };
 }
