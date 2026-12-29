@@ -229,7 +229,7 @@ export async function transfer(backend,scratch,{extras,excluded},options){
   load:(op,path,signal)=>held.has(path)?held.get(path).arrayBuffer():scratch.load(op,path,signal),
   media:sha256=>scratch.media(sha256)
  };
- const tables={catalog:await scratch.catalog(),sources:sources.map(present),glasgow:await scratch.glasgow(),polar:await scratch.polar(),annotations,excluded};
+ const tables={catalog:await scratch.catalog(),sources:sources.map(present),glasgow:await scratch.glasgow(),polar:await scratch.polar(),annotations,excluded,removed:[]};
  const header=await backend.keys();
  await fill(backend,{version,tables,media:annotations.flatMap(n=>n.media)},{have:{sources:[],media:[]},media:backend.restore.media,
   adopt:(op,request)=>backend.restore.adopt(op,{...request,header,base:null,changes:0,blocks:[]})},0,

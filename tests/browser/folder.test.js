@@ -115,6 +115,48 @@ async function load(m) {
   await published(m);
 }
 
+test('una notte eliminata sparisce anche sull\'altro Mac, e una cartella nuova si rifà senza di lei', async () => {
+  const a = await mac(), b = await mac();
+  const originals = m => fs.readdirSync(path.join(m.server.dir, 'sources')).length;
+  const removed = m => inArchive(m, async () => JSON.stringify([await window.other.getRemoved(), (await window.other.listNights()).map(n => n.key)]));
+  try {
+    await seed(a);
+    const key = await create(a);
+    deliver(a, b);
+    await join(b, key);
+    await load(b);
+    const before_ = originals(b);
+
+    await inArchive(a, async night => {
+      await window.other.excludeNight(night);
+      await window.other.removeNight(night, await window.other.previewRemoval(night));
+    }, NIGHT);
+    await a.open();
+    await sent(a);
+    deliver(a, b);
+    await b.open();
+    await load(b);
+    assert.equal(await removed(b), await removed(a));
+    assert.deepEqual(JSON.parse(await removed(b))[0], [NIGHT]);
+    assert.ok(originals(b) < before_);
+    assert.equal(originals(b), originals(a));
+
+    // Cartella vuota: l'app chiede di confermare una chiave nuova e la riempie con ciò che c'è adesso.
+    const old = a.folder;
+    a.folder = fs.realpathSync(tempDir());
+    fs.writeFileSync(a.pick, a.folder);
+    await press(a, 'Cambia cartella');
+    const fresh = await a.page.locator('#sync-recovery').textContent();
+    assert.notEqual(fresh, key);
+    await a.page.locator('#sync-key').fill(fresh);
+    await press(a, 'Conferma');
+    await published(a);
+    assert.ok(files(a.folder).length && files(a.folder).length < files(old).length);
+    assert.equal(files(a.folder).filter(name => name.startsWith('revisions/')).length, 1);
+    assert.deepEqual([...a.errors, ...b.errors], []);
+  } finally { await a.close(); await b.close(); }
+});
+
 test('si passa da un Mac all\'altro, le modifiche in parallelo restano entrambe e nella cartella non c\'è nulla in chiaro', async () => {
   const a = await mac(), b = await mac();
   try {
@@ -204,6 +246,7 @@ test('una versione arrivata a metà non cambia niente; una cartella tornata indi
     fs.cpSync(old, a.folder, {recursive: true});
     await a.open();
     await status(a, 'più vecchia');
+    await new Promise(r => setTimeout(r, 4000)); console.log('DEBUG', await a.page.locator('#sync').innerText());
     await press(a, 'Ripubblica da questo Mac');
     await published(a);
     assert.deepEqual([...a.errors, ...b.errors], []);

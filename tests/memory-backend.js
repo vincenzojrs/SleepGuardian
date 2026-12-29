@@ -9,11 +9,11 @@ if (!globalThis.navigator?.locks)
 
 function memoryBackend() {
   const data = {revision: 0, device: '', serial: '', sources: [], pending: new Map(), blobs: new Map(),
-    catalog: new Map(), glasgow: new Map(), polar: new Map(), notes: new Map(), media: new Map()};
+    catalog: new Map(), glasgow: new Map(), polar: new Map(), notes: new Map(), media: new Map(), excluded: new Set(), removed: new Set()};
   return {
     lock: 'test:memory:' + randomUUID(),
     state: async () => ({revision: data.revision, device: data.device, serial: data.serial}),
-    catalog: async (filter = {}) => [...data.catalog.values()].filter(n => (!filter.from || n.key >= filter.from) && (!filter.to || n.key <= filter.to)),
+    catalog: async (filter = {}) => [...data.catalog.values()].filter(n => (!filter.from || n.key >= filter.from) && (!filter.to || n.key <= filter.to)).sort((a, b) => a.key < b.key ? -1 : 1),
     sources: async () => data.sources,
     begin: async () => { const op = randomUUID(); data.pending.set(op, []); return op; },
     save: async (op, source, bytes) => {
@@ -40,7 +40,15 @@ function memoryBackend() {
       if (data.revision !== expected) throw Error('CONFLICT');
       data.glasgow.set(row.key, row);
     },
-    excluded: async () => [],
+    excluded: async () => [...data.excluded],
+    saveExcluded: async (_expected, key, excluded) => { data.excluded[excluded ? 'add' : 'delete'](key); data.revision++; },
+    removed: async () => [...data.removed],
+    removeNight: async (_expected, key, {sources}) => {
+      data.sources = data.sources.filter(s => !sources.some(x => x.operation === s.operation && x.path === s.path));
+      data.catalog.delete(key); data.removed.add(key); data.revision++;
+    },
+    allowNight: async (_expected, key) => { data.removed.delete(key); data.excluded.delete(key); data.revision++; },
+    backupState: async () => ({}),
     annotations: async night => [...data.notes.values()].filter(n => night === undefined || n.night === night),
     saveAnnotation: async (_expected, row, files) => {
       for (const {sha256, blob} of files) data.media.set(sha256, Buffer.from(await blob.arrayBuffer()));

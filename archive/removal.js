@@ -24,7 +24,7 @@ export function plan(key,{sources,polar,annotations,removed}){
  const staying=new Set(sources.filter(s=>!deleted.includes(s)).map(s=>s.sha256));
  const freed=new Map([...media,...deleted.filter(s=>!staying.has(s.sha256)).map(s=>[s.sha256,s.size])]);
  return {
-  sources:deleted.map(({operation,path,size})=>({operation,path,size})),
+  sources:deleted.map(({operation,path,size})=>({operation,path,size})).sort((a,b)=>a.path+a.operation<b.path+b.operation?-1:1),
   kept:[...new Set(sources.filter(s=>s.keys.includes(key)&&!deleted.includes(s)).map(s=>s.path))].sort(),
   polar:rows.map(r=>r.id).sort(),notes:notes.map(n=>n.id).sort(),media:media.size,
   bytes:[...freed.values()].reduce((sum,size)=>sum+size,0)

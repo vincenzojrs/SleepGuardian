@@ -50,6 +50,7 @@ function source() {
     annotations: async night => data.notes.filter(n => night === undefined || n.night === night),
     media: async () => new Blob([data.photo]),
     excluded: async () => data.excluded,
+    removed: async () => data.removed ?? [],
   };
   return data;
 }
@@ -118,6 +119,17 @@ test('la copia si apre come un archivio, con le notti escluse nascoste', async (
   const [note] = await archive.getAnnotations('2026-12-19');
   assert.deepEqual(note, data.notes[0]);
   assert.equal(sha(Buffer.from(await (await archive.loadMedia(note.media[0])).arrayBuffer())), sha(data.photo));
+});
+
+test('la copia dice quali notti sono eliminate, e una tabella che non ha vale vuota', async () => {
+  const data = source();
+  data.removed = ['2026-12-20'];
+  const {keys, target} = await published(data);
+  const archive = await P.openPublished(target, keys.master);
+  assert.deepEqual(await archive.getRemoved(), ['2026-12-20']);
+  assert.deepEqual(await archive.getExcluded(), []);
+  // Come in una copia fatta prima che la tabella esistesse.
+  assert.deepEqual(await (await P.publishedBackend(target, keys.master)).table('assente'), []);
 });
 
 test('ogni scrittura sulla copia è rifiutata', async () => {

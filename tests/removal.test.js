@@ -64,3 +64,54 @@ test('i file conservati dalla migrazione, senza notti, non si toccano', async ()
   const {plan} = await load();
   assert.deepEqual(plan(NIGHT, state({sources: [file('markers.json', []), file('files/blobs/x', [])]})).sources, []);
 });
+
+// L'import con le notti eliminate, sulla logica vera e con l'archivio in memoria.
+const {memoryBackend} = require('./memory-backend.js');
+const {therapyFile, summaryFile, stamp} = require('./synthetic/sample-night.js');
+const START = Date.UTC(2026, 11, 20, 22);
+// Tre giorni di STR: la notte del 19 ha solo il riepilogo.
+const str = () => ['STR.edf', summaryFile(Date.UTC(2026, 11, 19, 12), [240, 180, 100])];
+const pld = day => {
+  const start = START + (day - 20) * 86400000;
+  return [`DATALOG/202612${day}/${stamp(start)}_PLD.edf`, therapyFile('PLD', 0, start, 60)];
+};
+const card = () => [str(), pld(20), pld(21)].map(([path, data]) => ({path, file: new File([data], path.split('/').at(-1))}));
+
+async function removedNight(key) {
+  const {createArchive} = await import('../archive/archive.js');
+  const archive = createArchive(memoryBackend());
+  await archive.importSources(card());
+  await archive.excludeNight(key);
+  await archive.removeNight(key, await archive.previewRemoval(key));
+  return archive;
+}
+const nights = async archive => (await archive.listNights()).map(x => x.key);
+const stored = async archive => (await archive.backend.sources()).map(s => s.path.split('/').at(-1)).sort();
+
+test('rileggendo la stessa scheda la notte eliminata non torna, né i suoi file', async () => {
+  const archive = await removedNight('2026-12-20');
+  const before = await stored(archive);
+  const result = await archive.importSources(card());
+  assert.deepEqual([result.added, result.updated, result.saved, result.removed], [0, 0, 0, 1]);
+  assert.deepEqual(await nights(archive), ['2026-12-19', '2026-12-21']);
+  assert.deepEqual(await stored(archive), before);
+});
+
+test('consentendo di reimportarla torna al prossimo import', async () => {
+  const archive = await removedNight('2026-12-20');
+  await archive.allowNight('2026-12-20');
+  assert.deepEqual(await archive.getRemoved(), []);
+  assert.deepEqual(await archive.getExcluded(), []);
+  assert.deepEqual(await nights(archive), ['2026-12-19', '2026-12-21']);
+  assert.equal((await archive.importSources(card())).added, 1);
+  assert.deepEqual(await nights(archive), ['2026-12-19', '2026-12-20', '2026-12-21']);
+});
+
+test('una notte di solo riepilogo torna anche se lo STR non è cambiato', async () => {
+  const archive = await removedNight('2026-12-19');
+  await archive.importSources(card());
+  assert.deepEqual(await nights(archive), ['2026-12-20', '2026-12-21']);
+  await archive.allowNight('2026-12-19');
+  assert.equal((await archive.importSources(card())).added, 1);
+  assert.deepEqual(await nights(archive), ['2026-12-19', '2026-12-20', '2026-12-21']);
+});

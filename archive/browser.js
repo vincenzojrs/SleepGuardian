@@ -5,7 +5,7 @@ import {createArchive,fail} from './archive.js';
 const result=request=>new Promise((resolve,reject)=>{request.onsuccess=()=>resolve(request.result);request.onerror=()=>reject(request.error);});
 const done=tx=>new Promise((resolve,reject)=>{tx.oncomplete=()=>resolve();tx.onabort=()=>reject(tx.error||Error('Salvataggio annullato'));});
 export async function openArchive(name='sleep-guardian'){
- const opening=indexedDB.open(name,9);let old=false;
+ const opening=indexedDB.open(name,10);let old=false;
  opening.onupgradeneeded=({oldVersion})=>{
   // Gli archivi di prova della versione 1 non si convertono e non si toccano.
   if(oldVersion===1){old=true;opening.transaction.abort();return;}
@@ -28,6 +28,8 @@ export async function openArchive(name='sleep-guardian'){
   // Versione 7: nessuno spazio nuovo, ma tra le registrazioni ci sono quelle dei sensori.
   // Versione 8: nessuno spazio nuovo, ma le registrazioni hanno uno scarto che il codice precedente ignorerebbe.
   // Versione 9: nessuno spazio nuovo, ma ci sono canali regolari che il codice precedente non sa leggere.
+  // Versione 10: notti eliminate.
+  if(oldVersion<10)opening.result.createObjectStore('removed',{keyPath:'key'});
  };
  const db=await result(opening).catch(e=>{
   if(old)throw fail('ARCHIVE_OLD','L\'archivio di questo browser è di una versione di prova precedente: non viene toccato. Per ricominciare cancella i dati del sito e reimporta la scheda SD.');
@@ -71,7 +73,7 @@ export async function openArchive(name='sleep-guardian'){
   },
   // Unica transazione che rende visibile la versione ripristinata, solo se l'archivio è vuoto.
   async adopt(operation,{header,meta:state,tables}){
-   const stores=['meta','sources','catalog','glasgow','polar','annotations','excluded'];
+   const stores=['meta','sources','catalog','glasgow','polar','annotations','excluded','removed'];
    const tx=db.transaction(stores,'readwrite'),finished=done(tx),[meta,sources]=['meta','sources'].map(name=>tx.objectStore(name));
    try{
     const [open,archive]=await Promise.all([result(meta.get('pending')),result(meta.get('archive'))]);
@@ -81,7 +83,7 @@ export async function openArchive(name='sleep-guardian'){
     sources.delete(range_(operation));
     for(const row of tables.sources)sources.put({...row,blob:blobs.get(row.sha256)});
     for(const name of ['catalog','glasgow','polar','annotations'])for(const row of tables[name])tx.objectStore(name).put(row);
-    for(const key of tables.excluded)tx.objectStore('excluded').put({key});
+    for(const name of ['excluded','removed'])for(const key of tables[name])tx.objectStore(name).put({key});
     meta.put({id:'archive',revision:state.revision+1,operation,device:state.device,serial:state.serial,imported:state.imported});
     meta.put({id:'keys',header});
     meta.delete('pending');
@@ -165,11 +167,38 @@ export async function openArchive(name='sleep-guardian'){
    await finished;
   },
   excluded:async()=>(await read('excluded','getAll')).map(r=>r.key),
+  removed:async()=>(await read('removed','getAll')).map(r=>r.key),
+  // Tutta la notte in una transazione: ciò che resta a metà non esiste.
+  async removeNight(expected,key,{sources,polar,notes}){
+   const tx=db.transaction(['meta','catalog','glasgow','polar','annotations','media','sources','removed'],'readwrite'),finished=done(tx);
+   const [meta,annotations,media]=['meta','annotations','media'].map(name=>tx.objectStore(name));
+   try{
+    const archive=await result(meta.get('archive')),all=await result(annotations.getAll()),own=all.filter(n=>n.night===key);
+    if(archive?.revision!==expected||JSON.stringify(own.map(n=>n.id).sort())!==JSON.stringify(notes))throw fail('CONFLICT','L\'archivio è cambiato nel frattempo.');
+    const used=new Set(all.filter(n=>n.night!==key).flatMap(n=>n.media.map(m=>m.sha256)));
+    for(const {sha256} of own.flatMap(n=>n.media))if(!used.has(sha256))media.delete(sha256);
+    for(const id of notes)annotations.delete(id);
+    for(const id of polar)tx.objectStore('polar').delete(id);
+    for(const {operation,path} of sources)tx.objectStore('sources').delete([operation,path]);
+    for(const name of ['catalog','glasgow'])tx.objectStore(name).delete(key);
+    tx.objectStore('removed').put({key});
+    meta.put({...archive,revision:expected+1});
+   }catch(e){finished.catch(()=>{});tx.abort();throw e;}
+   await finished;
+  },
   async saveExcluded(expected,key,excluded){
    const tx=db.transaction(['meta','excluded'],'readwrite'),finished=done(tx),meta=tx.objectStore('meta');
    const archive=await result(meta.get('archive'));
    if(archive?.revision!==expected){finished.catch(()=>{});tx.abort();throw fail('CONFLICT','L\'archivio è cambiato nel frattempo.');}
    if(excluded)tx.objectStore('excluded').put({key});else tx.objectStore('excluded').delete(key);
+   meta.put({...archive,revision:expected+1});
+   await finished;
+  },
+  async allowNight(expected,key){
+   const tx=db.transaction(['meta','excluded','removed'],'readwrite'),finished=done(tx),meta=tx.objectStore('meta');
+   const archive=await result(meta.get('archive'));
+   if(archive?.revision!==expected){finished.catch(()=>{});tx.abort();throw fail('CONFLICT','L\'archivio è cambiato nel frattempo.');}
+   for(const name of ['excluded','removed'])tx.objectStore(name).delete(key);
    meta.put({...archive,revision:expected+1});
    await finished;
   },

@@ -6,7 +6,7 @@ import {openSeal,MANIFEST} from './seal.js';
 import {hex} from '../engine/polar-blocks.js';
 import {fail} from './archive.js';
 
-const TABLES=['catalog','sources','glasgow','polar','annotations','excluded'];
+const TABLES=['catalog','sources','glasgow','polar','annotations','excluded','removed'];
 const blockName=path=>path.split('/').at(-1);
 const late=()=>fail('MISSING','Nella cartella mancano ancora dei file: aspetta che il cloud finisca di sincronizzare.');
 

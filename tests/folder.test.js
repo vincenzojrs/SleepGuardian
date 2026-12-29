@@ -18,7 +18,7 @@ const cloud = () => ({files: new Map(), header: null});
 
 // Un Mac: l'archivio locale in memoria, come il server, e la sua vista della cartella.
 function mac(shared) {
-  const data = {revision: 0, changes: 0, published: -1, base: null, blocked: false, sources: [], notes: [], catalog: [], excluded: [],
+  const data = {revision: 0, changes: 0, published: -1, base: null, blocked: false, sources: [], notes: [], catalog: [], excluded: [], removed: [],
     files: new Map(), media: new Map(), sizes: new Map(), parents: {}, aside: [], pending: new Map()};
   const self = {data, shared, failWrite: null};
   const list = () => {
@@ -30,7 +30,7 @@ function mac(shared) {
   self.backend = {
     state: async () => ({revision: data.revision, device: 'PAP', serial: 'S1'}),
     catalog: async () => data.catalog, sources: async () => data.sources, glasgow: async () => [], polar: async () => [],
-    annotations: async () => data.notes, excluded: async () => data.excluded,
+    annotations: async () => data.notes, excluded: async () => data.excluded, removed: async () => data.removed,
     load: async (operation, path) => {
       const row = data.sources.find(r => r.operation === operation && r.path === path);
       return Uint8Array.from(data.files.get(row.sha256)).buffer;
@@ -60,7 +60,7 @@ function mac(shared) {
       adopt: async (operation, request) => {
         assert.equal(request.changes, data.changes);
         const {tables, meta} = request;
-        Object.assign(data, {sources: tables.sources, notes: tables.annotations, catalog: tables.catalog, excluded: tables.excluded,
+        Object.assign(data, {sources: tables.sources, notes: tables.annotations, catalog: tables.catalog, excluded: tables.excluded, removed: tables.removed,
           revision: Math.max(data.revision, meta.revision) + 1, base: request.base, changes: data.changes + 1, blocked: false});
         data.published = data.changes;
         for (const name of request.blocks) data.sizes.set(name, shared.files.get(`blocks/${name.slice(0, 2)}/${name}`).length);

@@ -284,7 +284,7 @@ only('browser', 'senza spazio non si salva nulla', async (env, page) => {
 only('browser', 'un archivio di una versione più recente non si apre e non si tocca', async (env, page) => {
   await page.evaluate(() => new Promise(resolve => {
     window.archive.close();
-    const request = indexedDB.open('sleep-guardian', 10);
+    const request = indexedDB.open('sleep-guardian', 11);
     request.onsuccess = () => { request.result.close(); resolve(); };
   }));
   const error = await page.evaluate(async () => (await import('/archive/browser.js')).openArchive().then(() => null, e => e.code));
@@ -1237,6 +1237,75 @@ only('portatile', 'un import concluso non risulta fallito se dopo il server non 
   await page.route('**/api/excluded', route => committed ? route.abort() : route.continue());
   const {result, code} = await importFiles(page, sample());
   assert.deepEqual([code, result?.added], [undefined, 2]);
+});
+
+// Eliminazione definitiva (ADR 0014): tre notti, note con allegato sulla seconda, una registrazione Polar.
+const GONE = '2026-12-20';
+const card = () => [str([240, 180, 100]), pld(20), pld(21)];
+const worn = () => writePolar({night: 0, start: START - 3600000, fragments: 2, fragmentSeconds: 60, timeZone: 'Europe/Rome'})
+  .map(f => ({path: 'polar/' + f.path, data: f.data}));
+async function filled(page) {
+  await importFiles(page, card());
+  await page.evaluate(async ([files, key]) => {
+    await window.archive.importPolar(window.toFiles(files).map(f => f.file), {zone: 'Europe/Rome', night: key});
+    const noon = Date.parse(key + 'T12:00:00Z');
+    await window.archive.saveAnnotation({id: crypto.randomUUID(), night: key, start: noon + 3600000, end: noon + 3600000,
+      title: 'testo-da-eliminare', text: '', media: [new File(['allegato sintetico'], 'a.png', {type: 'image/png'})]}, 0);
+  }, [encode(worn()), GONE]);
+}
+const rows = page => page.evaluate(async () => {
+  const b = window.archive.backend;
+  return {catalog: (await b.catalog()).map(n => n.key), notes: (await b.annotations()).length, polar: (await b.polar()).length,
+    sources: (await b.sources()).map(s => s.path.startsWith('POLAR/') ? 'POLAR' : s.path.split('_').at(-1) === 'PLD.EDF' ? s.path.split('/')[1] : s.path).sort(),
+    removed: await window.archive.getRemoved(), excluded: await window.archive.getExcluded()};
+});
+const previewGone = page => call(page, 'previewRemoval', GONE);
+const remove = (page, shown) => call(page, 'removeNight', GONE, shown);
+
+both('eliminata una notte esclusa non restano catalogo, note, allegati, registrazioni e originali suoi', async (env, page) => {
+  await filled(page);
+  const [media] = await page.evaluate(() => window.archive.backend.annotations().then(n => n[0].media));
+  await exclude(page, GONE);
+  const next = await nightOf(page, '2026-12-21');
+  const {result: shown} = await previewGone(page);
+  assert.deepEqual([shown.notes.length, shown.media, shown.polar.length, shown.kept, shown.folder, shown.backup], [1, 1, 1, ['STR.EDF'], false, false]);
+  assert.equal((await remove(page, shown)).code, undefined);
+  const after_ = await rows(page);
+  assert.deepEqual(after_, {catalog: ['2026-12-19', '2026-12-21'], notes: 0, polar: 0, sources: ['20261221', 'STR.EDF'], removed: [GONE], excluded: []});
+  assert.equal((await call(page, 'loadMedia', media)).code, 'MEDIA_LOST');
+  // La notte accanto è identica, campioni compresi; cambia solo la revisione.
+  const same = await nightOf(page, '2026-12-21');
+  assert.deepStrictEqual({...same, revision: 0}, {...next, revision: 0});
+  assert.ok(same.revision > next.revision);
+  assert.equal((await restore(page, GONE)).code, 'REMOVED');
+});
+
+both('si elimina solo una notte esclusa, e una nota aggiunta dopo l\'anteprima ferma tutto', async (env, page) => {
+  await filled(page);
+  assert.equal((await previewGone(page)).code, 'NOT_EXCLUDED');
+  await exclude(page, GONE);
+  const {result: shown} = await previewGone(page);
+  // Come da un'altra scheda, rimasta sulla notte: la nota non cambia la revisione dell'archivio.
+  await page.evaluate(key => window.archive.backend.saveAnnotation(0, {id: crypto.randomUUID(), night: key, start: 0, end: 0, title: 'dopo', text: '', media: []}, []), GONE);
+  const before_ = await rows(page);
+  assert.equal((await remove(page, shown)).code, 'CONFLICT');
+  assert.deepStrictEqual(await rows(page), before_);
+});
+
+only('portatile', 'dopo l\'eliminazione il testo della nota e i file non sono più sul disco', async (env, page) => {
+  await filled(page);
+  await exclude(page, GONE);
+  const database = () => fs.readFileSync(path.join(env.server.dir, 'archive.sqlite'));
+  assert.ok(database().includes('testo-da-eliminare'));
+  const files = () => ['sources', 'media'].map(d => fs.readdirSync(path.join(env.server.dir, d)).length);
+  const before_ = files();
+  await remove(page, (await previewGone(page)).result);
+  assert.ok(!database().includes('testo-da-eliminare'));
+  assert.deepEqual(files(), [2, 0], `prima ${before_}`);
+  // Un file rimasto senza riga, per un arresto a metà, sparisce al riavvio.
+  fs.writeFileSync(path.join(env.server.dir, 'sources', 'f'.repeat(64)), 'resto');
+  await env.restart();
+  assert.deepEqual(files(), [2, 0]);
 });
 
 const NIGHT = '2026-12-20';
