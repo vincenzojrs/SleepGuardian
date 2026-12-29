@@ -38,7 +38,8 @@ export function createStrip({root,go}){
    const {start,end,title,media}=note,b=element('button','ap-btn ap-btn--icona strip-note',iconSvg(noteIcon(media)));
    b.type='button';b.dataset.icon=noteIcon(media);b.ariaLabel=`Vai alla nota delle ${clock(start)}: ${title||'senza titolo'}`;
    b.onclick=()=>go(start,end);
-   b.style.left=`clamp(22px, ${at(start)}%, 100% - 22px)`;
+   // Mezzo pulsante dai bordi: segue l'altezza dei comandi.
+   b.style.left=`clamp(var(--spazio-8) / 2, ${at(start)}%, 100% - var(--spazio-8) / 2)`;
    return explains(b,note,inside,n=>n.start,noteTip);
   }));
  }

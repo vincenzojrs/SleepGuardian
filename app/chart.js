@@ -77,10 +77,10 @@ export function createCharts({host,onHover,onSelect,onMove,onOrder}){
    const ctx=size(cards.get(metric).canvas,HEIGHT),slice=values.slice(from,from+span),mean=average.slice(from,from+span);
    const known=[...slice,...mean].filter(v=>v!==null);
    const {min,max,ticks}=niceScale(Math.min(0,...known),Math.max(0,...known)||1,4),y=v=>BASE-(v-min)/(max-min)*(BASE-TOP),zero=y(0);
-   ctx.font='14px '+css.fontFamily;ctx.textAlign='right';
+   ctx.font='12px '+css.fontFamily;ctx.textAlign='right';
    for(const tick of ticks){
     ctx.fillStyle=colour('--filetto');ctx.fillRect(LEFT,Math.round(y(tick)),width-LEFT,1);
-    ctx.fillStyle=css.color;ctx.fillText(number(tick)+(unit==='h'?' h':''),LEFT-8,y(tick)+5);
+    ctx.fillStyle=css.color;ctx.fillText(number(tick)+(unit==='h'?' h':''),LEFT-8,y(tick)+4);
    }
    view.forEach((day,i)=>{
     if(day.excluded){
@@ -107,7 +107,7 @@ export function createCharts({host,onHover,onSelect,onMove,onOrder}){
    if(at>=0){ctx.strokeStyle=colour('--accento-forte');ctx.lineWidth=2;ctx.strokeRect(Math.min(x(at),width-Math.max(3,step)-1),1,Math.max(3,step),HEIGHT-2);}
   }
   const ctx=size(axis,AXIS),every=Math.max(1,Math.ceil(LABEL/step)),multiYear=view.length>0&&view[0].key.slice(0,4)!==view.at(-1).key.slice(0,4);
-  ctx.fillStyle=css.color;ctx.font='14px '+css.fontFamily;ctx.textAlign='center';
+  ctx.fillStyle=css.color;ctx.font='12px '+css.fontFamily;ctx.textAlign='center';
   // Dal mezzo del primo intervallo, così la prima data non va spinta sopra la seconda.
   view.forEach((day,i)=>{if(i%every===Math.floor(every/2))ctx.fillText(dateShort(day.key,multiYear),Math.max(LABEL/2,Math.min(width-LABEL/2,x(i)+step/2)),16);});
   // Un segno per giorno con note, sotto la sua colonna. La riga dei valori dice quante sono.

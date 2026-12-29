@@ -75,7 +75,8 @@ const at = async (page, fraction) => {
   const plot = page.locator('.signal[data-signal="Flow.40ms"] .plot');
   await plot.scrollIntoViewIfNeeded();
   const box = await plot.boundingBox();
-  return {x: box.x + 60 + fraction * (box.width - 72), y: box.y + 80};
+  // Coordinata intera: il doppio clic la tronca, e più di un pixel sono molti secondi.
+  return {x: Math.round(box.x + 60 + fraction * (box.width - 72)), y: box.y + 80};
 };
 
 both('doppio clic su un grafico annota l\'istante, il pulsante l\'intervallo visibile; i segni sono su tutti i grafici', async (page, env) => {
