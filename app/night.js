@@ -4,6 +4,7 @@ import {createPlot} from './plot.js';
 import {createGlasgowPlot,chosen} from './glasgow-plot.js';
 import {createNotes} from './notes.js';
 import {createEventList} from './event-list.js';
+import {createStrip} from './strip.js';
 import {number,duration,clock,dateTitle,dateLong,datePrep,unitName,glasgowText,shiftText,sensorName,nightSummary,NAMES} from './format.js';
 import {createEventSymbol} from './symbols.js';
 import {iconSvg,createSelector} from './ui.js';
@@ -66,10 +67,11 @@ export function createNight({archive,onClose,glasgow,onHide,onExclude,onAlign}){
  document.querySelector('.night-side').prepend(createSelector({id:'night-tabs',label:'Dettagli della notte',options:TABS,value:'eventi',onChange:showTab}));
  const ask=createClient(),{shown,order,choice}=saved(),cards=new Map();
  let keys=[],key=null,night=null,view=null,history=[],opening=new AbortController(),drawing=new AbortController(),cursor=null,answered=null,asking=false,figured,turn=0,dragged=null,width=0,marks=[];
- const notes=createNotes({archive,
-  // Un istante si guarda nei due minuti attorno, come un evento.
-  go:(start,end)=>{if(view)end>start?go(start,end-start):go(start-60000,120000);},
-  onChange(list){marks=list;for(const {plot} of cards.values())plot.notes(list);}});
+ // Un istante si guarda nei due minuti attorno, come un evento.
+ const goNote=(start,end)=>{if(view)end>start?go(start,end-start):go(start-60000,120000);};
+ const strip=createStrip({root:$('strip'),go:goNote});
+ const notes=createNotes({archive,go:goNote,
+  onChange(list){marks=list;strip.notes(list);for(const {plot} of cards.values())plot.notes(list);}});
 
  $('zoom-bar').prepend(createSelector({id:'span',label:'Durata',options:SPANS,value:'all',onChange:value=>go(view.start,value==='all'?Infinity:value*1000)}));
  const eventList=createEventList({go:time=>view&&go(time-60000,120000)});
@@ -141,7 +143,7 @@ export function createNight({archive,onClose,glasgow,onHide,onExclude,onAlign}){
   notes.clear();$('night-notes').hidden=$('note-add').hidden=true;
   for(const {plot,csv} of cards.values()){plot.clear();csv?.clear();}
   $('night-body').hidden=true;$('night-summary').textContent='';$('night-problems').replaceChildren();
-  $('night-stats').hidden=true;$('stats-empty').hidden=true;eventList.clear();$('night-glasgow').hidden=true;$('night-polar').hidden=true;$('night-sensors').hidden=true;clearSettings('');
+  $('night-stats').hidden=true;$('stats-empty').hidden=true;eventList.clear();strip.clear();$('night-glasgow').hidden=true;$('night-polar').hidden=true;$('night-sensors').hidden=true;clearSettings('');
  }
  async function open(wanted,focus=true,keep=null){
   wipe();key=wanted;
@@ -160,7 +162,7 @@ export function createNight({archive,onClose,glasgow,onHide,onExclude,onAlign}){
   $('night-notes').hidden=$('note-add').hidden=false;notes.open(night);
   if(night.channels.length){
    $('night-body').hidden=false;
-   meet();choices();arrange();
+   meet();choices();arrange();strip.show(night);
    (keep?go(keep.start,keep.end-keep.start,false):go(night.origin,night.end-night.origin,false)).then(()=>{settings(signal);breaths(signal);});
   }else settings(signal);
  }
@@ -372,6 +374,7 @@ export function createNight({archive,onClose,glasgow,onHide,onExclude,onAlign}){
   if(remember){history.push(view);history=history.slice(-50);}
   span=Math.min(total,Math.max(SHORTEST,span));start=Math.max(night.origin,Math.min(night.end-span,start));
   view={start,end:start+span};
+  strip.window(view);
   eventList.unpick();eventList.position(span===total?-Infinity:start+span/2);
   $('goto-note').textContent='';
   const whole=span===total,fixed=SPANS.some(([value])=>value*1000===span);

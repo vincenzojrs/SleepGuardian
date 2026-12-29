@@ -448,8 +448,8 @@ test('dopo uno zoom la linea resta sul suo istante anche prima della risposta', 
     await openNight(page, '2026-12-20');
     await hover(page, 'Flow.40ms', 0.1);
     await page.evaluate(() => { window.hold = m => m.method === 'getSamples'; });
-    // Da tastiera: il puntatore resta dov'era, e con lui la linea.
-    await page.locator('#span button[value="3600"]').press('Enter');
+    // Senza scorrere la pagina: il puntatore resta sul grafico, e con lui la linea.
+    await page.locator('#span button[value="3600"]').evaluate(b => b.click());
     await settle(page);
     // 1.260 s su 3.600.
     const width = (await plot(page, 'Flow.40ms').boundingBox()).width - 72;
@@ -1377,4 +1377,30 @@ both('durata a pulsanti; indietro, avanti e annulla solo da ingranditi', async p
   await page.locator('#undo-zoom').press('Enter');
   await settle(page);
   assert.equal(await page.evaluate(() => document.activeElement.textContent), 'Notte intera');
+});
+
+// Posizioni della striscia, in percentuale della notte.
+const percent = (page, selector, key = 'left') => page.locator('#strip ' + selector).evaluateAll((list, key) => list.map(e => Math.round(parseFloat(e.style[key]) * 100) / 100), key);
+
+both('la striscia mostra tratti, eventi per tipo e la finestra visibile', async page => {
+  await openNight(page, '2026-12-20');
+  const labels = await page.locator('#strip .strip-label').allTextContents();
+  assert.deepEqual(labels.slice(0, 2), ['Note', 'Tratti']);
+  assert.match(labels[2], /^Apnee ostruttive \d+$/);
+  assert.equal(labels.slice(2).reduce((sum, label) => sum + Number(label.split(' ').at(-1)), 0), 10);
+  assert.equal(await page.locator('#strip .strip-mark').count(), 10);
+  assert.equal(await page.locator('#strip .strip-mark:not([aria-hidden])').count(), 0);
+  assert.equal(await page.locator('#strip .strip-interval').count(), 3);
+  // La notte va dalle 22:00 all'1:30: il primo evento è a 600 s su 12.600.
+  assert.equal((await percent(page, '.strip-mark'))[0], 4.76);
+  assert.equal((await percent(page, '.strip-interval'))[0], 0);
+  assert.equal(await page.locator('#strip .strip-window').isVisible(), false);
+  await page.locator('#event-next').click();
+  await settle(page);
+  assert.equal(await page.locator('#strip .strip-window').isVisible(), true);
+  assert.deepEqual([await percent(page, '.strip-window'), await percent(page, '.strip-window', 'width')], [[4.29], [0.95]]);
+  // Il solo riepilogo non ha striscia.
+  await page.locator('#night-previous').click();
+  await page.waitForFunction(() => /4 h 00/.test(document.getElementById('night-summary').textContent));
+  assert.equal(await page.locator('#strip').isVisible(), false);
 });

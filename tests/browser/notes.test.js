@@ -96,6 +96,17 @@ both('doppio clic su un grafico annota l\'istante, il pulsante l\'intervallo vis
   await page.locator('#span button[value="all"]').click();
   await settle(page);
 
+  // Nella striscia ogni nota è un pulsante che porta ai suoi grafici.
+  const pins = page.locator('#strip .strip-note');
+  assert.deepEqual(await pins.evaluateAll(list => list.map(b => [b.ariaLabel, b.dataset.icon])),
+    [['Vai alla nota delle 22:00:00: Intervallo', 'text'], [await pins.nth(1).getAttribute('aria-label'), 'text']]);
+  assert.match(await pins.nth(1).getAttribute('aria-label'), /^Vai alla nota delle 22:5\d:\d\d: Istante$/);
+  await pins.first().press('Enter');
+  await settle(page);
+  assert.equal(await range(page), 'Dalle 22:00:00 alle 22:10:00');
+  await page.locator('#span button[value="all"]').click();
+  await settle(page);
+
   const shown = await marks(page), count = await page.locator('.signal').count();
   assert.ok(count > 4 && await page.locator('.signal[data-signal^="polar:"]').count() > 0);
   assert.equal(shown.length, count);
@@ -117,7 +128,7 @@ both('una nota si modifica, si raggiunge e si rimuove solo dopo la conferma', as
   assert.deepEqual(await titles(page), ['23:00:00 · <b>Titolo</b>']);
   assert.equal(await page.locator('.note-text').textContent(), '<img src=x onerror=alert(1)>\nseconda riga');
   assert.equal(await page.locator('#note-list b, #note-list img').count(), 0);
-  await page.getByRole('button', {name: /^Vai alla nota/}).click();
+  await page.locator('#note-list').getByRole('button', {name: /^Vai alla nota/}).click();
   await settle(page);
   assert.equal(await range(page), 'Dalle 22:59:00 alle 23:01:00');
 
@@ -197,6 +208,7 @@ both('gli allegati si leggono solo aprendo la nota, si vedono e si ascoltano', a
     return found.length === 2 && found.every(m => m.readyState >= 1) && document.querySelector('#note-list img')?.naturalWidth === 16;
   });
   assert.equal(await page.locator('#note-list figure').count(), 3);
+  assert.equal(await page.locator('#strip .strip-note').getAttribute('data-icon'), 'audio');
   const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('link', {name: 'Scarica synthetic-0.jpg'}).click()]);
   assert.equal(download.suggestedFilename(), 'synthetic-0.jpg');
   assert.deepEqual(fs.readFileSync(await download.path()), first.media[0].data);
