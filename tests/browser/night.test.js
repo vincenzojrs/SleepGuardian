@@ -138,7 +138,6 @@ const near = (actual, expected, what) => assert.ok(actual && actual.every((v, i)
 const DEFAULTS = ['Flow.40ms', 'Press.2s', 'Leak.2s', 'FlowLim.2s', 'glasgow'];
 
 for (const scale of [1, 2]) both(`dalla barra al flusso, poi fino ai campioni, a densità ${scale}×`, async page => {
-  assert.ok(await page.locator('#open-night').isDisabled());
   await openNight(page, '2026-12-20');
   assert.equal(await page.locator('#view-recap').isVisible(), false);
   assert.equal(await page.locator('#nights-list').isVisible(), false);
@@ -1772,4 +1771,57 @@ both('la media mobile si sceglie dal menu di FC e RMSSD, e si ritrova alla riape
   await action(page, 'polar:hr', 'Nessuna');
   await settle(page);
   assert.match((await hover(page, 'polar:hr', 0.5))['polar:hr'], /Frequenza cardiaca (50|70)$/);
+});
+
+both('colonna "Ultima notte": la notte si legge senza aprirla, si cambia e ci si scrive una nota', async page => {
+  const column = page.locator('#last-night-column');
+  assert.equal(await column.locator('h3').textContent(), 'Lunedì 21 dicembre 2026');
+  assert.equal(await column.locator('.ap-sezione').textContent(), 'Ultima notte');
+  // Gli orari vengono dal catalogo; eventi e curve dagli originali, a richiesta.
+  assert.equal(await column.locator('path').count(), 0);
+  await column.getByRole('button', {name: 'Mostra eventi e curve'}).click();
+  await column.locator('[data-metric="pressure"] path').waitFor({state: 'attached'});
+  assert.equal(await column.locator('[data-metric="pressure"] .column-value').textContent(), '9,0 cmH2O');
+  assert.ok(await column.getByRole('button', {name: 'Notte successiva'}).isDisabled());
+  await column.getByRole('button', {name: 'Notte precedente'}).click();
+  await column.locator('.ap-sezione', {hasText: 'Notte scelta'}).waitFor();
+  await column.locator('[data-metric="events"] .event-symbol').first().waitFor();
+  assert.equal(await column.locator('h3').textContent(), 'Domenica 20 dicembre 2026');
+  assert.equal(await column.locator('.column-summary').textContent(), 'Dalle 22:00 alle 01:30, 3 h 00 di uso in tre tratti. Dati: PAP.');
+  assert.ok((await text(page, 'readout')).startsWith('20 dicembre 2026'));
+  await column.getByRole('button', {name: 'Scrivi una nota'}).click();
+  await page.locator('#note-form').waitFor();
+  assert.equal(await text(page, 'night-title'), 'Domenica 20 dicembre 2026');
+});
+
+both('"Ultima notte": cambiando notte in fretta non restano eventi e curve di un\'altra, e il fuoco non si perde', async page => {
+  const column = page.locator('#last-night-column');
+  await column.getByRole('button', {name: 'Mostra eventi e curve'}).click();
+  await column.locator('[data-metric="pressure"] path').waitFor({state: 'attached'});
+  // Due clic nello stesso istante: indietro e subito avanti.
+  await page.evaluate(() => { document.getElementById('column-previous').click(); document.getElementById('column-next').click(); });
+  await column.locator('[data-metric="pressure"] path').waitFor({state: 'attached'});
+  await page.waitForTimeout(1500);
+  assert.equal(await column.locator('h3').textContent(), 'Lunedì 21 dicembre 2026');
+  assert.equal(await column.locator('.event-symbol').count(), 0);
+  // Arrivati alla prima notte il fuoco passa all'altra freccia.
+  await column.getByRole('button', {name: 'Notte precedente'}).focus();
+  while (await column.getByRole('button', {name: 'Notte precedente'}).isEnabled()) await page.keyboard.press('Enter');
+  assert.equal(await page.evaluate(() => document.activeElement.id), 'column-next');
+});
+
+test('con le notti sotto 4 ore nascoste si esclude l\'unica visibile senza errori', async () => {
+  const start = START + 2 * 86400000, long = {path: `DATALOG/20261222/${stamp(start)}_PLD.edf`, data: therapyFile('PLD', 0, start, 5 * 3600, {'Press.2s': 9})};
+  await withNights('browser', async page => {
+    page.on('dialog', dialog => dialog.accept());
+    await page.locator('#hide-short').evaluate(box => box.click());
+    const column = page.locator('#last-night-column');
+    await column.locator('h3', {hasText: '22 dicembre'}).waitFor();
+    await column.getByRole('button', {name: 'Apri la notte'}).click();
+    await page.locator('#night-exclude').click();
+    await page.locator('#excluded button').waitFor();
+    assert.match(await text(page, 'status'), /esclusa\.$/);
+    await page.evaluate(() => { location.hash = 'recap'; });
+    await column.locator('h3', {hasText: '21 dicembre'}).waitFor();
+  }, {files: [...sample().filter(f => !f.path.endsWith('STR.edf')), other(), long]});
 });

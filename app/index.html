@@ -35,10 +35,19 @@
   <input id="sensor-folder" type="file" webkitdirectory multiple disabled hidden>
   <main class="ap-pagina">
   <p id="status" role="status"></p>
+  <div id="progress" class="ap-barra" role="progressbar" aria-label="Avanzamento dell'import" aria-valuemin="0" aria-valuemax="100" hidden><div></div></div>
+  <div id="loading" class="ap-scheletro" aria-hidden="true"></div>
+  <section class="ap-scheda" id="import-failed" aria-labelledby="import-failed-title" hidden></section>
   <ul id="errors" class="ap-avviso"></ul>
   <fieldset class="ap-scheda" id="sensor-preview" hidden>
-    <legend class="ap-sezione">Collegare i dati di un sensore</legend>
-    <p id="sensor-times"></p>
+    <legend class="solo-lettori">Collegare i dati di un sensore</legend>
+    <div class="preview-head">
+      <div>
+        <h2 class="ap-titolo" id="sensor-title" tabindex="-1">Collega i dati di un sensore</h2>
+        <p id="sensor-times"></p>
+      </div>
+      <button class="ap-btn" id="sensor-other" type="button">Scegli un altro file</button>
+    </div>
     <ul id="sensor-warnings" class="warning ap-avviso"></ul>
     <div class="filters">
       <label class="ap-campo" id="sensor-zone-field">Fuso dell'orologio del ventilatore <input id="sensor-zone"></label>
@@ -50,6 +59,9 @@
         <option value="rel-ms">millisecondi dall'inizio</option><option value="rel-s">secondi dall'inizio</option>
       </select></label>
     </div>
+    <div id="sensor-timeline" hidden></div>
+    <p id="sensor-overlap"></p>
+    <h3 class="ap-sezione">Quali canali vuoi vedere?</h3>
     <table class="ap-tabella" id="sensor-channels">
       <thead><tr><th>Canale</th><th>Nome</th><th>Unità</th><th>Contenuto</th></tr></thead>
       <tbody></tbody>
@@ -63,6 +75,7 @@
       <button class="ap-btn ap-btn--contesto" id="sensor-confirm" type="button">Collega</button>
       <button class="ap-btn" id="sensor-cancel" type="button">Annulla</button>
     </div>
+    <p id="sensor-why" class="ap-nota" role="status"></p>
   </fieldset>
   <fieldset class="ap-scheda" id="polar-preview" hidden>
     <legend class="ap-sezione">Collegare la registrazione Polar</legend>
@@ -103,8 +116,10 @@
     </div>
     <dl id="cards"></dl>
   </section>
+  <div class="recap-grid">
   <section class="ap-scheda" id="trend" aria-label="Andamento" hidden>
     <div class="trend-head">
+      <span id="view-selector"></span>
       <button id="metrics-choose" class="ap-btn ap-btn--icona" type="button" aria-label="Scegli le metriche del grafico" popovertarget="metrics-menu"></button>
     </div>
     <div id="metrics-menu" class="ap-menu" popover>
@@ -122,9 +137,19 @@
       <p id="period" class="ap-nota"></p>
       <span id="span-selector"></span>
     </div>
+    <div id="calendar-bar" class="span-row" hidden>
+      <p id="calendar-period" class="ap-nota"></p>
+      <div class="bar">
+        <button class="ap-btn" id="calendar-first" type="button">Prima notte</button>
+        <button class="ap-btn ap-btn--icona" id="calendar-previous" type="button" aria-label="Settimane precedenti">&lsaquo;</button>
+        <button class="ap-btn ap-btn--icona" id="calendar-next" type="button" aria-label="Settimane successive">&rsaquo;</button>
+        <button class="ap-btn" id="calendar-last" type="button">Ultima notte</button>
+      </div>
+    </div>
     <p id="empty"></p>
+    <div id="calendar" hidden></div>
     <div id="chart" tabindex="0" role="group" aria-label="Grafici per notte. Frecce, Inizio e Fine per scegliere la notte."></div>
-    <p class="legend"><span class="recent">Ultime 14 notti</span><span class="past">Notti precedenti</span><span class="average">Media mobile, 14 notti</span><span class="left-out">Notte esclusa</span><span class="" id="gap-legend"></span></p>
+    <p class="legend" id="chart-legend"><span class="recent">Ultime 14 notti</span><span class="past">Notti precedenti</span><span class="average">Media mobile, 14 notti</span><span class="left-out">Notte esclusa</span><span class="" id="gap-legend"></span></p>
     <div id="overview">
       <button class="ap-btn" id="first-night" type="button">Prima notte</button>
       <div class="overview-track">
@@ -135,11 +160,24 @@
       <button class="ap-btn" id="last-night" type="button">Ultima notte</button>
     </div>
     <p id="readout" aria-live="polite"></p>
-    <button class="ap-btn ap-btn--contesto" id="open-night" type="button" disabled>Apri la notte</button>
     <p id="notes-status" role="status"></p>
     <p id="episodes" role="status"></p>
     <p id="glasgow-status" role="status"></p>
   </section>
+  <aside class="ap-scheda" id="last-night-column" aria-label="La notte scelta" hidden>
+    <div class="column-head">
+      <h2 class="ap-sezione">Ultima notte</h2>
+      <button id="column-previous" class="ap-btn ap-btn--icona" type="button" aria-label="Notte precedente">&lsaquo;</button>
+      <button id="column-next" class="ap-btn ap-btn--icona" type="button" aria-label="Notte successiva">&rsaquo;</button>
+    </div>
+    <div id="column-body"></div>
+    <button class="ap-btn" id="column-more" type="button">Mostra eventi e curve</button>
+    <div class="bar">
+      <button class="ap-btn ap-btn--contesto" id="open-night" type="button" disabled>Apri la notte</button>
+      <button class="ap-btn" id="column-note" type="button">Scrivi una nota</button>
+    </div>
+  </aside>
+  </div>
   </section>
   <section id="view-notti" class="view" aria-label="Notti" hidden>
   <details class="ap-scheda" id="nights-list" open>
@@ -148,6 +186,7 @@
       <thead></thead>
       <tbody></tbody>
     </table>
+    <p id="nights-excluded" class="ap-nota" hidden></p>
   </details>
   <section id="night" aria-labelledby="night-title" hidden>
     <button class="ap-btn" id="night-close" type="button">Torna all'andamento</button>
@@ -307,9 +346,18 @@
   </section>
   </section>
   <section id="view-note" class="view" aria-label="Note" hidden>
-    <p>Le note si leggono e si scrivono in ogni notte.</p>
+    <h2 class="ap-titolo">Note</h2>
+    <p id="notes-empty" hidden></p>
+    <ul id="all-notes"></ul>
   </section>
   <section id="view-impostazioni" class="view" aria-label="Impostazioni" hidden>
+  <fieldset class="ap-scheda" id="backup" tabindex="-1">
+    <legend class="ap-sezione">Backup</legend>
+    <p id="backup-status" role="status"></p>
+    <ul id="backup-versions"></ul>
+    <ul id="backup-missing" class="warning ap-avviso"></ul>
+    <div id="backup-actions" class="filters"></div>
+  </fieldset>
   <fieldset class="ap-scheda" id="sync" hidden>
     <legend class="ap-sezione">Cartella sincronizzata</legend>
     <p id="sync-status" role="status"></p>
@@ -324,13 +372,6 @@
     <p id="migrate-status" role="status"></p>
     <ul id="migrate-report"></ul>
     <div id="migrate-actions" class="filters"></div>
-  </fieldset>
-  <fieldset class="ap-scheda" id="backup" tabindex="-1">
-    <legend class="ap-sezione">Backup</legend>
-    <p id="backup-status" role="status"></p>
-    <ul id="backup-versions"></ul>
-    <ul id="backup-missing" class="warning ap-avviso"></ul>
-    <div id="backup-actions" class="filters"></div>
   </fieldset>
   <fieldset class="ap-scheda" id="excluded" hidden disabled>
     <legend class="ap-sezione"></legend>

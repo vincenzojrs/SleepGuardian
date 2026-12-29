@@ -3,6 +3,7 @@
 import {calendar,rolling} from '../engine/series.js';
 import {createCharts,noteCount} from './chart.js';
 import {createOverview} from './overview.js';
+import {createCalendar} from './calendar.js';
 import {createTrendMenu,SPANS} from './trend-menu.js';
 import {number,duration,dateLong,datePrep,unitName,NAMES} from './format.js';
 import {createSelector} from './ui.js';
@@ -26,16 +27,16 @@ const channelsOf=nights=>[...new Set(nights.flatMap(n=>n.channels))];
 // Le metriche che si leggono dal catalogo.
 export const catalogMetrics=nights=>['usage','apnea','hypopnea','polar:hr','polar:rmssd',...channelsOf(nights).map(c=>'mean:'+c)];
 
-// onOpen(key): si apre la notte scelta nel grafico. glasgow(key): il risultato di una notte, come in glasgow.js.
-export function createTrend({onOpen,glasgow}){
+// onPick(): la notte scelta o quelle mostrate possono essere cambiate. glasgow(key): il risultato di una notte, come in glasgow.js.
+export function createTrend({glasgow,onPick}){
  const counted=new Map();
  // from: il primo giorno del periodo, per data. null: si guarda la fine e la si segue.
- let archive,nights=[],rows=[],units={},definitions=[],days=[],active=[],excluded=[],notes={},noteTurn=0,from=null,hovered=null,selected=null,job=null,timer=0,failure='',turn=0,withoutZeros=false;
- const chart=createCharts({host:$('chart'),onHover:key=>{hovered=key;readout();},onSelect:key=>{selected=key;$('open-night').disabled=key===null;readout();},
+ let archive,nights=[],rows=[],units={},definitions=[],days=[],active=[],excluded=[],notes={},noteTurn=0,from=null,mode='chart',sources={},hovered=null,selected=null,job=null,timer=0,failure='',turn=0,withoutZeros=false;
+ const chart=createCharts({host:$('chart'),onHover:key=>{hovered=key;readout();},onSelect:key=>{selected=key;month.select(key);readout();onPick();},
   onMove:move,onOrder:(metric,what)=>{menu.move(metric,what);if(!chart.focus(metric))$('metrics-choose').focus();}});
+ const month=createCalendar({host:$('calendar'),onSelect:key=>chart.select(key)});
  const overview=createOverview({host:$('overview'),onMove:move});
  const menu=createTrendMenu({onChange:refresh});
- $('open-night').onclick=()=>onOpen(selected);
  // I colori stanno nel foglio di stile: i canvas li prendono da lì.
  matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{if(archive)show();});
  const threshold=d=>Math.max(0,$(d.input).valueAsNumber||0);
@@ -84,13 +85,13 @@ export function createTrend({onOpen,glasgow}){
    const found=new Map(days.map((day,i)=>[day.key,raw[i]])),values=raw.map(v=>v??null);
    // Totale degli eventi su totale delle ore, come la scheda in cima.
    const average=rolling(days,row=>found.get(row.key),d.metric==='events'?row=>[row.apnea+row.hypopnea,row.usage]:undefined);
-   return {...d,values,average,waiting:new Set(days.filter((_,i)=>raw[i]===undefined).map(day=>day.key))};
+   return {...d,values,average,ratio:d.metric==='events'?row=>[row.apnea+row.hypopnea,row.usage]:undefined,waiting:new Set(days.filter((_,i)=>raw[i]===undefined).map(day=>day.key))};
   });
-  $('chart').hidden=$('span-row').hidden=!metrics.length;
   $('empty').textContent=!kept.length?'Nessuna notte con questi filtri.':metrics.length?'':'Scegli almeno una metrica.';
   $('gap-legend').textContent=$('hide-short').checked?'Spazio vuoto: nessun dato o notte sotto 4 ore':'Spazio vuoto: nessun dato';
   show();
   compute(kept,metrics);
+  onPick();
  }
  // Il periodo cambia senza rifare i calcoli.
  function show(){
@@ -105,7 +106,11 @@ export function createTrend({onOpen,glasgow}){
    return {...d,state};
   });
   chart.show({days,series,from:at,span,recentFrom,notes});
-  overview.show({days:active.length?days:[],values:active[0]?.values??[],from:at,span});
+  const calendarShown=mode==='calendar'&&active.length>0,chartShown=mode==='chart'&&active.length>0;
+  $('chart').hidden=$('span-row').hidden=$('chart-legend').hidden=!chartShown;
+  $('calendar').hidden=$('calendar-bar').hidden=!calendarShown;
+  overview.show({days:chartShown?days:[],values:active[0]?.values??[],from:at,span});
+  if(calendarShown)month.show({days,series:active,recentFrom,notes,sources,selected});
   readout();
  }
  function readout(){
@@ -120,10 +125,11 @@ export function createTrend({onOpen,glasgow}){
   const mine=++noteTurn;
   let found={},failed='';
   try{found=await archive.getNoteNights();}catch(e){failed=`Note non lette. ${e.message}`;}
+  const linked=await archive.getSourceNights().catch(()=>({}));
   if(mine!==noteTurn)return;
   $('notes-status').textContent=failed;
-  if(JSON.stringify(found)===JSON.stringify(notes))return;
-  notes=found;show();
+  if(JSON.stringify([found,linked])===JSON.stringify([notes,sources]))return;
+  notes=found;sources=linked;show();
  }
 
  function compute(kept,metrics){
@@ -178,6 +184,8 @@ export function createTrend({onOpen,glasgow}){
    menu.span=Number(chosen);
    if(from!==null)move(Math.max(0,end-menu.span));else show();
   }}));
+ $('view-selector').replaceWith(createSelector({id:'recap-view',label:'Vista del Recap',value:mode,options:[['chart','Grafico'],['calendar','Calendario']],
+  onChange(chosen){mode=chosen;show();if(mode==='calendar')month.select(selected);}}));
  $('exclude-zeros').onchange=async()=>{
   const mine=turn+1;
   try{if(await reread())refresh();}
@@ -198,6 +206,12 @@ export function createTrend({onOpen,glasgow}){
   },
   notes:()=>archive&&readNotes(),
   stop,resume:refresh,
+  // La notte scelta nel grafico o nel calendario, o null.
+  selected:()=>selected,
+  // Passa a un'altra notte.
+  select:key=>chart.reveal(key),
+  // Le notti che il grafico mostra, senza quelle nascoste.
+  nights:()=>days.filter(day=>day.row).map(day=>day.key),
   // Sono arrivati risultati Glasgow: si ridisegna solo se si vedono.
   update(){if(menu.chosen().includes('glasgow'))render();}
  };

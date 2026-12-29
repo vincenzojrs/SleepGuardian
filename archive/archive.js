@@ -10,7 +10,7 @@ import {nightKeys,onlyDay,buildNight,summarizeNight,eventCounts} from '../engine
 import {signalWindow,sampleAt} from '../engine/window.js';
 import {movingAverage} from '../engine/average.js';
 import {createCache} from './cache.js';
-import {createPolar,labelsOf,PREFIX} from './polar.js';
+import {createPolar,labelsOf,PREFIX,visible} from './polar.js';
 import {createSensors,sensorLabels,SENSOR} from './sensors.js';
 import {createAlignment} from './alignment.js';
 import {analyzeChannel,heatBins,breathStats,VERSION as GLASGOW} from '../engine/glasgow.js';
@@ -119,7 +119,7 @@ export function createArchive(backend){
   return result;
  }
  // Di una versione in più si salva solo ciò che ha un'impronta nuova ed è leggibile.
- async function newFiles(picked,stored,onProgress){
+ async function newFiles(picked,stored,onProgress,onEmpty){
   const latest=new Map();
   for(const v of [...stored].sort((a,b)=>a.revision-b.revision))latest.set(v.path,v);
   const fresh=[],errors=[];let present=0,empty=0,count=0;
@@ -138,7 +138,7 @@ export function createArchive(backend){
     }
     fresh.push(source);
    }catch(e){
-    if(e.code==='EDF_NO_DATA')empty++;else errors.push({path,message:e.message});
+    if(e.code==='EDF_NO_DATA'){empty++;onEmpty?.(path);}else errors.push({path,message:e.message});
    }
   }
   return {fresh,present,empty,errors};
@@ -198,13 +198,13 @@ export function createArchive(backend){
  }
 
  // files: [{path, file}]. Finché l'import non si conclude l'archivio resta com'era.
- function importSources(files,{onProgress}={}){
+ function importSources(files,{onProgress,onEmpty}={}){
   return navigator.locks.request(backend.lock,async()=>{
    const state=await backend.state(),{picked,serials,philips,errors,ignored}=await read(files),[serial]=serials;
    const stored=await papSources(),other=picked.size&&stored.some(v=>isPhilips(v.name)!==philips);
    if(other||serial&&state.serial&&serial!==state.serial)throw fail('OTHER_DEVICE','La cartella è di un altro apparecchio: un archivio ne contiene uno solo.');
    // I percorsi Philips sono già gli stessi da qualunque cartella.
-   const found=await newFiles(philips?picked:asStored(picked,stored),stored,onProgress);
+   const found=await newFiles(philips?picked:asStored(picked,stored),stored,onProgress,onEmpty);
    errors.push(...found.errors);
    try{
     if(!found.fresh.length&&!state.revision)throw fail('NO_NIGHTS','Nessuna notte leggibile nella cartella scelta.');
@@ -536,13 +536,22 @@ export function createArchive(backend){
  });
 
  // Note: hanno una revisione ciascuna e non toccano quella dell'archivio, quindi nemmeno import e calcoli in corso.
- const getAnnotations=async key=>(await backend.excluded()).includes(key)?[]
-  :(await backend.annotations(key)).sort((a,b)=>a.start-b.start||(a.id<b.id?-1:1));
+ const getAnnotations=async key=>{
+  const out=new Set(await backend.excluded());
+  // Senza key: le note di tutte le notti, con una lettura sola.
+  return out.has(key)?[]:(await backend.annotations(key)).filter(n=>!out.has(n.night)).sort((a,b)=>a.start-b.start||(a.id<b.id?-1:1));
+ };
  // Quante note ha ogni notte, per il grafico del Recap: senza le escluse e senza leggere allegati.
  async function getNoteNights(){
   const out=new Set(await backend.excluded()),count={};
   for(const {night} of await backend.annotations())if(!out.has(night))count[night]=(count[night]??0)+1;
   return count;
+ }
+ // Che cosa è collegato a ogni notte oltre al ventilatore, per il calendario del Recap.
+ async function getSourceNights(){
+  const found={};
+  for(const r of visible(await backend.polar(),new Set(await backend.excluded())))for(const name of r.type?r.channels.map(c=>c.name):['Polar'])(found[r.night]??=new Set()).add(name);
+  return Object.fromEntries(Object.entries(found).map(([night,names])=>[night,[...names]]));
  }
  // change: la nota; in media le voci già salvate o i File nuovi. expected 0 per una nota nuova.
  async function saveAnnotation({id,night,start,end,title,text,media},expected){
@@ -579,5 +588,5 @@ export function createArchive(backend){
   return new Blob([bytes],{type});
  }
 
- return {getAnnotations,getNoteNights,saveAnnotation,removeAnnotation,loadMedia,previewPolar:polar.preview,importPolar,getPolar:polar.rows,hidePolar,previewAlignment:alignment.preview,alignRecording,previewSensor:sensors.preview,importSensor,getExcluded,excludeNight,restoreNight,listNights,getTrend,getNight,getSettings,getSignalWindow,exportSignal,getSamples,episodes,getGlasgow,getGlasgowDetail,getGlasgowBins,getRevision,analyzeGlasgow,importSources,exportArchive,folder,backup,migrate,backend,where:backend.where,persist:backend.persist,close:backend.close};
+ return {getAnnotations,getNoteNights,getSourceNights,saveAnnotation,removeAnnotation,loadMedia,previewPolar:polar.preview,importPolar,getPolar:polar.rows,hidePolar,previewAlignment:alignment.preview,alignRecording,previewSensor:sensors.preview,importSensor,getExcluded,excludeNight,restoreNight,listNights,getTrend,getNight,getSettings,getSignalWindow,exportSignal,getSamples,episodes,getGlasgow,getGlasgowDetail,getGlasgowBins,getRevision,analyzeGlasgow,importSources,exportArchive,folder,backup,migrate,backend,where:backend.where,persist:backend.persist,close:backend.close};
 }

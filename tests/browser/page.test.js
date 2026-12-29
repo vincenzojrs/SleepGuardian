@@ -8,6 +8,7 @@ const path = require('node:path');
 const {chromium} = require('playwright');
 const {BACKENDS} = require('./helpers.js');
 const {sampleNight, therapyFile} = require('../synthetic/sample-night.js');
+const {philipsCard} = require('../synthetic/philips-card.js');
 
 // La cartella della SD, scritta su disco perché la si sceglie dal campo della pagina.
 const card = fs.mkdtempSync(path.join(os.tmpdir(), 'sg-sd-'));
@@ -253,7 +254,8 @@ test('le quattro viste si raggiungono da tastiera e la attiva ha aria-current', 
     await page.keyboard.press('Tab');
     await page.keyboard.press('Enter');
     await at(page, view);
-    if (view === 'note') assert.equal((await page.locator('#view-note').innerText()).trim(), 'Le note si leggono e si scrivono in ogni notte.');
+    if (view === 'note') await page.locator('#notes-empty').waitFor();
+    if (view === 'note') assert.equal((await page.locator('#view-note').innerText()).trim(), 'Note\n\nNessuna nota. Si scrivono aprendo una notte.');
   }
 
   // Il menu "Aggiungi altri dati": da tastiera, Esc lo chiude e il fuoco torna al pulsante.
@@ -434,7 +436,8 @@ test('un primo import non riuscito lascia il fuoco sul pulsante della schermata 
     fs.writeFileSync(path.join(junk, 'appunti.txt'), 'niente');
     await choose(page, '#welcome-import', junk);
     await page.waitForFunction(() => { const s = document.getElementById('status').textContent; return s && !s.startsWith('Import in corso'); });
-    await page.locator('#welcome-import:enabled').waitFor();
+    // La schermata di errore prende il posto di quella di partenza; chiudendola il fuoco torna al suo pulsante.
+    await page.getByRole('button', {name: 'Torna al recap'}).click();
     assert.equal(await page.locator('#welcome').isVisible(), true);
     assert.equal(await page.evaluate(() => document.activeElement.id), 'welcome-import');
   } finally { fs.rmSync(junk, {recursive: true, force: true}); }
@@ -481,5 +484,144 @@ test('componenti comuni: selettore da tastiera, pulsanti a icona, schede mai ann
     // Un campo file disattivato si distingue.
     const look = () => page.locator('#migrate-folder').evaluate(e => { const s = getComputedStyle(e, '::file-selector-button'); e.disabled = !e.disabled; return s.backgroundColor + s.cursor; });
     assert.notEqual(await look(), await look());
+  } finally { await env.close(); }
+});
+
+test('un import non riuscito dice perché, che cosa è rimasto intatto e che cosa fare (SG-65)', async () => {
+  const env = await BACKENDS.browser(browser), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sg-errore-'));
+  try {
+    const page = await env.context.newPage();
+    await page.goto(env.origin + '/app/');
+    await page.locator('#folder:enabled').waitFor({state: 'attached'});
+    const choose = async (name, files) => {
+      for (const f of files) {
+        fs.mkdirSync(path.dirname(path.join(dir, name, f.path)), {recursive: true});
+        fs.writeFileSync(path.join(dir, name, f.path), f.data);
+      }
+      await page.locator('#folder').setInputFiles(path.join(dir, name));
+    };
+    const screen = page.locator('#import-failed');
+    await choose('vuota', [{path: 'note.txt', data: 'niente'}]);
+    await screen.waitFor();
+    assert.equal(await screen.locator('h2').textContent(), 'Import non riuscito: nessuna notte leggibile');
+    assert.equal(await screen.locator('.intact').textContent(), 'L\'archivio era vuoto: di questo import non è rimasto niente a metà.');
+    assert.ok(await screen.locator('li').count() > 0);
+    assert.equal(await page.evaluate(() => document.activeElement.id), 'import-failed-title');
+    await screen.getByRole('button', {name: 'Torna al recap'}).click();
+    assert.ok(await screen.isHidden());
+
+    await choose('resmed', sampleNight());
+    await page.locator('#nights tbody tr').first().waitFor({state: 'attached'});
+    await page.locator('#folder:enabled').waitFor({state: 'attached'});
+    await choose('philips', philipsCard());
+    await screen.waitFor();
+    assert.equal(await screen.locator('h2').textContent(), 'Import non riuscito: la cartella è di un altro apparecchio');
+    assert.match(await screen.locator('.intact').textContent(), /^Le 2 notti che avevi già sono intatte\./);
+    assert.ok(await page.locator('#view-recap').isHidden());
+    assert.ok(await page.locator('#progress').isHidden());
+    await screen.getByRole('button', {name: 'Torna al recap'}).click();
+    assert.ok(await page.locator('#view-recap').isVisible());
+  } finally { fs.rmSync(dir, {recursive: true, force: true}); await env.close(); }
+});
+
+test('Notti, Note e Impostazioni: la tabella apre una notte e dice note ed escluse, le note stanno tutte insieme', () => onApp(async page => {
+  await imported(page);
+  await page.locator('#folder:enabled').waitFor({state: 'attached'});
+  page.on('dialog', dialog => dialog.accept());
+  const nights = page.locator('#nights tbody tr');
+  await go(page, 'note');
+  await page.locator('#notes-empty').waitFor();
+  assert.equal(await page.locator('#notes-empty').textContent(), 'Nessuna nota. Si scrivono aprendo una notte.');
+
+  // Dalla tabella si apre la notte, e lì si scrive una nota.
+  await go(page, 'notti');
+  await nights.first().getByRole('button').click();
+  await page.locator('#note-add').click();
+  await page.locator('#note-title').fill('Soffio dalla maschera');
+  await page.locator('#note-text').fill('Ho sentito un soffio. '.repeat(20));
+  await page.locator('#note-save').click();
+  await page.locator('#note-list li').waitFor();
+  // "Torna all'andamento" porta al Recap.
+  await page.locator('#night-close').click();
+  await go(page, 'note');
+  const note = page.locator('#all-notes li');
+  await note.waitFor();
+  assert.match(await note.textContent(), /2026.*Soffio dalla maschera.*Ho sentito un soffio.*…/);
+  await note.getByRole('button', {name: 'Apri la notte'}).click();
+  await page.locator('#night-title').waitFor();
+  assert.ok(await page.locator('#view-notti').isVisible());
+
+  await page.locator('#night-close').click();
+  await go(page, 'notti');
+  await page.locator('#nights tbody tr', {hasText: '1 nota'}).waitFor();
+  const count = await nights.count();
+  await nights.first().getByRole('button').click();
+  await page.locator('#night-exclude').click();
+  await page.locator('#excluded button').waitFor();
+  await go(page, 'notti');
+  assert.equal(await nights.count(), count - 1);
+  assert.match(await page.locator('#nights-excluded').textContent(), /^Notti escluse: .+2026\. Si ripristinano da Impostazioni\.$/);
+  // Impostazioni: i pannelli in quest'ordine.
+  assert.deepEqual(await page.locator('#view-impostazioni > fieldset').evaluateAll(list => list.map(f => f.id)), ['backup', 'sync', 'migrate', 'excluded']);
+}));
+
+test('import non riuscito: il collegamento caduto dopo il salvataggio non dice che è fallito, e le escluse contano', async () => {
+  const env = await BACKENDS.portatile(browser), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sg-caduto-'));
+  try {
+    const page = await env.context.newPage();
+    page.on('dialog', dialog => dialog.accept());
+    await page.goto(env.origin + '/app/');
+    await page.locator('#folder:enabled').waitFor({state: 'attached'});
+    const choose = async (name, files) => {
+      for (const f of files) {
+        fs.mkdirSync(path.dirname(path.join(dir, name, f.path)), {recursive: true});
+        fs.writeFileSync(path.join(dir, name, f.path), f.data);
+      }
+      await page.locator('#folder').setInputFiles(path.join(dir, name));
+      await page.locator('#import-failed, #nights tbody tr').first().waitFor({state: 'attached'});
+    };
+    const screen = page.locator('#import-failed');
+    await env.context.route('**/api/import/**/commit', async route => { await route.fetch(); await route.abort(); });
+    await choose('resmed', sampleNight());
+    await screen.waitFor();
+    assert.equal(await screen.locator('h2').textContent(), 'Import interrotto: il server non risponde');
+    assert.match(await screen.locator('.intact').textContent(), /^Non si sa se l'import è passato/);
+    await env.context.unroute('**/api/import/**/commit');
+
+    await page.reload();
+    await page.locator('#folder:enabled').waitFor({state: 'attached'});
+    await page.evaluate(async () => {
+      const archive = await (await import('/archive/open.js')).openArchive();
+      for (const {key} of await archive.listNights()) await archive.excludeNight(key);
+    });
+    await page.reload();
+    await page.locator('#folder:enabled').waitFor({state: 'attached'});
+    await choose('philips', philipsCard());
+    await screen.waitFor();
+    assert.match(await screen.locator('.intact').textContent(), /^Le 2 notti che avevi già sono intatte/);
+  } finally { fs.rmSync(dir, {recursive: true, force: true}); await env.close(); }
+});
+
+test('la pagina Note legge tutte le note con una richiesta sola', async () => {
+  const env = await BACKENDS.portatile(browser);
+  try {
+    const page = await env.context.newPage();
+    await page.goto(env.origin + env.blank);
+    await page.evaluate(async files => {
+      const archive = await (await import('/archive/open.js')).openArchive();
+      await archive.importSources(files.map(({path, data}) => ({path, file: new File([Uint8Array.from(atob(data), c => c.charCodeAt(0))], path.split('/').at(-1))})));
+      for (const {key} of await archive.listNights()) {
+        const at = Date.parse(key + 'T23:00:00Z');
+        await archive.saveAnnotation({id: crypto.randomUUID(), night: key, start: at, end: at, title: key, text: '', media: []}, 0);
+      }
+    }, sampleNight().map(f => ({path: f.path, data: Buffer.from(f.data).toString('base64')})));
+    await page.goto(env.origin + '/app/');
+    await page.locator('#folder:enabled').waitFor({state: 'attached'});
+    await page.waitForTimeout(500);
+    const requests = [];
+    page.on('request', request => { if (request.url().includes('/api/annotations')) requests.push(request.url()); });
+    await go(page, 'note');
+    await page.locator('#all-notes li').nth(1).waitFor();
+    assert.equal(requests.length, 1, requests.join(' '));
   } finally { await env.close(); }
 });
