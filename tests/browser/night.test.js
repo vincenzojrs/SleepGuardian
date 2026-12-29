@@ -177,10 +177,13 @@ test('zoom: trascinare, spostare, frecce, annulla, Esc ed eventi', async () => {
     await openNight(page, '2026-12-20');
     const range = () => text(page, 'range');
     const span = () => page.evaluate(() => document.querySelector('#span [aria-pressed="true"]')?.value ?? 'custom');
-    // Un clic non cambia nulla.
+    // Un clic non cambia la vista: fissa il punto, che Esc toglie.
     await drag(page, 'Flow.40ms', 0.5, 0.501);
     assert.equal(await range(), 'Dalle 22:00:00 alle 01:30:00');
     assert.ok(await page.locator('#undo-zoom').isDisabled());
+    assert.ok(await page.locator('#pin-note').isVisible());
+    await page.keyboard.press('Escape');
+    assert.equal(await page.locator('#pin-note').isVisible(), false);
     // Da destra a sinistra vale come da sinistra a destra: un quarto della notte.
     await drag(page, 'Press.2s', 0.5, 0.25);
     const seconds = async () => (await range()).replace('Dalle ', '').split(' alle ').map(t => { const [h, m, s] = t.replace(',', '.').split(':').map(Number); return (h < 12 ? h + 24 : h) * 3600 + m * 60 + s - 22 * 3600; });

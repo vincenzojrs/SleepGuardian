@@ -162,6 +162,11 @@ ul.ap-avviso { padding-left: 32px; }
 .plot .cursor .cursor-time { bottom: auto; top: 100%; border-radius: var(--raggio-pillola); }
 .plot .zoom { background: var(--accento); opacity: 0.2; }
 .plot .note-mark { position: absolute; top: 10px; height: calc(var(--height) - 40px); box-sizing: content-box; pointer-events: none; border-left: 2px solid var(--note); background: color-mix(in srgb, var(--note) 15%, transparent); }
+/* La scelta della nota in corso, e la barra che la dice. */
+.plot .draft { position: absolute; top: 10px; height: calc(var(--height) - 40px); min-width: 2px; box-sizing: border-box; pointer-events: none; border-inline: 2px solid var(--accento); background: color-mix(in srgb, var(--accento) 20%, transparent); }
+#pin-bar { position: sticky; bottom: var(--spazio-3); z-index: 1; display: flex; flex-wrap: wrap; justify-content: center; gap: var(--spazio-2); pointer-events: none; font-variant-numeric: tabular-nums; }
+#pin-bar > * { pointer-events: auto; }
+#draft-note { cursor: default; }
 .hint, .signal .series { margin: 0 0 0 60px; }
 .hint { font-size: 14px; color: var(--testo-secondario); }
 .legend { display: flex; flex-wrap: wrap; gap: var(--spazio-2) var(--spazio-4); margin: 0; font-size: 14px; color: var(--testo-secondario); }

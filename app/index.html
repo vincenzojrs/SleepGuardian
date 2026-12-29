@@ -158,7 +158,7 @@
           <button class="ap-btn" id="undo-zoom" type="button">Annulla zoom</button>
         </div>
       </div>
-      <p>Trascina su un grafico per ingrandire, con Maiusc per spostarti. Esc torna alla notte intera.</p>
+      <p>Trascina su un grafico per ingrandire, con Maiusc per spostarti; un clic fissa il punto. Con una nota aperta, trascinare e cliccare ne scelgono gli orari. Esc torna alla notte intera.</p>
       <div class="ap-scheda" id="plots">
         <section class="group" id="group-respiro">
           <div class="group-head"><h3><button type="button" class="ap-btn group-toggle" aria-expanded="true" aria-controls="curves-respiro">Respiro</button></h3><span class="group-note"></span></div>
@@ -172,6 +172,10 @@
           <div class="group-head"><h3><button type="button" class="ap-btn group-toggle" aria-expanded="true" aria-controls="curves-sensori">Sensori</button></h3><span class="group-note"></span><button class="ap-btn" type="button" data-file="sensor-files">Aggiungi un sensore</button></div>
           <div class="group-body" id="curves-sensori"></div>
         </section>
+      </div>
+      <div id="pin-bar" hidden>
+        <button class="ap-btn ap-btn--contesto" id="pin-note" type="button" hidden></button>
+        <span id="draft-note" class="ap-btn ap-btn--contesto" hidden></span>
       </div>
       <div class="bar">
         <button class="ap-btn" id="curve-add" type="button" popovertarget="curve-menu">Aggiungi una curva</button>

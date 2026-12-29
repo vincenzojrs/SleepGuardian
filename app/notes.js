@@ -10,8 +10,8 @@ const toField=time=>new Date(time).toISOString().slice(0,23);
 const fromField=value=>Date.parse(value+'Z');
 
 // archive(): l'archivio aperto. go(da, a): porta i grafici sulla nota. onChange(note): sono cambiate quelle della notte.
-// onOpen(): il modulo si è aperto e va mostrato.
-export function createNotes({archive,go,onChange,onOpen}){
+// onOpen(): il modulo si è aperto o è cambiato dai grafici, e va mostrato. onDraft({start,end}|null): la scelta da segnare sulle curve.
+export function createNotes({archive,go,onChange,onOpen,onDraft}){
  let night=null,list=[],loading=new AbortController(),urls=[],form=null,dirty=false,opener=null;
 
  // Segnalata, mai spostata: può succedere dopo un import che cambia la notte.
@@ -76,7 +76,18 @@ export function createNotes({archive,go,onChange,onOpen}){
   }
  }
 
- const kind=createSelector({id:'note-kind',label:'Istante o intervallo',options:[['point','Istante'],['range','Intervallo']],value:'range',onChange:value=>{setKind(value);dirty=true;}});
+ const kind=createSelector({id:'note-kind',label:'Istante o intervallo',options:[['point','Istante'],['range','Intervallo']],value:'range',onChange:value=>{setKind(value);dirty=true;draw();}});
+ // Gli orari del modulo, anche sulle curve. Un campo incompleto non segna nulla.
+ function draw(){
+  const start=form?fromField($('note-start').value):NaN,end=kind.value==='point'?start:fromField($('note-end').value);
+  onDraft(end>=start?{start,end}:null);
+ }
+ // Scelti su una curva.
+ function select(start,end){
+  if(!form||$('note-fields').disabled)return;
+  $('note-start').value=toField(Math.round(start));$('note-end').value=toField(Math.round(end));
+  setKind(end>start?'range':'point');dirty=true;draw();onOpen();
+ }
  $('note-heading').after(kind);
  // Un istante ha un solo orario: la fine resta nel campo, spento, per ritrovarla.
  function setKind(value){
@@ -99,7 +110,7 @@ export function createNotes({archive,go,onChange,onOpen}){
  function close(){
   if(!form)return;
   const inside=$('note-form').contains(document.activeElement)||document.activeElement===document.body;
-  form=null;dirty=false;$('note-form').hidden=true;
+  form=null;dirty=false;$('note-form').hidden=true;draw();
   if(inside)(opener?.isConnected&&opener!==document.body&&opener.offsetParent?opener:$('note-add')).focus({preventScroll:true});
  }
  // Prima di lasciare il modulo. Mentre si salva non si lascia.
@@ -115,7 +126,7 @@ export function createNotes({archive,go,onChange,onOpen}){
   setKind(note.end>note.start?'range':'point');
   $('note-error').textContent='';$('note-fields').disabled=false;
   attached();
-  $('note-form').hidden=false;onOpen();
+  $('note-form').hidden=false;onOpen();draw();
   $('note-title').focus({preventScroll:true});
   $('note-form').scrollIntoView({block:'nearest'});
  }
@@ -137,7 +148,7 @@ export function createNotes({archive,go,onChange,onOpen}){
   $('note-add').focus({preventScroll:true});
  }
 
- $('note-form').oninput=()=>{dirty=true;};
+ $('note-form').oninput=()=>{dirty=true;draw();};
  // Mentre si salva il modulo è fermo: ciò che si scrivesse dopo andrebbe perso.
  const cancel=()=>{if(leave())close();};
  $('note-cancel').onclick=cancel;
@@ -166,7 +177,7 @@ export function createNotes({archive,go,onChange,onOpen}){
  return {
   // Una notte aperta, o riletta dopo un import: il modulo della stessa notte resta com'è.
   open(opened){clear();night=opened;if(form&&form.night!==opened.key)close();return load();},
-  clear,close,leave,
+  clear,close,leave,select,editing:()=>!!form,
   add(start,end){if(night)edit({id:crypto.randomUUID(),title:'',text:'',start:Math.round(start),end:Math.round(end),media:[]},0);}
  };
 }

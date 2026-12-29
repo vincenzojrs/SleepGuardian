@@ -5,7 +5,7 @@ import {createGlasgowPlot,chosen} from './glasgow-plot.js';
 import {createNotes} from './notes.js';
 import {createEventList} from './event-list.js';
 import {createStrip} from './strip.js';
-import {number,duration,clock,dateTitle,dateLong,datePrep,unitName,glasgowText,shiftText,sensorName,nightSummary,NAMES} from './format.js';
+import {number,duration,clock,timeSpan,dateTitle,dateLong,datePrep,unitName,glasgowText,shiftText,sensorName,nightSummary,NAMES} from './format.js';
 import {createEventSymbol} from './symbols.js';
 import {iconSvg,createSelector,beside} from './ui.js';
 import {offsetText,clockText,milliseconds} from './alignment.js';
@@ -76,7 +76,18 @@ export function createNight({archive,onClose,glasgow,onHide,onExclude,onAlign}){
  // Un istante si guarda nei due minuti attorno, come un evento.
  const goNote=(start,end)=>{if(view)end>start?go(start,end-start):go(start-60000,120000);};
  const strip=createStrip({root:$('strip'),go:goNote});
- const notes=createNotes({archive,go:goNote,onOpen(){tabs.value='note';showTab('note');},
+ // Il punto fissato con un clic, e la scelta della nota in corso.
+ let pinned=null,draft=null;
+ // In basso, sempre in vista: non sposta le curve che si stanno cliccando.
+ function pinBar(){
+  $('pin-bar').hidden=pinned===null&&!draft;$('pin-note').hidden=pinned===null;$('draft-note').hidden=!draft;
+  if(pinned!==null)$('pin-note').textContent=`Annota alle ${clock(pinned)}`;
+  if(draft)$('draft-note').textContent=`Nota in corso: ${timeSpan(draft)}`;
+ }
+ function pin(time){pinned=time;cursor=time;pinBar();follow();}
+ $('pin-note').onclick=()=>notes.add(pinned,pinned);
+ const notes=createNotes({archive,go:goNote,onOpen(){tabs.value='note';showTab('note');if(pinned!==null)pin(null);},
+  onDraft(range){draft=range;pinBar();for(const {plot} of cards.values())plot.draft(range);},
   onChange(list){marks=list;strip.notes(list);for(const {plot} of cards.values())plot.notes(list);}});
 
  $('zoom-bar').prepend(createSelector({id:'span',label:'Durata',options:SPANS,value:'all',onChange:value=>go(view.start,value==='all'?Infinity:value*1000)}));
@@ -156,7 +167,8 @@ export function createNight({archive,onClose,glasgow,onHide,onExclude,onAlign}){
  // same: la stessa notte si rilegge, e il modulo di una nota non si tocca.
  function wipe(same){
   opening.abort();drawing.abort();closeAlignment();
-  night=view=cursor=answered=null;history=[];
+  if(!same)pinned=null;
+  night=view=answered=null;cursor=pinned;history=[];pinBar();
   notes.clear();$('note-add').hidden=true;
   if(!same){notes.close();$('night-notes').hidden=true;}
   for(const {plot,csv,block} of cards.values()){block(null);plot.clear();csv?.clear();}
@@ -369,7 +381,8 @@ export function createNight({archive,onClose,glasgow,onHide,onExclude,onAlign}){
  function card(name){
   if(cards.has(name))return cards.get(name);
   const element=document.createElement('section'),header=document.createElement('header'),title=document.createElement('h3'),handle=document.createElement('span');
-  const handlers={onZoom:(from,to)=>go(from,to-from),onPan:start=>go(start,view.end-view.start,false),onCursor:time=>{cursor=time;follow();},onNote:time=>notes.add(time,time)},plot=name===GLASGOW?createGlasgowPlot({...handlers,choice,onChoice(){save();drawGlasgow();}}):createPlot(handlers);
+  const handlers={onZoom:(from,to)=>go(from,to-from),onPan:start=>go(start,view.end-view.start,false),onCursor:time=>{if(pinned===null){cursor=time;follow();}},onNote:time=>notes.add(time,time),
+   selecting:notes.editing,onSelect:notes.select,onClick:time=>notes.editing()?notes.select(time,time):pin(time)},plot=name===GLASGOW?createGlasgowPlot({...handlers,choice,onChoice(){save();drawGlasgow();}}):createPlot(handlers);
   // La maniglia apre il menu e si trascina.
   const actions=button('',`Azioni: ${nameOf(name)}`),menu=document.createElement('div'),csv=name===GLASGOW?null:exporter(name);
   menu.className='ap-menu curve-menu';menu.popover='';menu.id=`curve-menu-${++menus}`;
@@ -402,6 +415,7 @@ export function createNight({archive,onClose,glasgow,onHide,onExclude,onAlign}){
    state.replaceChildren(text,...more);
   }
   header.append(handle,title);element.append(header,menu,state,plot.element,...csv?[csv.bar]:[]);
+  plot.draft(draft);
   cards.set(name,{element,plot,title,csv,actions,up,down,block,get failed(){return failed;}});
   return cards.get(name);
  }
@@ -577,7 +591,8 @@ export function createNight({archive,onClose,glasgow,onHide,onExclude,onAlign}){
  document.addEventListener('keydown',e=>{
   // Nel modulo di una nota e nei lettori i tasti restano loro.
   if(!view||$('night').closest('[hidden]')||e.altKey||e.ctrlKey||e.metaKey||e.defaultPrevented||document.querySelector('dialog[open],:popover-open')||e.target.closest?.('#note-form,audio,video'))return;
-  if(e.key==='Escape')whole();
+  // Esc toglie prima il punto fissato.
+  if(e.key==='Escape')pinned===null?whole():pin(null);
   else if(/^(INPUT|SELECT)$/.test(e.target.tagName))return;
   else if(e.key==='ArrowLeft')shift(-1);
   else if(e.key==='ArrowRight')shift(1);

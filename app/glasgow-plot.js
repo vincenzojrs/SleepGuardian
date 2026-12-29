@@ -89,7 +89,7 @@ export function createGlasgowPlot({choice,onChoice,...handlers}){
   :choice.series.length?'Ogni punto è la media dei respiri vicini. Totale a sinistra (0-9), componenti a destra (0-1).':'Scegli almeno una curva.');
  hint.className='hint';hint.role='status';kind.className='hint choice';kind.append('Grafico ',select);element.append(kind,list,full,hint,plot.element);
  return {
-  element,notes:plot.notes,get pixels(){return plot.pixels;},
+  element,notes:plot.notes,draft:plot.draft,get pixels(){return plot.pixels;},
   // Quante colonne chiedere, come nella v1: una curva ha un punto ogni 4 pixel e mai sotto i 30 secondi.
   // La mappa una colonna per pixel CSS, ma mai sotto i dieci secondi: tra un respiro e l'altro sembrerebbe una pausa.
   columns:span=>Math.max(1,choice.mode==='map'?Math.min(plot.width,Math.floor(span/10000)):Math.min(Math.floor(plot.width/4),Math.floor(span/30000))),

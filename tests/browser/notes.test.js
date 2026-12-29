@@ -476,3 +476,120 @@ both('ogni nota in elenco è una scheda con il testo in vista e Vedi, Modifica, 
   assert.deepEqual(await card.getByRole('button').allTextContents(), ['Vedi', 'Modifica', 'Rimuovi']);
   assert.equal(await card.locator('details').count(), 0);
 });
+
+// Un punto del grafico: la frazione dice dove, sulla parte disegnata.
+const spot = async (page, fraction, signal = 'Flow.40ms') => {
+  const plot = page.locator(`.signal[data-signal="${signal}"] .plot`);
+  await plot.scrollIntoViewIfNeeded();
+  const box = await plot.boundingBox();
+  return [box.x + 60 + fraction * (box.width - 72), box.y + 60];
+};
+async function drag(page, from, to, signal) {
+  const a = await spot(page, from, signal), b = await spot(page, to, signal);
+  await page.mouse.move(...a);
+  await page.mouse.down();
+  await page.mouse.move(...b, {steps: 4});
+  await page.mouse.up();
+  await settle(page);
+}
+const click = async (page, fraction, signal) => { await page.mouse.click(...await spot(page, fraction, signal)); await settle(page); };
+const seconds = value => (Date.parse(value + 'Z') - T0) / 1000;
+const near = (value, expected) => assert.ok(Math.abs(seconds(value) - expected) < 20, `${value} invece di ${expected} s`);
+const times = page => page.locator('.signal .plot:visible .cursor-time').allTextContents();
+
+both('un clic fissa il punto: ora e valori restano, anche dopo lo zoom, finché non si preme Esc', async page => {
+  const pin = page.locator('#pin-note');
+  assert.equal(await pin.isVisible(), false);
+  await click(page, 0.25);
+  const label = await pin.textContent();
+  assert.match(label, /^Annota alle 22:5\d:\d\d$/);
+  const fixed = await times(page);
+  assert.ok(fixed.length > 3 && fixed.every(t => label.endsWith(t)), fixed.join());
+  // Il puntatore altrove non sposta nulla.
+  await page.mouse.move(...await spot(page, 0.75));
+  await page.mouse.move(2, 2);
+  await settle(page);
+  assert.deepEqual(await times(page), fixed);
+  await page.locator('#span button[value="3600"]').click();
+  await settle(page);
+  assert.equal(await pin.textContent(), label);
+  await page.keyboard.press('Escape');
+  await settle(page);
+  assert.equal(await pin.isVisible(), false);
+  assert.match(await range(page), /^Dalle 22:/);
+  assert.notEqual(await range(page), 'Dalle 22:00:00 alle 01:30:00');
+  await page.keyboard.press('Escape');
+  await settle(page);
+  assert.equal(await range(page), 'Dalle 22:00:00 alle 01:30:00');
+  // Cambiando notte il punto sparisce.
+  await click(page, 0.25);
+  await page.locator('#night-previous').click();
+  await page.waitForFunction(() => document.getElementById('night-title').textContent.startsWith('Sabato'));
+  await settle(page);
+  assert.equal(await pin.isVisible(), false);
+});
+
+both('"Annota alle" apre la nota su quell\'istante', async page => {
+  await click(page, 0.25);
+  await page.locator('#pin-note').click();
+  const [, start, end] = await fields(page);
+  near(start, 3150);
+  assert.equal(start, end);
+  assert.equal(await page.locator('#note-kind button[value="point"]').getAttribute('aria-pressed'), 'true');
+  assert.equal(await page.locator('#pin-note').isVisible(), false);
+});
+
+both('con il modulo aperto trascinare sceglie l\'intervallo e un clic l\'istante; chiuso torna a ingrandire', async page => {
+  await page.locator('#note-add').click();
+  const view = await range(page), bands = () => page.locator('.signal .plot:visible .draft').count();
+  const plots = await page.locator('.signal .plot:visible').count();
+  // Da destra a sinistra, sul grafico Glasgow.
+  await drag(page, 0.5, 0.25, 'glasgow');
+  assert.equal(await range(page), view);
+  let [, start, end] = await fields(page);
+  near(start, 3150);
+  near(end, 6300);
+  assert.equal(await page.locator('#note-kind button[value="range"]').getAttribute('aria-pressed'), 'true');
+  assert.equal(await bands(), plots);
+  assert.match(await page.locator('#draft-note').textContent(), /^Nota in corso: 22:5\d:\d\d - 23:4\d:\d\d$/);
+  await click(page, 0.75);
+  [, start, end] = await fields(page);
+  near(start, 9450);
+  assert.equal(start, end);
+  assert.equal(await page.locator('#pin-note').isVisible(), false);
+  await page.mouse.dblclick(...await spot(page, 0.1));
+  near((await fields(page))[1], 1260);
+  assert.equal(await range(page), view);
+  // La fascia segue anche i campi orari.
+  const left = () => page.locator('.signal .plot:visible .draft').first().evaluate(d => parseFloat(d.style.left));
+  const before = await left();
+  await page.locator('#note-start').fill('2026-12-20T23:00:00');
+  assert.notEqual(await left(), before);
+  await page.locator('#note-start').fill('');
+  assert.equal(await bands(), 0);
+  await drag(page, 0.25, 0.5);
+  [, start, end] = await fields(page);
+  await fill(page, {title: 'Dal grafico'});
+  await save(page);
+  assert.equal(await bands(), 0);
+  assert.equal(await page.locator('#pin-bar').isVisible(), false);
+  // Gli stessi orari scritti a tastiera danno la stessa nota.
+  await page.locator('#note-add').click();
+  await fill(page, {title: 'Da tastiera', start: start.slice(0, 19), end: end.slice(0, 19)});
+  await save(page);
+  const [mouse, keys] = await titles(page);
+  assert.equal(mouse.split(' · ')[0], keys.split(' · ')[0]);
+  await drag(page, 0.25, 0.5);
+  assert.notEqual(await range(page), view);
+});
+
+both('con il modulo aperto Maiusc e trascinare sposta la vista senza toccare gli orari', async page => {
+  await page.locator('#span button[value="3600"]').click();
+  await page.locator('#note-add').click();
+  const orari = (await fields(page)).slice(1, 3), view = await range(page);
+  await page.keyboard.down('Shift');
+  await drag(page, 0.75, 0.25);
+  await page.keyboard.up('Shift');
+  assert.notEqual(await range(page), view);
+  assert.deepEqual((await fields(page)).slice(1, 3), orari);
+});
