@@ -101,7 +101,7 @@ export function createPlot({onZoom,onPan,onCursor,onClick,onSelect,onNote,select
 
  // shown: {start, end, events, notes} e ciò che serve a paint.
  function show(shown){
-  view=shown;
+  view=shown;tip.hide();
   const {start,end,events}=view,dpr=devicePixelRatio||1,w=element.clientWidth,css=getComputedStyle(element);
   canvas.width=Math.round(w*dpr);canvas.height=Math.round(height*dpr);
   ctx.setTransform(dpr,0,0,dpr,0,0);ctx.font='14px '+css.fontFamily;ctx.fillStyle=css.color;
@@ -157,7 +157,7 @@ export function createPlot({onZoom,onPan,onCursor,onClick,onSelect,onNote,select
 
  element.onpointerdown=e=>{
   if(!view||e.button)return;
-  drag={x:e.clientX,time:timeAt(e),pan:e.shiftKey,start:view.start,span:view.end-view.start};
+  drag={x:e.clientX,y:e.clientY,time:timeAt(e),pan:e.shiftKey,start:view.start,span:view.end-view.start};
   element.setPointerCapture(e.pointerId);
  };
  element.onpointermove=e=>{
@@ -174,7 +174,8 @@ export function createPlot({onZoom,onPan,onCursor,onClick,onSelect,onNote,select
   const done=drag;drag=null;zoom.hidden=true;
   if(!done||done.pan)return;
   // Sotto i 5 px è un clic, non un trascinamento.
-  if(Math.abs(e.clientX-done.x)<5)return void onClick?.(done.time);
+  // In verticale non è né un clic né una scelta.
+  if(Math.abs(e.clientX-done.x)<5)return void(Math.abs(e.clientY-done.y)<5&&onClick?.(done.time));
   const time=timeAt(e);(selecting?.()?onSelect:onZoom)(Math.min(done.time,time),Math.max(done.time,time));
  };
  element.onpointercancel=()=>{drag=null;zoom.hidden=true;};

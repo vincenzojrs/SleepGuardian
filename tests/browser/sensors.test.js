@@ -371,3 +371,10 @@ test('il grafico non stacca la linea tra un tratto e quello che lo prosegue', as
     assert.deepEqual([await moves(true), await moves(false)], [1, 2]);
   });
 });
+
+both('la durata di un evento del sensore si legge anche in elenco, senza passare col mouse', async (page, choose) => {
+  await choose(writeManifest({start: UTC, eventEnd: 30020}));
+  await confirm(page);
+  await openNight(page);
+  assert.equal(await page.locator('.sensor-events button').textContent(), '22:00:00 · Marcatore · 30 s');
+});

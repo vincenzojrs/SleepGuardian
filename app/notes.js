@@ -176,7 +176,7 @@ export function createNotes({archive,go,onChange,onOpen,onDraft}){
 
  return {
   // Una notte aperta, o riletta dopo un import: il modulo della stessa notte resta com'è.
-  open(opened){clear();night=opened;if(form&&form.night!==opened.key)close();return load();},
+  open(opened){clear();night=opened;return load();},
   clear,close,leave,select,editing:()=>!!form,
   add(start,end){if(night)edit({id:crypto.randomUUID(),title:'',text:'',start:Math.round(start),end:Math.round(end),media:[]},0);}
  };

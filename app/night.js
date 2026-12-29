@@ -5,7 +5,7 @@ import {createGlasgowPlot,chosen} from './glasgow-plot.js';
 import {createNotes} from './notes.js';
 import {createEventList} from './event-list.js';
 import {createStrip} from './strip.js';
-import {number,duration,clock,timeSpan,dateTitle,dateLong,datePrep,unitName,glasgowText,shiftText,sensorName,sensorEventName,nightSummary,NAMES} from './format.js';
+import {number,duration,clock,timeSpan,dateTitle,dateLong,datePrep,unitName,glasgowText,shiftText,sensorName,eventTip,nightSummary,NAMES} from './format.js';
 import {createEventSymbol} from './symbols.js';
 import {iconSvg,createSelector,beside} from './ui.js';
 import {offsetText,clockText,milliseconds} from './alignment.js';
@@ -175,7 +175,7 @@ export function createNight({archive,onClose,glasgow,onHide,onExclude,onAlign}){
  }
  async function open(wanted,focus=true,keep=null){
   const same=wanted===key;
-  if(!same&&!notes.leave())return;
+  if(!same&&!notes.leave()){if(focus)$('night-title').focus();return;}
   wipe(same);key=wanted;
   const {signal}=opening=new AbortController(),i=keys.indexOf(key);
   $('night').hidden=false;$('night-title').textContent=dateTitle(key);if(focus)$('night-title').focus();
@@ -234,10 +234,10 @@ export function createNight({archive,onClose,glasgow,onHide,onExclude,onAlign}){
    timing(li,recording,name);
    li.append(button('Nascondi',`Nascondi ${name}`,()=>{if(confirm('Nascondere questa registrazione? Gli originali restano nell\'archivio.'))onHide(id);}));
    // Eventi e pause, in ordine di tempo: ognuno porta ai due minuti attorno.
-   const jumps=[...events.map(e=>[e.time,sensorEventName(e.type),e.type]),...pauses.list.map(p=>[p.start,`pausa di ${number((p.end-p.start)/1000)} s`])].sort(([a],[b])=>a-b);
+   const jumps=[...events.map(e=>[e.time,eventTip(e),e.type]),...pauses.list.map(p=>[p.start,`${clock(p.start)} · pausa di ${number((p.end-p.start)/1000)} s`])].sort(([a],[b])=>a-b);
    if(jumps.length){
     const list=document.createElement('ul');list.className='sensor-events';
-    list.append(...jumps.map(([time,text,type])=>item(marked(button(`${clock(time)} · ${text}`,'',()=>go(time-60000,120000)),type))));
+    list.append(...jumps.map(([time,text,type])=>item(marked(button(text,'',()=>go(time-60000,120000)),type))));
     li.append(list);
    }
    return li;
@@ -561,7 +561,7 @@ export function createNight({archive,onClose,glasgow,onHide,onExclude,onAlign}){
  $('night-close').onclick=()=>{if(notes.leave())close();};
  // Senza segnali vale la notte intera, o il mezzogiorno del suo giorno.
  $('note-add').onclick=()=>{const noon=Date.parse(key+'T12:00:00Z'),start=view?.start??night.origin??noon;notes.add(start,view?.end??night.end??start);};
- $('night-exclude').onclick=()=>{if(confirm(`Escludere la notte ${datePrep('del',key)}? Non comparirà più, nemmeno reimportando la scheda SD. I suoi dati restano nell'archivio e puoi ripristinarla da Impostazioni.`)&&notes.leave()){notes.close();onExclude(key);}};
+ $('night-exclude').onclick=()=>{if(notes.leave()&&confirm(`Escludere la notte ${datePrep('del',key)}? Non comparirà più, nemmeno reimportando la scheda SD. I suoi dati restano nell'archivio e puoi ripristinarla da Impostazioni.`)){notes.close();onExclude(key);}};
  $('night-previous').onclick=()=>open(keys[keys.indexOf(key)-1]);
  $('night-next').onclick=()=>open(keys[keys.indexOf(key)+1]);
  $('align-offset').onchange=()=>{if(aligning)lookAlignment();};
@@ -609,7 +609,8 @@ export function createNight({archive,onClose,glasgow,onHide,onExclude,onAlign}){
   async load(list){
    keys=list;
    if(key===null)return;
-   if(!keys.includes(key))return close();
+   // Anche se la notte non c'è più, il testo non salvato si lascia solo dopo una conferma.
+   if(!keys.includes(key)){if(notes.leave())close();return;}
    // Durante la lettura i comandi spariscono e perdono il fuoco: si restituisce, o va al titolo se non si può più.
    const focused=document.activeElement;
    await open(key,false,held);

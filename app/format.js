@@ -70,7 +70,7 @@ export function noteTip(note){
  return [timeSpan(note),kinds.join(', ')||'testo',note.title].filter(Boolean).join(' · ');
 }
 const SENSOR_EVENTS={marcatore:'Marcatore',wifi_spento:'Wi-Fi spento'};
-export const sensorEventName=type=>Object.hasOwn(SENSOR_EVENTS,type)?SENSOR_EVENTS[type]:type;
+const sensorEventName=type=>Object.hasOwn(SENSOR_EVENTS,type)?SENSOR_EVENTS[type]:type;
 // Gli eventi dell'apparecchio hanno text e durata in secondi, quelli di un sensore type e, a volte, end.
 export function eventTip({time,end,text,type,duration}){
  const seconds=duration||(end-time)/1000;

@@ -418,7 +418,7 @@ both('il testo non salvato si lascia solo dopo una conferma: altra notte, chiusu
   await page.locator('nav a[href="#notti"]').click();
   await page.locator('#night-tabs button[value="note"]').click();
   assert.equal((await fields(page))[3], 'Da non perdere');
-  assert.equal(asked.length, 6);
+  assert.equal(asked.length, 5);
   answer = true;
   await page.locator('#night-previous').click();
   await page.waitForFunction(() => /Nessuna nota/.test(document.getElementById('note-status').textContent));
@@ -634,3 +634,60 @@ both('a 390 px il testo di una nota lunga non allarga la pagina', async page => 
   assert.equal(await tip(page, '#strip').count(), 1);
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth) <= 390);
 });
+
+both('se la notte aperta esce dall\'archivio, il testo non salvato si lascia solo dopo una conferma', async (page, env) => {
+  await page.locator('#note-add').click();
+  await fill(page, {text: 'Da non perdere'});
+  let asked = 0;
+  page.on('dialog', d => { asked++; return d.dismiss(); });
+  await page.evaluate(async module => {
+    const archive = await (await import(module)).openArchive();
+    await archive.excludeNight('2026-12-20');
+    archive.close();
+  }, env.module);
+  // Un import in questa scheda rilegge l'archivio.
+  await page.locator('#folder').evaluate((input, files) => {
+    const data = new DataTransfer();
+    for (const {path, data: text} of files) data.items.add(new File([Uint8Array.from(atob(text), c => c.charCodeAt(0))], path.split('/').at(-1)));
+    input.webkitdirectory = false;
+    input.files = data.files;
+    input.dispatchEvent(new Event('change'));
+  }, encode(sample()));
+  await page.waitForFunction(() => /Importate/.test(document.getElementById('status').textContent));
+  await settle(page);
+  assert.equal(asked, 1);
+  assert.equal((await fields(page))[3], 'Da non perdere');
+});
+
+both('il testo al passaggio del mouse sparisce quando la curva si ridisegna', async page => {
+  await page.locator('#span button[value="3600"]').click();
+  await settle(page);
+  await over(page, 600 / 3600);
+  assert.equal(await tip(page, FLOW).count(), 1);
+  await page.keyboard.press('ArrowRight');
+  await settle(page);
+  assert.equal(await tip(page, FLOW).count(), 0);
+});
+
+both('trascinare in verticale non è un clic: l\'intervallo scelto resta', async page => {
+  await page.locator('#note-add').click();
+  await drag(page, 0.25, 0.5);
+  const chosen = (await fields(page)).slice(1, 3), [x, y] = await spot(page, 0.75);
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x, y + 60, {steps: 3});
+  await page.mouse.up();
+  assert.deepEqual((await fields(page)).slice(1, 3), chosen);
+});
+
+test('rifiutando di lasciare la nota dal Recap, il fuoco va sul titolo della notte', () => withNight('portatile', async page => {
+  await page.locator('#note-add').click();
+  await fill(page, {text: 'Da non perdere'});
+  page.on('dialog', d => d.dismiss());
+  await page.locator('nav a[href="#recap"]').click();
+  await page.locator('#chart').press('Home');
+  await page.locator('#open-night').click();
+  await settle(page);
+  assert.equal(await page.evaluate(() => document.activeElement.id), 'night-title');
+  assert.equal((await fields(page))[3], 'Da non perdere');
+}));
