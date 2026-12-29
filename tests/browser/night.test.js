@@ -409,7 +409,8 @@ test('un originale perso è nominato e il resto si vede', async () => {
     assert.match(problems[1], /^Originale non letto: DATALOG\/20261220\/20261220_231500_BRP\.EDF\./);
     assert.equal(problems[2], 'Dati mancanti dalle 23:15:00 alle 00:45:00: all\'import c\'erano.');
     assert.equal(await text(page, 'events-note'), 'Eventi non disponibili.');
-    assert.equal(await curve(page, 'Flow.40ms', 0.5), null);
+    // Nel vuoto, ma fuori dalla scritta "Nessun dato" che sta al centro: il suo bordo ha il grigio della curva.
+    assert.equal(await curve(page, 'Flow.40ms', 0.4), null);
     near(await curve(page, 'Flow.40ms', 0.1), [28, 132], 'flusso rimasto');
     near(await curve(page, 'Press.2s', 0.5), [57, 57], 'pressione');
   });
