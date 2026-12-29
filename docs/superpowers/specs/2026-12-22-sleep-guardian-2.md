@@ -6,7 +6,7 @@
 
 ## Risultato atteso
 
-Una persona importa sul Mac la SD del ventilatore e, quando disponibili, i dati dei sensori. Può consultare cinque anni di trend, scegliere una notte, osservare il flusso attorno a un evento, confrontarlo con ECG ed EMG, annotare un intervallo e condividere soltanto la selezione. Server, accesso da telefono e tablet e link sono fuori dalla 2.0 ([ADR 0011](../../architecture/decisions/0011-senza-server-telefono-e-link.md)).
+Una persona importa sul Mac la SD del ventilatore e, quando disponibili, i dati dei sensori. Può consultare cinque anni di trend, scegliere una notte, osservare il flusso attorno a un evento, confrontarlo con ECG ed EMG, annotare un intervallo e, dalla 2.1, condividere soltanto la selezione. Server, accesso da telefono e tablet e link sono fuori dalla 2.0 ([ADR 0011](../../architecture/decisions/0011-senza-server-telefono-e-link.md)).
 
 La prima versione comprende due modalità di archiviazione, browser e portatile. Restano le statistiche esistenti, il confronto visivo, la scelta e l'ordine dei segnali, gli eventi, i filtri e le esportazioni. Restano fuori nuove correlazioni statistiche, stime degli stadi del sonno, diagnosi, correzione automatica della deriva e modifica collaborativa simultanea. L'uso previsto è esplorativo. Riesaminare il quadro normativo prima di cambiare finalità.
 
@@ -93,6 +93,8 @@ Ogni archivio ha una sola destinazione principale attiva. Trasferire mediante co
 - Backup indipendente cifrato mensile su un disco del proprietario. Conservare 12 copie mensili, con controllo completo mensile e prova di ripristino trimestrale. Dopo un mese senza backup valido avvisare e indicare l'ultimo esito. Verificare anche sul browser mediante esportazione guidata, senza promettere esecuzione a browser chiuso.
 
 ### Condivisione
+
+Nella 2.1 (deciso il 29 dicembre 2026). La 2.0 conserva l'export CSV.
 
 Una selezione esplicita di notti, intervalli e segnali alimenta PDF e HTML interattivo autonomo in sola lettura. Escludere di default note, media, nomi file e identificativi personali. Mostrare anteprima ed estensione dei dati inclusi. Conservare l'export CSV. Il report HTML funziona offline e non può accedere all'archivio dell'app.
 

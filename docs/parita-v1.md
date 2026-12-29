@@ -44,7 +44,7 @@ Importa la copia della scheda e tieni le due versioni affiancate: v1 su `http://
 | Grafici sincronizzati, EPAP sulla pressione, impostazioni, statistiche | Una notte normale e una con interruzioni, stesso zoom | Sì |
 | Marcatori con note, immagini e video | Crearne uno, riaprire, rivederlo | Sì, nuovi. Quelli vecchi nel secondo tempo |
 | Esportare CSV | Stessi valori per due minuti di flusso | Sì |
-| Report PDF | - | No, SG-38 |
+| Report PDF | - | No, SG-38 (nella 2.1) |
 | Backup e ripristino con allegati | Backup della 2.0 ripristinato in un archivio vuoto | Sì |
 | Glasgow e nove componenti a 25 Hz | Stesso totale su tre notti; Philips "non disponibile" | Sì |
 | Barre colorate con metriche a scelta, Glasgow compreso | Stesse barre su un mese | Sì |
