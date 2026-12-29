@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Registrazioni PolarPAP, portato da web/polar.js e web/polar-time.js della v1.
 // Gli istanti Polar sono UTC in nanosecondi; quelli PAP sono l'ora dell'orologio del dispositivo.
-import {objects} from './csv.js';
+import {objects,records} from './csv.js';
 import {zipEntries} from './zip.js';
 
 export function parseNs(value){
@@ -92,9 +92,44 @@ async function readFragment(type,blob,zone,signal){
  }
  finish();return {channel,first,last:first&&{ns:lastNs,wall:last}};
 }
+const KNOWN=/^(session\.json|annotations\.csv|\d{3}_(ecg|hr|rr|hrv|events|clock)\.csv)$/i;
+const COLUMNS='start_unix_ns,type,end_unix_ns,value,quality,segment';
+// Dal 2000 al 2100: un numero fuori scala non è un orario, e a video farebbe cadere la notte.
+const moment=ns=>{const n=parseNs(ns);if(n<946684800000000000n||n>4102444800000000000n)throw Error('Implausible timestamp');return n;};
+// Le annotazioni di PolarPAP, con gli istanti UTC. Una riga guasta si segnala senza fermare le altre.
+async function readAnnotations(blob,warnings){
+ const events=[],bad=[];let skipped=0;
+ try{
+  let row=0;
+  for await(const fields of records(blob)){
+   if(!row++){if(fields.join()!==COLUMNS)throw Error('Unexpected header');continue;}
+   const [ns,type,endNs,note]=fields;
+   try{
+    if(fields.length!==6||!type||moment(ns)>(endNs?moment(endNs):moment(ns)))throw Error('Bad row');
+    events.push({ns,...(endNs&&{endNs}),type,note});
+   }catch{if(bad.length<5)bad.push(`annotations.csv, riga ${row} illeggibile.`);else skipped++;}
+  }
+  if(!row)throw Error('Empty file');
+ }catch{warnings.push('annotations.csv non si legge: le annotazioni mancano.');return [];}
+ if(skipped)bad.push(`annotations.csv: altre ${skipped.toLocaleString('it-IT')} righe illeggibili.`);
+ warnings.push(...bad);return events;
+}
+// Le ampiezze scelte in PolarPAP, in millisecondi per segnale. Vale la prima di ogni segnale.
+export function movingAverages(session,warnings=[]){
+ const found={},list=session.moving_averages??[];
+ for(const item of Array.isArray(list)?list:[list]){
+  const {signal,window_seconds:s}=item??{};
+  if(signal==='hrv'?[900,1500,2100,2700].includes(s):(signal==='hr'||signal==='rr')&&Number.isInteger(s)&&s>=10&&s<=300)found[signal]??=s*1000;
+  else warnings.push(`Media mobile non riconosciuta, ignorata: ${JSON.stringify(item)}.`);
+ }
+ return found;
+}
 export async function prepare(files,deviceZone,choice){
- let entries=[];for(const file of files){if(/\.zip$/i.test(file.name))entries.push(...await zipEntries(file,{include:p=>/(^|\/)(session\.json|\d{3}_(ecg|hr|rr|hrv|events|clock)\.csv)$/i.test(p),maxEntry:1500*1024**2}));else entries.push(file);}
- const byName=new Map();for(const f of entries){const name=f.name.toLowerCase();if(!/^(session\.json|\d{3}_(ecg|hr|rr|hrv|events|clock)\.csv)$/.test(name))continue;if(byName.has(name))throw Error('Duplicate file name in Polar recording: '+name);byName.set(name,f);}
+ const warnings=[];
+ // Solo nello ZIP: una cartella può avere di tutto accanto alla registrazione. anomalies.csv sono le scartate.
+ const include=p=>{const name=p.split('/').at(-1);if(KNOWN.test(name))return true;if(name.toLowerCase()!=='anomalies.csv')warnings.push(`File non riconosciuto, ignorato: ${name}.`);return false;};
+ let entries=[];for(const file of files){if(/\.zip$/i.test(file.name))entries.push(...await zipEntries(file,{include,maxEntry:1500*1024**2}));else entries.push(file);}
+ const byName=new Map();for(const f of entries){const name=f.name.toLowerCase();if(!KNOWN.test(name))continue;if(byName.has(name))throw Error('Duplicate file name in Polar recording: '+name);byName.set(name,f);}
  if(!byName.has('session.json'))throw Error('PolarPAP session.json not found. Select one complete session folder or ZIP.');
  const session=JSON.parse(await byName.get('session.json').text());
  let info=checkSession(session,deviceZone);
@@ -104,7 +139,8 @@ export async function prepare(files,deviceZone,choice){
  if(change)info={...checkSession(session,shown),zone,change};
  const blobs={};for(const [name,f] of byName){if(name==='session.json')continue;blobs[name]=f instanceof Blob?f:new Blob([await f.arrayBuffer()],{type:'text/csv'});}
  for(const kind of ['ecg','hr','rr','hrv'])if(!Object.keys(blobs).some(x=>x.endsWith('_'+kind+'.csv')))throw Error('Missing '+kind+' CSV in PolarPAP session.');
- return {session,info,blobs,source:byName.get('session.json') instanceof Blob?byName.get('session.json'):new Blob([await byName.get('session.json').arrayBuffer()])};
+ const events=blobs['annotations.csv']?await readAnnotations(blobs['annotations.csv'],warnings):[];
+ return {session,info,blobs,events,averages:movingAverages(session,warnings),warnings,source:byName.get('session.json') instanceof Blob?byName.get('session.json'):new Blob([await byName.get('session.json').arrayBuffer()])};
 }
 export async function channels(record,kinds=Object.keys(SPECS),signal){
  const out={};for(const kind of kinds){

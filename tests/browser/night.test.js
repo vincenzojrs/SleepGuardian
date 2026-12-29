@@ -1736,7 +1736,8 @@ both('la media mobile si sceglie dal menu di FC e RMSSD, e si ritrova alla riape
   const choices = signal => page.locator(`.signal[data-signal="${signal}"] .curve-menu button[aria-pressed]`).allTextContents();
   assert.deepEqual(await choices('polar:hr'), ['Nessuna', '1 minuto', '5 minuti']);
   assert.deepEqual(await choices('polar:hrv'), ['Nessuna', '15 minuti', '25 minuti']);
-  for (const signal of ['polar:rr', 'polar:ecg', 'Press.2s']) assert.deepEqual(await choices(signal), [], signal);
+  assert.deepEqual(await choices('polar:rr'), ['Nessuna', '1 minuto', '5 minuti']);
+  for (const signal of ['polar:ecg', 'Press.2s']) assert.deepEqual(await choices(signal), [], signal);
   assert.ok(!(await legend(page)).includes('Media mobile'));
   // Il mezzo della scala da 50 a 70, dentro i 40 minuti registrati.
   const middle = () => curve(page, 'polar:hr', 0.1, '--testo', 40);
@@ -2057,3 +2058,110 @@ test('la durata di un evento è ombreggiata sulle curve', () => withNights('brow
   assert.ok(await shaded(900 / 12600) > 10);
   assert.equal(await shaded(300 / 12600), 0);
 }));
+
+// La fascia con un'annotazione alle 22:02 e rumore dalle 22:05 per 30 secondi.
+async function attachAnnotated(page, {session = {}, rows = true, extra = []} = {}) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sg-polar-'));
+  const files = band.map(f => ({name: path.basename(f.path), data: f.data}));
+  const meta = files.find(f => f.name === 'session.json'), read = JSON.parse(meta.data);
+  meta.data = JSON.stringify({...read, ...session});
+  const ns = s => String(BigInt(read.start_unix_ns) + BigInt(s) * 1000000000n);
+  if (rows) files.push({name: 'annotations.csv', data: ['start_unix_ns,type,end_unix_ns,value,quality,segment',
+    `${ns(120)},manual,,"alzato",manual,1`, `${ns(300)},noise,${ns(330)},"",automatic,1`,
+    ...extra.map(([second, note]) => `${ns(second)},manual,,"${note}",manual,1`), ''].join('\n')});
+  for (const f of files) fs.writeFileSync(path.join(dir, f.name), f.data);
+  try {
+    await page.locator('#polar-files').setInputFiles(files.map(f => path.join(dir, f.name)));
+    await page.locator('#polar-confirm:enabled').click();
+    await linked(page);
+  } finally { fs.rmSync(dir, {recursive: true, force: true}); }
+}
+const marked = async (page, signal, fraction) => (await Promise.all([-2, -1, 0, 1, 2].map(px => curve(page, signal, fraction + px / 1100, '--event')))).some(Boolean);
+
+test('annotazioni di PolarPAP: elenco e segni sulle sole curve Polar', async () => {
+  await withNights('browser', async page => {
+    await attachAnnotated(page);
+    await openNight(page, '2026-12-20');
+    const rows = page.locator('#annotation-list button');
+    assert.deepEqual((await rows.allTextContents()).map(t => t.replace(/\s+/g, ' ').trim()), ['Annotazione · alzato 22:02:00', 'Rumore (automatico) 22:05:00 30 s']);
+    // Da tastiera: i due minuti attorno.
+    await rows.first().press('Enter');
+    await settle(page);
+    assert.equal(await text(page, 'range'), 'Dalle 22:01:00 alle 22:03:00');
+    assert.ok(await marked(page, 'polar:hr', 0.5));
+    assert.ok(!await marked(page, 'Flow.40ms', 0.5));
+    const tip = async () => { await hover(page, 'polar:hr', 0.5); return page.locator('.signal[data-signal="polar:hr"] .plot').textContent(); };
+    assert.match(await tip(), /22:02:00 · Annotazione/);
+    // Il rumore non ha la linea di un evento.
+    await rows.last().click();
+    await settle(page);
+    assert.equal(await text(page, 'range'), 'Dalle 22:04:00 alle 22:06:00');
+    assert.ok(!await marked(page, 'polar:hr', 0.5));
+    assert.match(await tip(), /Rumore \(automatico\) · 30 s/);
+  });
+});
+
+test('senza annotazioni la scheda Eventi resta come prima', async () => {
+  await withNights('browser', async page => {
+    await attachAnnotated(page, {rows: false});
+    await openNight(page, '2026-12-20');
+    assert.equal(await page.locator('#annotations').isVisible(), false);
+  });
+});
+
+test('le medie di PolarPAP si accendono aprendo la notte; un cambio a mano vale finché si resta lì', async () => {
+  await withNights('browser', async page => {
+    await attachAnnotated(page, {session: {moving_averages: [{signal: 'hr', window_seconds: 90}, {signal: 'rr', window_seconds: 60}]}, rows: false});
+    const pressed = signal => page.locator(`.signal[data-signal="${signal}"] .curve-menu [aria-pressed="true"]`).textContent();
+    const usual = () => page.evaluate(() => JSON.parse(localStorage.getItem('sleep-guardian:night') ?? '{}').average);
+    const all = async () => [await pressed('polar:hr'), await pressed('polar:rr'), await pressed('polar:hrv')];
+    await openNight(page, '2026-12-20');
+    assert.deepEqual(await all(), ['90 secondi', '1 minuto', 'Nessuna']);
+    assert.ok((await legend(page)).includes('Media mobile'));
+    await action(page, 'polar:hr', '5 minuti');
+    await action(page, 'polar:hrv', '15 minuti');
+    await settle(page);
+    assert.deepEqual(await all(), ['5 minuti', '1 minuto', '15 minuti']);
+    // Si salva solo la scelta del segnale che il pacchetto non ha.
+    assert.deepEqual(await usual(), {'polar:hr': 0, 'polar:rr': 0, 'polar:hrv': 900000});
+    await page.locator('#night-close').click();
+    await openNight(page, '2026-12-20');
+    assert.deepEqual(await all(), ['90 secondi', '1 minuto', '15 minuti']);
+    // Una notte senza pacchetto tiene la scelta abituale.
+    await page.locator('#night-previous').click();
+    await page.waitForFunction(() => /19 dicembre/.test(document.getElementById('night-title').textContent));
+    await settle(page);
+    await page.locator('#night-next').click();
+    await page.waitForFunction(() => /20 dicembre/.test(document.getElementById('night-title').textContent));
+    await settle(page);
+    assert.deepEqual(await all(), ['90 secondi', '1 minuto', '15 minuti']);
+  });
+});
+
+test('un\'annotazione fuori dall\'orario del ventilatore lo dice; una nota lunga non allarga l\'elenco', async () => {
+  await withNights('browser', async page => {
+    await attachAnnotated(page, {extra: [[-7200, 'x'.repeat(400)]]});
+    await openNight(page, '2026-12-20');
+    const range = await text(page, 'range');
+    await page.locator('#annotation-list button').first().click();
+    assert.equal(await text(page, 'range'), range);
+    assert.match(await text(page, 'goto-note'), /non rientra in questa notte/);
+    assert.ok(await page.locator('#annotation-list').evaluate(e => e.scrollWidth <= e.clientWidth));
+  });
+});
+
+test('dopo un reimport senza medie il menu torna a comandare la curva', async () => {
+  await withNights('browser', async page => {
+    await attachAnnotated(page, {session: {moving_averages: [{signal: 'hr', window_seconds: 90}]}, rows: false});
+    await openNight(page, '2026-12-20');
+    await action(page, 'polar:hr', '5 minuti');
+    await page.evaluate(() => { document.getElementById('status').textContent = ''; });
+    await attachAnnotated(page, {rows: false});
+    await settle(page);
+    await page.evaluate(() => { window.posted = []; });
+    await action(page, 'polar:hr', '1 minuto');
+    await settle(page);
+    const asked = await page.evaluate(() => window.posted.filter(m => m.method === 'getSignalWindow' && m.args[1].includes('~')).map(m => m.args[1]));
+    assert.deepEqual([...new Set(asked)], ['polar:hr~60000']);
+  });
+});

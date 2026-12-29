@@ -76,6 +76,10 @@ export function eventTip({time,end,text,type,duration}){
  const seconds=duration||(end-time)/1000;
  return [clock(time),text===undefined?sensorEventName(type):eventName(text),seconds>0&&`${number(seconds)} s`].filter(Boolean).join(' · ');
 }
+// Le annotazioni di PolarPAP; un tipo nuovo si mostra con il suo nome.
+const ANNOTATIONS={awakening:'Risveglio',movement:'Movimento',manual:'Annotazione',noise:'Rumore (automatico)',
+ anomaly_hr:'Anomalia battito (confermata)',anomaly_rr:'Anomalia R-R (confermata)',anomaly_rmssd:'Anomalia HRV (confermata)'};
+export const annotationName=type=>Object.hasOwn(ANNOTATIONS,type)?ANNOTATIONS[type]:type;
 const COUNTS=['','un','due','tre','quattro','cinque','sei','sette','otto','nove'];
 // La riga sotto la data della notte.
 export function nightSummary({usage,estimated,origin,end,intervals,polar,sensors}){

@@ -5,7 +5,7 @@ import {createGlasgowPlot,chosen} from './glasgow-plot.js';
 import {createNotes} from './notes.js';
 import {createEventList} from './event-list.js';
 import {createStrip} from './strip.js';
-import {number,duration,clock,timeSpan,dateTitle,dateLong,datePrep,unitName,glasgowText,shiftText,sensorName,eventTip,nightSummary,NAMES} from './format.js';
+import {number,duration,clock,timeSpan,dateTitle,dateLong,datePrep,unitName,glasgowText,shiftText,sensorName,eventTip,annotationName,nightSummary,NAMES} from './format.js';
 import {createEventSymbol} from './symbols.js';
 import {iconSvg,createSelector,beside} from './ui.js';
 import {offsetText,clockText,milliseconds} from './alignment.js';
@@ -13,6 +13,7 @@ import {settingRows,rawRows} from './settings.js';
 import {COMPONENTS} from '../engine/glasgow.js';
 import {removeEmpty} from '../engine/export.js';
 import {GROUPS,groupOf,groupNote} from './groups.js';
+import {movingAverages} from '../engine/polar.js';
 
 const $=id=>document.getElementById(id);
 // Un grafico tra i segnali, ma calcolato dal flusso: non ha campioni né CSV.
@@ -23,7 +24,8 @@ const ECG_LIMIT=600000;
 // Sopra la pressione si disegna l'EPAP, come nella v1.
 const EPAP='EprPress.2s',PRESSURES={'Press.2s':'IPAP','Press.40ms':'Pressione'};
 // Le finestre della media mobile. Un valore RMSSD copre già 5 minuti: le sue sono più lunghe.
-const AVERAGES={'polar:hr':[[0,'Nessuna'],[60000,'1 minuto'],[300000,'5 minuti']],'polar:hrv':[[0,'Nessuna'],[900000,'15 minuti'],[1500000,'25 minuti']]};
+const BEATS=[[0,'Nessuna'],[60000,'1 minuto'],[300000,'5 minuti']];
+const AVERAGES={'polar:hr':BEATS,'polar:rr':BEATS,'polar:hrv':[[0,'Nessuna'],[900000,'15 minuti'],[1500000,'25 minuti']]};
 const averages=saved=>Object.fromEntries(Object.entries(AVERAGES).map(([name,list])=>[name,list.some(([ms])=>ms===saved?.[name])?saved[name]:0]));
 const nameOf=label=>NAMES[label]??(label.startsWith('sensor:')?sensorName(label):label);
 const item=text=>{const li=document.createElement('li');li.append(text);return li;};
@@ -109,7 +111,37 @@ export function createNight({archive,onClose,glasgow,onHide,onExclude,onAlign}){
  // Il nome sopra la curva: con l'EPAP sovrapposta è la pressione di tutte e due.
  const heading=name=>pressures(name)?'Pressione':nameOf(name);
  // L'etichetta con cui l'archivio dà la media scelta per una curva, o null.
- const averaged=name=>average[name]?`${name}~${average[name]}`:null;
+ // Le medie di PolarPAP (pack) valgono per la notte aperta, e un cambio a mano (manual) finché si resta lì:
+ // la scelta abituale (average) non si tocca.
+ let pack={},manual={};
+ const meanMs=name=>manual[name]??pack[name]??average[name];
+ const averaged=name=>meanMs(name)?`${name}~${meanMs(name)}`:null;
+ function packaged(){
+  pack={};
+  for(const {session} of night.polar)for(const [kind,ms] of Object.entries(movingAverages(session)))pack['polar:'+kind]??=ms;
+  // Un reimport può togliere una media del pacchetto: con lei il cambio a mano, che coprirebbe la scelta abituale.
+  for(const name of Object.keys(manual))if(!(name in pack))delete manual[name];
+  for(const [name,card] of cards)averaging(name,card);
+ }
+ // Le voci della media nel menu: un'ampiezza del pacchetto fuori elenco si aggiunge.
+ function averaging(name,{menu,actions}){
+  if(!AVERAGES[name])return;
+  for(const old of menu.querySelectorAll('[data-average]'))old.remove();
+  const list=[...AVERAGES[name]],ms=pack[name];
+  if(ms&&!list.some(([v])=>v===ms))list.push([ms,ms%60000?`${number(ms/1000)} secondi`:`${number(ms/60000)} minuti`]);
+  list.sort(([a],[b])=>a-b);
+  const heading=document.createElement('small');heading.dataset.average='';heading.textContent='Media mobile';
+  const options=list.map(([value,text])=>{
+   const option=button(text,`Media mobile ${text}: ${nameOf(name)}`,()=>{
+    if(pack[name])manual[name]=value;else{average[name]=value;save();}
+    for(const other of options)other.ariaPressed=String(other===option);
+    menu.hidePopover();actions.focus();draw();
+   });
+   option.className='';option.dataset.average='';option.ariaPressed=String(meanMs(name)===value);
+   return option;
+  });
+  menu.append(heading,...options);
+ }
  // I segnali da chiedere: quelli scelti, l'EPAP da sovrapporre e le medie.
  const needed=list=>[...new Set([...list.filter(name=>name!==GLASGOW),...(list.some(pressures)?[EPAP]:[]),...list.map(averaged).filter(Boolean)])];
  // Un segnale che c'era all'import e di cui ora non si legge nessun originale.
@@ -177,12 +209,13 @@ export function createNight({archive,onClose,glasgow,onHide,onExclude,onAlign}){
   if(!same){notes.close();$('night-notes').hidden=true;}
   for(const {plot,csv,block} of cards.values()){block(null);plot.clear();csv?.clear();}
   $('night-body').hidden=true;$('curve-legend').replaceChildren();$('night-summary').textContent='';$('night-problems').replaceChildren();
-  $('night-stats').hidden=true;$('stats-empty').hidden=true;eventList.clear();strip.clear();$('night-glasgow').hidden=true;$('night-polar').hidden=true;$('night-sensors').hidden=true;clearSettings('');
+  $('night-stats').hidden=true;$('stats-empty').hidden=true;eventList.clear();strip.clear();$('night-glasgow').hidden=true;$('night-polar').hidden=true;$('night-sensors').hidden=true;$('annotations').hidden=true;clearSettings('');
  }
  async function open(wanted,focus=true,keep=null){
   const same=wanted===key;
   if(!same&&!notes.leave()){if(focus)$('night-title').focus();return false;}
   wipe(same);key=wanted;
+  if(!same)manual={};
   const {signal}=opening=new AbortController(),i=keys.indexOf(key);
   $('night').hidden=false;$('night-title').textContent=dateTitle(key);if(focus)$('night-title').focus();
   $('night-previous').disabled=i<=0;$('night-next').disabled=i===keys.length-1;
@@ -192,8 +225,10 @@ export function createNight({archive,onClose,glasgow,onHide,onExclude,onAlign}){
   describe();
   stats();
   figures();
+  packaged();
   band();
   sensors();
+  annotations();
   eventList.show(night.events,night.partialEvents);
   $('night-notes').hidden=$('note-add').hidden=false;notes.open(night);
   if(labels().length&&night.origin!==null){
@@ -252,7 +287,21 @@ export function createNight({archive,onClose,glasgow,onHide,onExclude,onAlign}){
  // Il simbolo del tipo davanti al testo; le pause non ne hanno.
  function marked(element,type){if(type!==undefined)element.prepend(createEventSymbol(type));return element;}
  // Gli eventi del ventilatore stanno su tutti i grafici, quelli di un sensore solo sui suoi.
- const marksOf=name=>night.sensors.filter(r=>r.channels.some(c=>name===`sensor:${c.unit}:${c.name}`)).flatMap(r=>r.events);
+ const marksOf=name=>name.startsWith('polar:')?annotationsOf():night.sensors.filter(r=>r.channels.some(c=>name===`sensor:${c.unit}:${c.name}`)).flatMap(r=>r.events);
+ // Quelle di PolarPAP stanno su tutte le curve Polar, nella forma degli eventi. noise: segnato da solo, senza linea.
+ const annotationsOf=()=>night.polar.flatMap(r=>r.events??[]).sort((a,b)=>a.time-b.time)
+  .map(({time,end,type,note})=>({time,text:annotationName(type),note,noise:type==='noise',...(end!==undefined&&{duration:(end-time)/1000})}));
+ function annotations(){
+  const list=annotationsOf();
+  $('annotations').hidden=!list.length;
+  $('annotation-list').replaceChildren(...list.map(({time,text,note,duration})=>{
+   const span=(className,content)=>Object.assign(document.createElement('span'),{className,textContent:content});
+   const b=button('','',()=>outside(time)??go(time-60000,120000));
+   b.removeAttribute('aria-label');b.className='event-row';
+   b.replaceChildren(createEventSymbol(text),span('event-name',note?`${text} · ${note}`:text),' ',span('event-time',clock(time)),' ',span('event-duration',duration?`${number(duration)} s`:''));
+   return item(b);
+  }));
+ }
  // Dal catalogo: la notte intera, qualunque sia lo zoom.
  function stats(){
   const list=Object.entries(night.stats),values=c=>$('stats-zeros').checked&&c.withoutZeros!==undefined?c.withoutZeros:c.all;
@@ -397,20 +446,8 @@ export function createNight({archive,onClose,glasgow,onHide,onExclude,onAlign}){
   // La voce chiude il menu e poi esporta, nello stesso clic: "Salva con nome" lo richiede.
   for(const starter of csv?.starters??[]){const run=starter.onclick;starter.onclick=()=>{menu.hidePopover();run();};}
   menu.append(up,down,remove,...csv?.starters??[]);
-  if(AVERAGES[name]){
-   const heading=document.createElement('small');heading.textContent='Media mobile';
-   const options=AVERAGES[name].map(([ms,text])=>{
-    const option=button(text,`Media mobile ${text}: ${nameOf(name)}`,()=>{
-     average[name]=ms;save();
-     for(const other of options)other.ariaPressed=String(other===option);
-     menu.hidePopover();actions.focus();draw();
-    });
-    option.ariaPressed=String(average[name]===ms);
-    return option;
-   });
-   menu.append(heading,...options);
-  }
   for(const item of menu.children)item.className='';
+  averaging(name,{menu,actions});
   element.className='signal';element.dataset.signal=name;
   handle.className='handle';handle.title='Trascina per riordinare';handle.draggable=true;handle.append(actions);
   handle.ondragstart=e=>{dragged=name;e.dataTransfer.setData('text/plain',name);e.dataTransfer.effectAllowed='move';};
@@ -433,7 +470,7 @@ export function createNight({archive,onClose,glasgow,onHide,onExclude,onAlign}){
   }
   header.append(handle,title);element.append(header,menu,state,plot.element,...csv?[csv.bar]:[]);
   plot.draft(draft);
-  cards.set(name,{element,plot,title,csv,actions,up,down,block,get failed(){return failed;}});
+  cards.set(name,{element,plot,title,csv,menu,actions,up,down,block,get failed(){return failed;}});
   return cards.get(name);
  }
  function arrange(){
@@ -606,12 +643,14 @@ export function createNight({archive,onClose,glasgow,onHide,onExclude,onAlign}){
  $('earlier').onclick=()=>shift(-1);
  $('later').onclick=()=>shift(1);
  // L'ora dell'apparecchio: prima dell'inizio della notte vuol dire il giorno dopo. Dalla notte intera si stringe a dieci minuti.
+ // Scrive perché non ci si va. null: l'orario è nella notte.
+ const outside=time=>time>=night.origin&&time<=night.end?null:($('goto-note').textContent=`L'orario non rientra in questa notte: va dalle ${clock(night.origin)} alle ${clock(night.end)}.`);
  $('goto').onsubmit=e=>{
   e.preventDefault();
   const {origin,end}=night,[h,m,s=0]=$('goto-time').value.split(':').map(Number),day=new Date(origin);
   let time=day.setUTCHours(h,m,s,0);
   if(time<origin)time+=86400000;
-  if(time>end)return void($('goto-note').textContent=`L'orario non rientra in questa notte: va dalle ${clock(origin)} alle ${clock(end)}.`);
+  if(outside(time))return;
   const shown=view.end-view.start,span=shown===end-origin?600000:shown;
   go(time-span/2,span);
  };

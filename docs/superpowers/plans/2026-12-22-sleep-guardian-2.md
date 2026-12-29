@@ -43,7 +43,7 @@ Decisioni del 28 dicembre 2026:
 
 - Report ed esportazioni (SG-38, SG-39) si fanno dopo funzionalità e design: solo allora il proprietario decide come esportare.
 - SG-50, 51, 52, 53, 54, 55, 57, 58, 60, 61, 62, 63 e 65 stanno in una sola issue, la [#133](https://github.com/vincenzojrs/SleepGuardian/issues/133). Ogni parte vale come un ticket, con la sua PR.
-- Fuori sequenza: la [#104](https://github.com/vincenzojrs/SleepGuardian/issues/104) (migrazione in Safari) subito; la [#105](https://github.com/vincenzojrs/SleepGuardian/issues/105) con SG-65; le scelte della [#78](https://github.com/vincenzojrs/SleepGuardian/issues/78) prima della Notte; la [#94](https://github.com/vincenzojrs/SleepGuardian/issues/94) dopo la Notte; la [#102](https://github.com/vincenzojrs/SleepGuardian/issues/102) quando c'è un file vero.
+- Fuori sequenza: la [#104](https://github.com/vincenzojrs/SleepGuardian/issues/104) (migrazione in Safari) subito; la [#105](https://github.com/vincenzojrs/SleepGuardian/issues/105) con SG-65; le scelte della [#78](https://github.com/vincenzojrs/SleepGuardian/issues/78) prima della Notte; la [#94](https://github.com/vincenzojrs/SleepGuardian/issues/94) (SG-67) dopo la Notte; la [#102](https://github.com/vincenzojrs/SleepGuardian/issues/102) quando c'è un file vero.
 
 ### M0 · Fondamenta
 
@@ -138,6 +138,7 @@ Decisioni del 28 dicembre 2026:
 | 63 | Componenti, date, simboli e assi comuni | 49 | I mattoni che ogni schermata riusa, così non si rifanno pagina per pagina. Criteri nel [piano dei wireframe](2026-12-27-wireframe.md). |
 | 64 | Dati di prova ricchi | - | Mesi di notti inventate, per confrontare l'app con le schermate. Criteri nel [piano dei wireframe](2026-12-27-wireframe.md). |
 | 65 | Errore e avanzamento dell'import | 49, 63 | Quando un import va male si legge perché e cosa fare. Criteri nel [piano dei wireframe](2026-12-27-wireframe.md). Le schermate di errore usano lo stile nuovo (da SG-43). |
+| 67 | Annotazioni e medie mobili di PolarPAP | 55, 56, 59 | Le annotazioni compaiono sulle curve Polar e in elenco, le medie del pacchetto si accendono aprendo la notte. [Piano](2026-12-29-sg-67-annotazioni-polarpap.md), [#94](https://github.com/vincenzojrs/SleepGuardian/issues/94). |
 
 ## Fuori dalla 2.0
 

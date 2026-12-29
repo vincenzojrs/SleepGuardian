@@ -43,7 +43,7 @@ export function createPolarImport({run,status,busy,done,failed}){
   if(open(found))return changeText(found.change);
   if(!found.nights.length)return 'Non si importa: per quella notte non c\'è il PAP, o è esclusa dai calcoli';
   return [found.hidden?'Nascosta: selezionala per rimetterla':found.known?'Già collegata: si aggiorna':'Nuova',
-   found.shift.applied?shiftText(found.shift):'',offsetText(found.offset),droppedText(found.dropped)].filter(Boolean).join(' · ');
+   found.shift.applied?shiftText(found.shift):'',offsetText(found.offset),droppedText(found.dropped),...found.warnings].filter(Boolean).join(' · ');
  }
  // La domanda sul cambio d'ora resta nella riga anche dopo la risposta, per poterla cambiare.
  function clockSelect(row){

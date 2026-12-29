@@ -100,7 +100,7 @@ export function signalWindow(channel,start,end,pixels){
   for(let i=first;i<=last;i++)if(Number.isFinite(s.values[i]))see(s.values[i]*m,out(s,i));
   if(s.times){
    const a=s.ends?first:Math.max(0,first-1),b=s.ends?last+1:Math.min(s.values.length,last+2);
-   if(a<b)segments.push({start:s.times[a],dt:s.dt,times:s.times.slice(a,b),...(s.ends&&{ends:s.ends.slice(a,b)}),points:!!channel.points||channel.polarType==='rr',values:Float64Array.from(s.values.subarray(a,b),v=>v*m)});
+   if(a<b)segments.push({start:s.times[a],dt:s.dt,times:s.times.slice(a,b),...(s.ends&&{ends:s.ends.slice(a,b)}),points:!channel.line&&(!!channel.points||channel.polarType==='rr'),values:Float64Array.from(s.values.subarray(a,b),v=>v*m)});
    continue;
   }
   // Un riassunto senza gruppi nella vista non ha campioni.

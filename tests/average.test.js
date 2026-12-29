@@ -2,6 +2,7 @@
 const {test} = require('node:test');
 const assert = require('node:assert/strict');
 const {movingAverage} = require('../engine/average.js');
+const {signalWindow} = require('../engine/window.js');
 
 const T = Date.UTC(2026, 11, 20, 22);
 // Un tratto di FC: un campione al secondo dal secondo "from".
@@ -67,4 +68,11 @@ test('gli originali restano intatti e la media è tutta valida', () => {
   assert.deepEqual([found.unit, found.polarType, found.segments[0].times, [...found.segments[0].quality]], ['bpm', 'hr', original.times, [1, 1]]);
   // Chiesta di nuovo sugli stessi tratti non si ricalcola.
   assert.equal(movingAverage({...channel, segments: [original]}, 2000).segments, found.segments);
+});
+
+test('R-R: battito escluso e interruzione, e la media è una linea', () => {
+  const beats = (from, values, quality) => hr(from, values, quality);
+  assert.deepEqual(of('rr', [beats(0, [800, 900, 999, 1000], [1, 1, 0, 1]), beats(20, [700, 700])], 4000), [[850, 900, 900, 950], [700, 700]]);
+  const channel = movingAverage({unit: 'ms', polarType: 'rr', segments: [beats(0, [800, 900])]}, 4000);
+  assert.equal(signalWindow(channel, T, T + 2000, 800).segments[0].points, false);
 });

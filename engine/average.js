@@ -16,7 +16,8 @@ export function movingAverage(channel,ms){
   if(!done.has(first))done.set(first,new Map());
   done.get(first).set(ms,held);
  }
- return {...channel,segments:held.segments};
+ // line: anche gli R-R, che da soli sono punti, mediati sono una linea.
+ return {...channel,line:true,segments:held.segments};
 }
 
 function average(segments,ms){
