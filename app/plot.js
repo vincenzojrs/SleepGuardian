@@ -89,7 +89,7 @@ function curves(ctx,{view:{window,overlay,average},xOf,width,css,top,base}){
 
 // onZoom(da, a), onPan(inizio), onCursor(istante|null), onClick(istante), onSelect(da, a), onNote(istante). Tempi in ms.
 // selecting(): il modulo di una nota è aperto, e trascinare sceglie il suo intervallo invece di ingrandire.
-// paint disegna scala e dati; orari, eventi, note, cursore e selezione sono uguali per tutti.
+// paint disegna scala e dati e può restituire ciò che va sopra gli eventi; orari, eventi, note, cursore e selezione sono uguali per tutti.
 export function createPlot({onZoom,onPan,onCursor,onClick,onSelect,onNote,selecting,height=180,paint=curves}){
  const base=height-30;
  const element=document.createElement('div'),canvas=document.createElement('canvas'),ctx=canvas.getContext('2d');
@@ -122,12 +122,14 @@ export function createPlot({onZoom,onPan,onCursor,onClick,onSelect,onNote,select
    if(to>from)ctx.fillRect(xOf(from),TOP,xOf(to)-xOf(from),base-TOP);
   }
   ctx.restore();ctx.fillStyle=css.color;
-  ctx.save();paint(ctx,{view,xOf,width:width(),css,top:TOP,base});ctx.restore();
+  ctx.save();const over=paint(ctx,{view,xOf,width:width(),css,top:TOP,base});ctx.restore();
   // Sopra la curva: il flusso di una notte intera le coprirebbe.
   ctx.strokeStyle=css.getPropertyValue('--event');ctx.setLineDash([4,4]);ctx.beginPath();
   for(const {time} of events)if(time>=start&&time<=end){ctx.moveTo(xOf(time),TOP);ctx.lineTo(xOf(time),base);}
   ctx.stroke();ctx.setLineDash([]);
   for(const {time,text} of events)if(time>=start&&time<=end)drawEventSymbol(ctx,text,xOf(time),TOP-4,css);
+  // Ciò che le linee degli eventi non devono attraversare, come le scritte della mappa Glasgow.
+  if(over){ctx.save();over();ctx.restore();}
   place();
   // La linea resta sul suo istante anche se l'intervallo è cambiato.
   cursor(...mark);
