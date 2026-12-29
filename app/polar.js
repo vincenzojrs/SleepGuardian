@@ -82,7 +82,10 @@ export function createPolarImport({run,status,busy,done,failed}){
  }
  function render(){
   fields();
+  // L'elenco si rifà: il fuoco torna sullo stesso controllo della stessa riga.
+  const at=document.activeElement,held=at?.closest('#polar-rows tr')?.sectionRowIndex;
   $('polar-rows').replaceChildren(...rows.map(line));
+  if(held!==undefined)$('polar-rows').rows[held]?.querySelector(at.tagName)?.focus();
   $('polar-preview').dataset.reading=String(reading);
   ready();
  }
@@ -90,8 +93,10 @@ export function createPolarImport({run,status,busy,done,failed}){
  async function read(list){
   const mine=++turn,zone=$('polar-zone').value.trim();
   // Una lettura interrotta da questa si rifà insieme.
-  for(const row of rows)if(list.includes(row)||!row.found&&!row.error)Object.assign(row,{found:null,error:null,outcome:null});
-  reading=true;render();
+  for(const row of rows)if(list.includes(row)||!row.found&&!row.error)Object.assign(row,{found:null,error:null,outcome:null,linked:false});
+  // La notte si ripropone a ogni lettura: con un altro scarto può essere un'altra.
+  $('polar-night').replaceChildren();
+  reading=true;render();status('Lettura delle registrazioni Polar.');
   for(const row of rows){
    if(row.found||row.error)continue;
    const options={zone,...(row.clock&&{clock:row.clock}),...(single()&&touched&&{offset:milliseconds($('polar-offset'))})};
@@ -101,6 +106,7 @@ export function createPolarImport({run,status,busy,done,failed}){
    Object.assign(row,{found,error,asked:options});render();
   }
   reading=false;render();
+  status(`Lettura finita: ${plural(rows.filter(importable).length)} da collegare.`);
  }
 
  for(const input of inputs)input.onchange=()=>{
@@ -134,19 +140,22 @@ export function createPolarImport({run,status,busy,done,failed}){
      status(`${one?'Import Polar':`Registrazione ${number(i+1)} di ${number(list.length)}`}: file ${number(done+1)} di ${number(total)}. Tieni aperta la pagina.`));
     try{localStorage.setItem(ZONE,zone);}catch{}
     Object.assign(row,{linked:true,outcome:'Collegata'});count++;last=night;
-   }catch(e){row.outcome=last=polarText(e.message);stopped=STOP.includes(e.code);}
+   }catch(e){row.outcome=last=polarText(e.message);
+    // Senza codice il worker non è partito: il server non c'è più.
+    stopped=!('code' in e)||STOP.includes(e.code);}
    render();
   }
-  writing=false;
-  if(count===list.length){
-   close();
-   await done(one?`Registrazione Polar collegata alla notte ${datePrep('del',last)}.`:`Collegate ${plural(count)} Polar.`);
-   if(document.activeElement===document.body)back();
-   return;
-  }
-  render();
-  if(count)await done(`Collegate ${number(count)} di ${plural(list.length)} Polar. Le altre sono nell'elenco con il motivo.`);
-  else failed(one||stopped?last:'Nessuna registrazione collegata: i motivi sono nell\'elenco.');
+  // done rilegge l'archivio: se fallisce la pagina si sblocca lo stesso. Fino ad allora i comandi restano spenti.
+  const all=count===list.length;
+  try{
+   if(all){
+    close();
+    await done(one?`Registrazione Polar collegata alla notte ${datePrep('del',last)}.`:`Collegate ${plural(count)} Polar.`);
+   }else if(count)await done(`Collegate ${number(count)} di ${plural(list.length)} Polar. Le altre sono nell'elenco con il motivo.`);
+   else failed(one||stopped?last:'Nessuna registrazione collegata: i motivi sono nell\'elenco.');
+  }catch(e){failed(polarText(e.message));}
+  finally{writing=false;if(!all){render();$('polar-title').focus();}}
+  if(all&&document.activeElement===document.body)back();
  };
  return {disabled(value){for(const input of inputs)input.disabled=value;}};
 }

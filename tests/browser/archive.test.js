@@ -985,7 +985,8 @@ const revisionOf = page => page.evaluate(() => window.archive.getRevision());
 both('una registrazione Polar si collega alla notte che sovrappone, da cartella come da ZIP', async (env, page) => {
   await importFiles(page, sample());
   const stored = (await env.dump(page)).sources.length;
-  const {result: seen} = await preview(page, band());
+  const {result: {id, hidden, ...seen}} = await preview(page, band());
+  assert.equal(hidden, false);
   assert.deepEqual(seen, {zone: 'Europe/Rome', start: T0, end: T0 + 540000, shift: {applied: false, offsetNs: '0', originalStartNs: String(BigInt(T0 - 3600000) * 1000000n)},
     change: null, offset: 0, dropped: 0, known: null, night: '2026-12-20', nights: [{key: '2026-12-20', overlapSeconds: 540}]});
   assert.equal(await revisionOf(page), 1);
@@ -993,6 +994,7 @@ both('una registrazione Polar si collega alla notte che sovrappone, da cartella 
 
   const {result: row, message} = await attach(page, band());
   assert.equal(message, undefined);
+  assert.equal(row.id, id);
   assert.deepEqual(row.summary, {meanHR: 60, meanRMSSD: 32, hrCount: 540, hrvCount: 9, overlapSeconds: 540});
   assert.deepEqual(await recordings(page, '2026-12-20'), [row]);
   assert.deepEqual(await recordings(page, '2026-12-19'), []);

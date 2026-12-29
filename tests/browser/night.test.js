@@ -1894,9 +1894,18 @@ test('il cambio d\'ora si chiede nella sua riga', async () => {
     const remove = await chooseFolder(page, {autunno: dstSession(), dicembre: session(21)});
     await read(page);
     assert.deepEqual(await polarChecks(page), [[false, true], [true, false]]);
-    await page.getByRole('combobox', {name: 'Orologio del ventilatore per autunno'}).selectOption('after');
+    const question = page.getByRole('combobox', {name: 'Orologio del ventilatore per autunno'});
+    await question.focus();
+    await question.selectOption('after');
     await read(page);
     assert.deepEqual(await polarChecks(page), [[true, false], [true, false]]);
+    assert.equal(await focused(page), 'Orologio del ventilatore per autunno');
+    assert.equal(await text(page, 'status'), 'Lettura finita: 2 registrazioni da collegare.');
+    // Il fuoco resta sulla casella anche quando l'elenco si ridisegna per un'altra riga.
+    await page.getByRole('checkbox', {name: 'dicembre'}).focus();
+    await question.evaluate(e => { e.value = 'before'; e.dispatchEvent(new Event('change')); });
+    await read(page);
+    assert.equal(await focused(page), 'dicembre');
     remove();
   }, {files: [...sample(), other(), pap]});
 });
@@ -1950,6 +1959,12 @@ test('se una registrazione non si legge, le altre si collegano e la pagina lo di
     // Resta selezionata solo quella da riprovare.
     assert.deepEqual(await polarChecks(page), [[false, true], [true, false], [false, true]]);
     assert.ok(await page.locator('#polar-cancel').isEnabled());
+    assert.equal(await focused(page), 'polar-title');
+    // Con un altro fuso le righe si rileggono: anche quelle appena collegate si possono aggiornare.
+    await page.locator('#polar-zone').fill('Europe/Paris');
+    await page.locator('#polar-zone').blur();
+    await read(page);
+    assert.deepEqual(await polarChecks(page), [[true, false], [true, false], [true, false]]);
     remove();
   }, {files: threeNights});
 });
@@ -1968,6 +1983,49 @@ test('a spazio finito le registrazioni che restano non si provano', async () => 
     await confirmImport(page, /Spazio insufficiente/);
     assert.deepEqual(await outcomes(page), ['Spazio insufficiente nel browser.', 'Non provata', 'Non provata']);
     assert.deepEqual(await linkedTo(page), []);
+    remove();
+  }, {files: threeNights});
+});
+
+// Il nome di ciò che ha il fuoco: l'id, o l'etichetta del controllo nella riga.
+const focused = page => page.evaluate(() => { const e = document.activeElement; return e.id || e.ariaLabel || e.parentElement.textContent; });
+
+test('con una registrazione sola la notte proposta segue lo scarto', async () => {
+  // Due notti a cavallo di mezzogiorno: 11:50-12:00 del 21 è ancora il 20, dalle 12:01 è il 21.
+  const pld = (day, start) => ({path: `DATALOG/202612${day}/${stamp(start)}_PLD.edf`, data: therapyFile('PLD', 0, start, 600, {'Press.2s': 9})});
+  const files = [pld(20, Date.UTC(2026, 11, 21, 11, 50)), pld(21, Date.UTC(2026, 11, 21, 12, 1))];
+  await withNights('browser', async page => {
+    const remove = await chooseFolder(page, {fascia: writePolar({night: 0, start: Date.UTC(2026, 11, 21, 10, 53), fragments: 9, fragmentSeconds: 60, timeZone: 'Europe/Rome'})});
+    await read(page);
+    assert.equal(await page.locator('#polar-night').inputValue(), '2026-12-20');
+    await page.locator('#polar-offset').fill('240');
+    await page.locator('#polar-offset').blur();
+    await read(page);
+    assert.equal(await page.locator('#polar-night').inputValue(), '2026-12-21');
+    remove();
+  }, {files});
+});
+
+test('server fermo a metà: ci si ferma e la pagina si sblocca', async () => {
+  await withNights('portatile', async (page, env) => {
+    const remove = await chooseFolder(page, {a: session(20), b: session(21), c: session(22)});
+    await read(page);
+    await page.exposeFunction('stopServer', () => env.server.stop('SIGKILL'));
+    await page.evaluate(() => {
+      const send = window.Worker.prototype.postMessage;
+      let imports = 0;
+      window.Worker.prototype.postMessage = function (message, ...rest) {
+        if (message.method !== 'importPolar' || ++imports !== 2) return send.call(this, message, ...rest);
+        window.stopServer().then(() => send.call(this, message, ...rest));
+      };
+    });
+    await page.locator('#polar-confirm:enabled').click();
+    await page.locator('#polar-cancel:enabled').waitFor();
+    const found = await outcomes(page);
+    assert.equal(found[0], 'Collegata');
+    assert.equal(found[2], 'Non provata');
+    assert.ok(await page.locator('#add').isEnabled());
+    assert.doesNotMatch(await text(page, 'status'), /Tieni aperta/);
     remove();
   }, {files: threeNights});
 });

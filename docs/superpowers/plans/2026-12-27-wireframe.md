@@ -183,9 +183,9 @@ In parole semplici: Si sceglie una cartella con più notti e si collegano insiem
 
 Dipende da: SG-49
 
-- [ ] Approvare nel piano: notti senza PAP, registrazioni già collegate, cambio d'ora, errore a metà.
-- [ ] Elenco con cartella, orari, notte PAP, tempo in comune ed esito, con selezione.
-- [ ] Il reimport non duplica.
+- [x] Approvare nel piano: notti senza PAP, registrazioni già collegate, cambio d'ora, errore a metà.
+- [x] Elenco con cartella, orari, notte PAP, tempo in comune ed esito, con selezione.
+- [x] Il reimport non duplica.
 
 Wireframe: [import-polar](../../design/wireframe/import-polar.png)
 
