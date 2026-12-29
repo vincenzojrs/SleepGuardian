@@ -71,6 +71,9 @@ nav a[href="#impostazioni"] { margin-left: auto; }
 #import-failed .intact { padding: var(--spazio-4); border-radius: var(--raggio-scheda); background: var(--superficie-quieta); }
 
 /* Tabelle ed elenchi */
+#excluded li + li { margin-top: var(--spazio-2); }
+#sensor-channels td:nth-child(2) input { width: 20rem; }
+#backup-reminder button { margin-top: var(--spazio-2); }
 .ap-tabella { width: auto; }
 td { white-space: nowrap; }
 #sensor-channels th, #sensor-channels td { vertical-align: top; white-space: normal; }

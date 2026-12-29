@@ -104,7 +104,7 @@ assert.deepEqual(await widths(), [1296, 1296]);
 
 - [ ] Voci di `#excluded li` distanziate di `--spazio-2`.
 - [ ] In `#backup-reminder`, `--spazio-2` tra testo e pulsante.
-- [ ] Campo del nome del canale (`#sensor-channels td:nth-child(2) input`) largo `min(20rem, 100%)`.
+- [ ] Campo del nome del canale (`#sensor-channels td:nth-child(2) input`) largo 20rem.
 - [ ] Schermate delle tre zone: nulla si tocca, "EMG massetere - logger sintetico" si legge intero. Commit `fix: spacing in settings, backup reminder and sensor names (SG-66)`.
 
 ## Consegna
