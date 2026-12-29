@@ -119,6 +119,8 @@ export function createNight({archive,onClose,glasgow,onHide,onExclude,onAlign}){
  function packaged(){
   pack={};
   for(const {session} of night.polar)for(const [kind,ms] of Object.entries(movingAverages(session)))pack['polar:'+kind]??=ms;
+  // Un reimport può togliere una media del pacchetto: con lei il cambio a mano, che coprirebbe la scelta abituale.
+  for(const name of Object.keys(manual))if(!(name in pack))delete manual[name];
   for(const [name,card] of cards)averaging(name,card);
  }
  // Le voci della media nel menu: un'ampiezza del pacchetto fuori elenco si aggiunge.
@@ -294,7 +296,7 @@ export function createNight({archive,onClose,glasgow,onHide,onExclude,onAlign}){
   $('annotations').hidden=!list.length;
   $('annotation-list').replaceChildren(...list.map(({time,text,note,duration})=>{
    const span=(className,content)=>Object.assign(document.createElement('span'),{className,textContent:content});
-   const b=button('','',()=>go(time-60000,120000));
+   const b=button('','',()=>outside(time)??go(time-60000,120000));
    b.removeAttribute('aria-label');b.className='event-row';
    b.replaceChildren(createEventSymbol(text),span('event-name',note?`${text} · ${note}`:text),' ',span('event-time',clock(time)),' ',span('event-duration',duration?`${number(duration)} s`:''));
    return item(b);
@@ -641,12 +643,14 @@ export function createNight({archive,onClose,glasgow,onHide,onExclude,onAlign}){
  $('earlier').onclick=()=>shift(-1);
  $('later').onclick=()=>shift(1);
  // L'ora dell'apparecchio: prima dell'inizio della notte vuol dire il giorno dopo. Dalla notte intera si stringe a dieci minuti.
+ // Scrive perché non ci si va. null: l'orario è nella notte.
+ const outside=time=>time>=night.origin&&time<=night.end?null:($('goto-note').textContent=`L'orario non rientra in questa notte: va dalle ${clock(night.origin)} alle ${clock(night.end)}.`);
  $('goto').onsubmit=e=>{
   e.preventDefault();
   const {origin,end}=night,[h,m,s=0]=$('goto-time').value.split(':').map(Number),day=new Date(origin);
   let time=day.setUTCHours(h,m,s,0);
   if(time<origin)time+=86400000;
-  if(time>end)return void($('goto-note').textContent=`L'orario non rientra in questa notte: va dalle ${clock(origin)} alle ${clock(end)}.`);
+  if(outside(time))return;
   const shown=view.end-view.start,span=shown===end-origin?600000:shown;
   go(time-span/2,span);
  };

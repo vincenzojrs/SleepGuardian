@@ -246,3 +246,15 @@ test('nello ZIP un file sconosciuto si segnala, anomalies.csv no', async () => {
   assert.deepEqual(record.warnings, ['File non riconosciuto, ignorato: note.txt.']);
   assert.deepEqual((await read({'note.txt': 'x'})).warnings, []);
 });
+
+test('un orario fuori scala è una riga guasta, e gli avvisi sono limitati', async () => {
+  const huge = '9999999999999999999999999';
+  const record = await read({'annotations.csv': annotations(
+    `${huge},manual,,"",manual,1`, `${at(1)},noise,${huge},"",automatic,1`, `${at(2)},manual,,"buona",manual,1`)});
+  assert.deepEqual(record.events.map(e => e.note), ['buona']);
+  assert.deepEqual(record.warnings, [2, 3].map(n => `annotations.csv, riga ${n} illeggibile.`));
+  const many = await read({'annotations.csv': `${HEAD}\n${'x\n'.repeat(200000)}${at(2)},manual,,"buona",manual,1\n`});
+  assert.equal(many.events.length, 1);
+  assert.deepEqual(many.warnings.slice(4), ['annotations.csv, riga 6 illeggibile.', 'annotations.csv: altre 199.995 righe illeggibili.']);
+  assert.equal(many.warnings.length, 6);
+});

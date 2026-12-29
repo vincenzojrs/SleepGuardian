@@ -2060,14 +2060,15 @@ test('la durata di un evento è ombreggiata sulle curve', () => withNights('brow
 }));
 
 // La fascia con un'annotazione alle 22:02 e rumore dalle 22:05 per 30 secondi.
-async function attachAnnotated(page, {session = {}, rows = true} = {}) {
+async function attachAnnotated(page, {session = {}, rows = true, extra = []} = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sg-polar-'));
   const files = band.map(f => ({name: path.basename(f.path), data: f.data}));
   const meta = files.find(f => f.name === 'session.json'), read = JSON.parse(meta.data);
   meta.data = JSON.stringify({...read, ...session});
   const ns = s => String(BigInt(read.start_unix_ns) + BigInt(s) * 1000000000n);
   if (rows) files.push({name: 'annotations.csv', data: ['start_unix_ns,type,end_unix_ns,value,quality,segment',
-    `${ns(120)},manual,,"alzato",manual,1`, `${ns(300)},noise,${ns(330)},"",automatic,1`, ''].join('\n')});
+    `${ns(120)},manual,,"alzato",manual,1`, `${ns(300)},noise,${ns(330)},"",automatic,1`,
+    ...extra.map(([second, note]) => `${ns(second)},manual,,"${note}",manual,1`), ''].join('\n')});
   for (const f of files) fs.writeFileSync(path.join(dir, f.name), f.data);
   try {
     await page.locator('#polar-files').setInputFiles(files.map(f => path.join(dir, f.name)));
@@ -2134,5 +2135,33 @@ test('le medie di PolarPAP si accendono aprendo la notte; un cambio a mano vale 
     await page.waitForFunction(() => /20 dicembre/.test(document.getElementById('night-title').textContent));
     await settle(page);
     assert.deepEqual(await all(), ['90 secondi', '1 minuto', '15 minuti']);
+  });
+});
+
+test('un\'annotazione fuori dall\'orario del ventilatore lo dice; una nota lunga non allarga l\'elenco', async () => {
+  await withNights('browser', async page => {
+    await attachAnnotated(page, {extra: [[-7200, 'x'.repeat(400)]]});
+    await openNight(page, '2026-12-20');
+    const range = await text(page, 'range');
+    await page.locator('#annotation-list button').first().click();
+    assert.equal(await text(page, 'range'), range);
+    assert.match(await text(page, 'goto-note'), /non rientra in questa notte/);
+    assert.ok(await page.locator('#annotation-list').evaluate(e => e.scrollWidth <= e.clientWidth));
+  });
+});
+
+test('dopo un reimport senza medie il menu torna a comandare la curva', async () => {
+  await withNights('browser', async page => {
+    await attachAnnotated(page, {session: {moving_averages: [{signal: 'hr', window_seconds: 90}]}, rows: false});
+    await openNight(page, '2026-12-20');
+    await action(page, 'polar:hr', '5 minuti');
+    await page.evaluate(() => { document.getElementById('status').textContent = ''; });
+    await attachAnnotated(page, {rows: false});
+    await settle(page);
+    await page.evaluate(() => { window.posted = []; });
+    await action(page, 'polar:hr', '1 minuto');
+    await settle(page);
+    const asked = await page.evaluate(() => window.posted.filter(m => m.method === 'getSignalWindow' && m.args[1].includes('~')).map(m => m.args[1]));
+    assert.deepEqual([...new Set(asked)], ['polar:hr~60000']);
   });
 });

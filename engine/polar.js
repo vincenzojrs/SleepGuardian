@@ -94,22 +94,24 @@ async function readFragment(type,blob,zone,signal){
 }
 const KNOWN=/^(session\.json|annotations\.csv|\d{3}_(ecg|hr|rr|hrv|events|clock)\.csv)$/i;
 const COLUMNS='start_unix_ns,type,end_unix_ns,value,quality,segment';
+// Dal 2000 al 2100: un numero fuori scala non è un orario, e a video farebbe cadere la notte.
+const moment=ns=>{const n=parseNs(ns);if(n<946684800000000000n||n>4102444800000000000n)throw Error('Implausible timestamp');return n;};
 // Le annotazioni di PolarPAP, con gli istanti UTC. Una riga guasta si segnala senza fermare le altre.
 async function readAnnotations(blob,warnings){
- const events=[],bad=[];
+ const events=[],bad=[];let skipped=0;
  try{
   let row=0;
   for await(const fields of records(blob)){
    if(!row++){if(fields.join()!==COLUMNS)throw Error('Unexpected header');continue;}
    const [ns,type,endNs,note]=fields;
    try{
-    if(fields.length!==6||!type||endNs&&parseNs(endNs)<parseNs(ns))throw Error('Bad row');
-    parseNs(ns);
+    if(fields.length!==6||!type||moment(ns)>(endNs?moment(endNs):moment(ns)))throw Error('Bad row');
     events.push({ns,...(endNs&&{endNs}),type,note});
-   }catch{bad.push(`annotations.csv, riga ${row} illeggibile.`);}
+   }catch{if(bad.length<5)bad.push(`annotations.csv, riga ${row} illeggibile.`);else skipped++;}
   }
   if(!row)throw Error('Empty file');
  }catch{warnings.push('annotations.csv non si legge: le annotazioni mancano.');return [];}
+ if(skipped)bad.push(`annotations.csv: altre ${skipped.toLocaleString('it-IT')} righe illeggibili.`);
  warnings.push(...bad);return events;
 }
 // Le ampiezze scelte in PolarPAP, in millisecondi per segnale. Vale la prima di ogni segnale.
