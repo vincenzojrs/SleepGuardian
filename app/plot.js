@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Il grafico di un segnale in un intervallo. Cursore e selezione stanno sopra il canvas: la curva non si ridisegna.
-import {number,clockAxis} from './format.js';
+import {number,clockAxis,noteTip,eventTip} from './format.js';
+import {createTip} from './ui.js';
 import {niceScale,timeAxis} from './axes.js';
 import {drawEventSymbol} from './symbols.js';
 export const LEFT=60;
@@ -83,22 +84,24 @@ function curves(ctx,{view:{window,overlay},xOf,width,css,top,base}){
  veil(ctx,window.excluded??[],space);
 }
 
-// onZoom(da, a), onPan(inizio), onCursor(istante|null), onNote(istante). Tempi in ms.
+// onZoom(da, a), onPan(inizio), onCursor(istante|null), onClick(istante), onSelect(da, a), onNote(istante). Tempi in ms.
+// selecting(): il modulo di una nota è aperto, e trascinare sceglie il suo intervallo invece di ingrandire.
 // paint disegna scala e dati; orari, eventi, note, cursore e selezione sono uguali per tutti.
-export function createPlot({onZoom,onPan,onCursor,onNote,height=180,paint=curves}){
+export function createPlot({onZoom,onPan,onCursor,onClick,onSelect,onNote,selecting,height=180,paint=curves}){
  const base=height-30;
  const element=document.createElement('div'),canvas=document.createElement('canvas'),ctx=canvas.getContext('2d');
  const line=document.createElement('div'),clockLabel=document.createElement('span'),label=document.createElement('span'),zoom=document.createElement('div');
  element.className='plot';element.style.setProperty('--height',height+'px');line.className='cursor';clockLabel.className='cursor-time';zoom.className='zoom';line.append(clockLabel,label);line.hidden=zoom.hidden=true;
  element.append(canvas,line,zoom);
- let view=null,drag=null,mark=[null],marks=[];
+ const tip=createTip(element);
+ let view=null,drag=null,mark=[null],marks=[],chosen=null;
  const width=()=>element.clientWidth-LEFT-RIGHT;
  const xOf=time=>LEFT+(time-view.start)/(view.end-view.start)*width();
  const timeAt=e=>view.start+Math.max(0,Math.min(1,(e.clientX-element.getBoundingClientRect().left-LEFT)/width()))*(view.end-view.start);
 
  // shown: {start, end, events, notes} e ciò che serve a paint.
  function show(shown){
-  view=shown;
+  view=shown;tip.hide();
   const {start,end,events}=view,dpr=devicePixelRatio||1,w=element.clientWidth,css=getComputedStyle(element);
   canvas.width=Math.round(w*dpr);canvas.height=Math.round(height*dpr);
   ctx.setTransform(dpr,0,0,dpr,0,0);ctx.font='14px '+css.fontFamily;ctx.fillStyle=css.color;
@@ -119,17 +122,21 @@ export function createPlot({onZoom,onPan,onCursor,onNote,height=180,paint=curves
   // La linea resta sul suo istante anche se l'intervallo è cambiato.
   cursor(...mark);
  }
- // Le note stanno sopra il canvas: cambiarle non ridisegna la curva.
+ // Le note e la scelta di quella in corso stanno sopra il canvas: cambiarle non ridisegna la curva.
  function place(){
   marks.forEach(m=>m.remove());marks=[];
   if(!view)return;
-  for(const {start,end} of view.notes){
-   if(end<view.start||start>view.end)continue;
+  const add=({start,end},className)=>{
+   if(end<view.start||start>view.end)return;
    const m=document.createElement('div'),x=xOf(Math.max(start,view.start));
-   m.className='note-mark';m.style.left=x+'px';m.style.width=Math.max(0,xOf(Math.min(end,view.end))-x)+'px';
+   m.className=className;m.style.left=x+'px';m.style.width=Math.max(0,xOf(Math.min(end,view.end))-x)+'px';
    element.insertBefore(m,line);marks.push(m);
-  }
+  };
+  for(const note of view.notes)add(note,'note-mark');
+  if(chosen)add(chosen,'draft');
  }
+ // La scelta della nota in corso, o null.
+ function draft(range){chosen=range;place();}
  function notes(list){if(view){view.notes=list;place();}}
  function cursor(time,text='',at=''){
   mark=[time,text,at];
@@ -140,16 +147,23 @@ export function createPlot({onZoom,onPan,onCursor,onNote,height=180,paint=curves
   // Centrate sulla linea, ma dentro il grafico.
   for(const chip of [clockLabel,label]){chip.style.maxWidth=element.clientWidth-2+'px';const w=chip.offsetWidth;chip.style.left=Math.max(-x,Math.min(element.clientWidth-w-x-1,-w/2))+'px';}
  }
- function clear(){view=drag=null;place();canvas.width=canvas.width;cursor(null);zoom.hidden=true;}
+ function clear(){view=drag=null;place();canvas.width=canvas.width;cursor(null);zoom.hidden=true;tip.hide();}
+ // Eventi entro 6 px e note sotto il puntatore; se coincidono si leggono tutti.
+ function explain(e){
+  const x=e.clientX-element.getBoundingClientRect().left;
+  tip.show([...view.events.filter(event=>event.time>=view.start&&event.time<=view.end&&Math.abs(xOf(event.time)-x)<=6).map(eventTip),
+   ...view.notes.filter(n=>n.end>=view.start&&n.start<=view.end&&x>=xOf(n.start)-6&&x<=xOf(n.end)+6).map(noteTip)],x,14);
+ }
 
  element.onpointerdown=e=>{
   if(!view||e.button)return;
-  drag={x:e.clientX,time:timeAt(e),pan:e.shiftKey,start:view.start,span:view.end-view.start};
+  drag={x:e.clientX,y:e.clientY,time:timeAt(e),pan:e.shiftKey,start:view.start,span:view.end-view.start};
   element.setPointerCapture(e.pointerId);
  };
  element.onpointermove=e=>{
   if(!view)return;
   onCursor(timeAt(e));
+  if(drag)tip.hide();else explain(e);
   if(drag?.pan)onPan(drag.start-(e.clientX-drag.x)/width()*drag.span);
   else if(drag){
    const a=xOf(drag.time),b=xOf(timeAt(e));
@@ -158,13 +172,17 @@ export function createPlot({onZoom,onPan,onCursor,onNote,height=180,paint=curves
  };
  element.onpointerup=e=>{
   const done=drag;drag=null;zoom.hidden=true;
-  if(!done||done.pan||Math.abs(e.clientX-done.x)<5)return;
-  const time=timeAt(e);onZoom(Math.min(done.time,time),Math.max(done.time,time));
+  if(!done||done.pan)return;
+  // Sotto i 5 px è un clic, non un trascinamento.
+  // In verticale non è né un clic né una scelta.
+  if(Math.abs(e.clientX-done.x)<5)return void(Math.abs(e.clientY-done.y)<5&&onClick?.(done.time));
+  const time=timeAt(e);(selecting?.()?onSelect:onZoom)(Math.min(done.time,time),Math.max(done.time,time));
  };
  element.onpointercancel=()=>{drag=null;zoom.hidden=true;};
- element.onpointerleave=()=>{if(!drag)onCursor(null);};
- element.ondblclick=e=>{if(view)onNote(timeAt(e));};
+ element.onpointerleave=()=>{tip.hide();if(!drag)onCursor(null);};
+ // A modulo aperto i due clic hanno già scelto l'istante.
+ element.ondblclick=e=>{if(view&&!selecting?.())onNote(timeAt(e));};
 
  // Colonne in pixel del dispositivo.
- return {element,show,cursor,notes,clear,get width(){return width();},get pixels(){return Math.max(1,Math.round(width()*(devicePixelRatio||1)));}};
+ return {element,show,cursor,notes,draft,clear,get width(){return width();},get pixels(){return Math.max(1,Math.round(width()*(devicePixelRatio||1)));}};
 }

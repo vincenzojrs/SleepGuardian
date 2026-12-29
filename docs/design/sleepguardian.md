@@ -58,6 +58,19 @@ I `dato-*` sono tutti grigi: qui conta quale grigio, non la tinta.
 
 Curve Glasgow: al massimo 3 insieme, in `testo`, distinte dal tratto (continuo, tratteggiato, punteggiato).
 
+## Gesti sui grafici della notte
+
+Scelti dal proprietario il 29 dicembre 2026.
+
+| Gesto | Senza nota aperta | Con il modulo aperto |
+|---|---|---|
+| Trascinare | Ingrandisce | Sceglie l'intervallo della nota |
+| Clic | Fissa il punto | Sceglie l'istante |
+| Doppio clic | Apre la nota su quell'istante | Come il clic |
+| Maiusc e trascinare | Sposta la vista | Sposta la vista |
+
+Esc toglie il punto fissato; senza punto torna alla notte intera. Ciò che si legge al passaggio del mouse sta anche nelle schede Eventi e Note.
+
 ## Simboli degli eventi
 
 | Evento | Forma | Colore |

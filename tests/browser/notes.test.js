@@ -54,7 +54,7 @@ async function open(page, env) {
 }
 const range = page => page.locator('#range').textContent();
 const titles = page => page.locator('#note-list strong').allTextContents();
-const dialog = page => page.locator('#note-dialog');
+const dialog = page => page.locator('#note-form');
 const fields = page => page.evaluate(() => ['note-title', 'note-start', 'note-end', 'note-text'].map(id => document.getElementById(id).value));
 async function fill(page, {title, text, start, end, files}) {
   if (title !== undefined) await page.locator('#note-title').fill(title);
@@ -129,7 +129,7 @@ both('una nota si modifica, si raggiunge e si rimuove solo dopo la conferma', as
   assert.deepEqual(await titles(page), ['23:00:00 · <b>Titolo</b>']);
   assert.equal(await page.locator('.note-text').textContent(), '<img src=x onerror=alert(1)>\nseconda riga');
   assert.equal(await page.locator('#note-list b, #note-list img').count(), 0);
-  await page.locator('#note-list').getByRole('button', {name: /^Vai alla nota/}).click();
+  await page.locator('#note-list').getByRole('button', {name: /^Vedi la nota/}).click();
   await settle(page);
   assert.equal(await range(page), 'Dalle 22:59:00 alle 23:01:00');
 
@@ -380,3 +380,316 @@ both('a 390 px una nota a fine notte resta nella pagina, e rimuoverla non riport
   await page.waitForFunction(() => !document.querySelector('#note-list li') && document.activeElement.id === 'note-add');
   assert.ok(Math.abs(await page.evaluate(() => scrollY) - before) < 200, `${await page.evaluate(() => scrollY)} invece di ${before}`);
 });
+
+both('il modulo sta nella scheda Note, e Esc o le frecce nel testo non muovono i grafici', async page => {
+  await page.locator('#span button[value="600"]').click();
+  await page.locator('#night-tabs button[value="eventi"]').click();
+  await page.locator('#note-add').click();
+  assert.equal(await page.locator('#panel-note #note-form').isVisible(), true);
+  assert.equal(await page.locator('#night-tabs button[value="note"]').getAttribute('aria-pressed'), 'true');
+  assert.equal(await page.evaluate(() => document.activeElement.id), 'note-title');
+  await page.locator('#note-text').press('ArrowRight');
+  await page.locator('#note-cancel').press('ArrowRight');
+  assert.equal(await range(page), 'Dalle 22:00:00 alle 22:10:00');
+  await page.locator('#note-text').press('Escape');
+  await dialog(page).waitFor({state: 'hidden'});
+  assert.equal(await range(page), 'Dalle 22:00:00 alle 22:10:00');
+  assert.equal(await page.evaluate(() => document.activeElement.id), 'note-add');
+});
+
+both('il testo non salvato si lascia solo dopo una conferma: altra notte, chiusura, esclusione, altra nota', async page => {
+  await page.locator('#note-add').click();
+  await fill(page, {title: 'Salvata'});
+  await save(page);
+  await page.locator('#note-add').click();
+  await fill(page, {text: 'Da non perdere'});
+  const asked = [];
+  let answer = false;
+  page.on('dialog', d => { asked.push(d.message()); return /esclud/i.test(d.message()) || answer ? d.accept() : d.dismiss(); });
+  for (const selector of ['#night-previous', '#night-close', '#night-exclude', '#note-add']) await page.locator(selector).click();
+  await page.getByRole('button', {name: /^Modifica la nota/}).click();
+  await settle(page);
+  assert.equal((await fields(page))[3], 'Da non perdere');
+  assert.equal(asked.filter(m => m === 'Chiudere senza salvare la nota?').length, 5);
+  assert.equal(await page.locator('#night-title').textContent(), 'Domenica 20 dicembre 2026');
+  // La scheda e la vista si cambiano senza domande, e il testo resta.
+  await page.locator('#night-tabs button[value="numeri"]').click();
+  await page.locator('nav a[href="#note"]').click();
+  await page.locator('nav a[href="#notti"]').click();
+  await page.locator('#night-tabs button[value="note"]').click();
+  assert.equal((await fields(page))[3], 'Da non perdere');
+  assert.equal(asked.length, 5);
+  answer = true;
+  await page.locator('#night-previous').click();
+  await page.waitForFunction(() => /Nessuna nota/.test(document.getElementById('note-status').textContent));
+  assert.equal(await dialog(page).isVisible(), false);
+});
+
+both('un istante ha un solo orario e si salva con inizio e fine uguali; tornando a intervallo la fine si ritrova', async page => {
+  await page.locator('#span button[value="600"]').click();
+  await page.locator('#note-add').click();
+  const kind = value => page.locator(`#note-kind button[value="${value}"]`);
+  assert.equal(await kind('range').getAttribute('aria-pressed'), 'true');
+  await kind('point').click();
+  assert.equal(await page.locator('#note-end').isVisible(), false);
+  await kind('range').click();
+  assert.equal(await page.locator('#note-end').inputValue(), '2026-12-20T22:10');
+  await kind('point').click();
+  await fill(page, {title: 'Qui', start: '2026-12-20T23:00:00'});
+  await save(page);
+  assert.deepEqual(await titles(page), ['23:00:00 · Qui']);
+  await page.getByRole('button', {name: /^Modifica la nota/}).click();
+  assert.equal(await kind('point').getAttribute('aria-pressed'), 'true');
+});
+
+both('Foto, Audio e Video aggiungono file diversi, che si tolgono anche prima di salvare', async (page, env, asked) => {
+  const [first, second] = markers();
+  const [photo, audio, video] = [...first.media, second.media[1]].map(m => ({name: m.name, mimeType: m.type, buffer: m.data}));
+  await page.locator('#note-add').click();
+  for (const [kind, accept, file] of [['Foto', 'image/*', photo], ['Audio', 'audio/*', audio], ['Video', 'video/*', video]]) {
+    const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.locator('#note-form').getByRole('button', {name: kind, exact: true}).click()]);
+    assert.equal(await chooser.element().getAttribute('accept'), accept);
+    await chooser.setFiles(file);
+  }
+  const names = () => page.locator('#note-attached li span').allTextContents();
+  assert.deepEqual(await names(), [photo.name, audio.name, video.name]);
+  await page.getByRole('button', {name: `Togli ${photo.name}`}).click();
+  assert.deepEqual(await names(), [audio.name, video.name]);
+  await fill(page, {title: 'Due allegati'});
+  await save(page);
+  assert.equal(await page.locator('#note-list summary').textContent(), 'Apri audio, video');
+  asked.length = 0;
+  await open(page, env);
+  assert.deepEqual(asked, []);
+  await page.locator('#note-list summary').click();
+  await page.waitForFunction(() => document.querySelectorAll('#note-list figure').length === 2);
+});
+
+both('ogni nota in elenco è una scheda con il testo in vista e Vedi, Modifica, Rimuovi', async page => {
+  await page.locator('#note-add').click();
+  await fill(page, {text: 'Soffio dalla maschera', start: '2026-12-20T23:00:00', end: '2026-12-20T23:00:00'});
+  await save(page);
+  const card = page.locator('#note-list li.note-card');
+  assert.equal(await card.locator('.note-text').isVisible(), true);
+  assert.equal(await card.locator('.note-head svg').count(), 1);
+  assert.deepEqual(await titles(page), ['23:00:00']);
+  assert.deepEqual(await card.getByRole('button').allTextContents(), ['Vedi', 'Modifica', 'Rimuovi']);
+  assert.equal(await card.locator('details').count(), 0);
+});
+
+// Un punto del grafico: la frazione dice dove, sulla parte disegnata.
+const spot = async (page, fraction, signal = 'Flow.40ms') => {
+  const plot = page.locator(`.signal[data-signal="${signal}"] .plot`);
+  await plot.scrollIntoViewIfNeeded();
+  const box = await plot.boundingBox();
+  return [box.x + 60 + fraction * (box.width - 72), box.y + 60];
+};
+async function drag(page, from, to, signal) {
+  const a = await spot(page, from, signal), b = await spot(page, to, signal);
+  await page.mouse.move(...a);
+  await page.mouse.down();
+  await page.mouse.move(...b, {steps: 4});
+  await page.mouse.up();
+  await settle(page);
+}
+const click = async (page, fraction, signal) => { await page.mouse.click(...await spot(page, fraction, signal)); await settle(page); };
+const seconds = value => (Date.parse(value + 'Z') - T0) / 1000;
+const near = (value, expected) => assert.ok(Math.abs(seconds(value) - expected) < 20, `${value} invece di ${expected} s`);
+const times = page => page.locator('.signal .plot:visible .cursor-time').allTextContents();
+
+both('un clic fissa il punto: ora e valori restano, anche dopo lo zoom, finché non si preme Esc', async page => {
+  const pin = page.locator('#pin-note');
+  assert.equal(await pin.isVisible(), false);
+  await click(page, 0.25);
+  const label = await pin.textContent();
+  assert.match(label, /^Annota alle 22:5\d:\d\d$/);
+  const fixed = await times(page);
+  assert.ok(fixed.length > 3 && fixed.every(t => label.endsWith(t)), fixed.join());
+  // Il puntatore altrove non sposta nulla.
+  await page.mouse.move(...await spot(page, 0.75));
+  await page.mouse.move(2, 2);
+  await settle(page);
+  assert.deepEqual(await times(page), fixed);
+  await page.locator('#span button[value="3600"]').click();
+  await settle(page);
+  assert.equal(await pin.textContent(), label);
+  await page.keyboard.press('Escape');
+  await settle(page);
+  assert.equal(await pin.isVisible(), false);
+  assert.match(await range(page), /^Dalle 22:/);
+  assert.notEqual(await range(page), 'Dalle 22:00:00 alle 01:30:00');
+  await page.keyboard.press('Escape');
+  await settle(page);
+  assert.equal(await range(page), 'Dalle 22:00:00 alle 01:30:00');
+  // Cambiando notte il punto sparisce.
+  await click(page, 0.25);
+  await page.locator('#night-previous').click();
+  await page.waitForFunction(() => document.getElementById('night-title').textContent.startsWith('Sabato'));
+  await settle(page);
+  assert.equal(await pin.isVisible(), false);
+});
+
+both('"Annota alle" apre la nota su quell\'istante', async page => {
+  await click(page, 0.25);
+  await page.locator('#pin-note').click();
+  const [, start, end] = await fields(page);
+  near(start, 3150);
+  assert.equal(start, end);
+  assert.equal(await page.locator('#note-kind button[value="point"]').getAttribute('aria-pressed'), 'true');
+  assert.equal(await page.locator('#pin-note').isVisible(), false);
+});
+
+both('con il modulo aperto trascinare sceglie l\'intervallo e un clic l\'istante; chiuso torna a ingrandire', async page => {
+  await page.locator('#note-add').click();
+  const view = await range(page), bands = () => page.locator('.signal .plot:visible .draft').count();
+  const plots = await page.locator('.signal .plot:visible').count();
+  // Da destra a sinistra, sul grafico Glasgow.
+  await drag(page, 0.5, 0.25, 'glasgow');
+  assert.equal(await range(page), view);
+  let [, start, end] = await fields(page);
+  near(start, 3150);
+  near(end, 6300);
+  assert.equal(await page.locator('#note-kind button[value="range"]').getAttribute('aria-pressed'), 'true');
+  assert.equal(await bands(), plots);
+  assert.match(await page.locator('#draft-note').textContent(), /^Nota in corso: 22:5\d:\d\d - 23:4\d:\d\d$/);
+  await click(page, 0.75);
+  [, start, end] = await fields(page);
+  near(start, 9450);
+  assert.equal(start, end);
+  assert.equal(await page.locator('#pin-note').isVisible(), false);
+  await page.mouse.dblclick(...await spot(page, 0.1));
+  near((await fields(page))[1], 1260);
+  assert.equal(await range(page), view);
+  // La fascia segue anche i campi orari.
+  const left = () => page.locator('.signal .plot:visible .draft').first().evaluate(d => parseFloat(d.style.left));
+  const before = await left();
+  await page.locator('#note-start').fill('2026-12-20T23:00:00');
+  assert.notEqual(await left(), before);
+  await page.locator('#note-start').fill('');
+  assert.equal(await bands(), 0);
+  await drag(page, 0.25, 0.5);
+  [, start, end] = await fields(page);
+  await fill(page, {title: 'Dal grafico'});
+  await save(page);
+  assert.equal(await bands(), 0);
+  assert.equal(await page.locator('#pin-bar').isVisible(), false);
+  // Gli stessi orari scritti a tastiera danno la stessa nota.
+  await page.locator('#note-add').click();
+  await fill(page, {title: 'Da tastiera', start: start.slice(0, 19), end: end.slice(0, 19)});
+  await save(page);
+  const [mouse, keys] = await titles(page);
+  assert.equal(mouse.split(' · ')[0], keys.split(' · ')[0]);
+  await drag(page, 0.25, 0.5);
+  assert.notEqual(await range(page), view);
+});
+
+both('con il modulo aperto Maiusc e trascinare sposta la vista senza toccare gli orari', async page => {
+  await page.locator('#span button[value="3600"]').click();
+  await page.locator('#note-add').click();
+  const orari = (await fields(page)).slice(1, 3), view = await range(page);
+  await page.keyboard.down('Shift');
+  await drag(page, 0.75, 0.25);
+  await page.keyboard.up('Shift');
+  assert.notEqual(await range(page), view);
+  assert.deepEqual((await fields(page)).slice(1, 3), orari);
+});
+
+const tip = (page, root) => page.locator(`${root} .tip:visible`);
+const over = async (page, fraction) => { await page.mouse.move(...await spot(page, fraction)); await settle(page); };
+const FLOW = '.signal[data-signal="Flow.40ms"] .plot';
+
+both('passando su un evento o una nota si leggono ora e natura, sulle curve e nella striscia', async page => {
+  const [first] = markers();
+  await page.locator('#note-add').click();
+  await fill(page, {title: '<b>Tosse</b>', start: '2026-12-20T23:00:00', end: '2026-12-20T23:00:00',
+    files: [...first.media].map(m => ({name: m.name, mimeType: m.type, buffer: m.data}))});
+  await save(page);
+  await over(page, 600 / 12600);
+  assert.equal(await tip(page, FLOW).textContent(), '22:10:00 · Apnea ostruttiva · 12 s');
+  await over(page, 3600 / 12600);
+  const note = await tip(page, FLOW).textContent();
+  assert.match(note, /^23:00:00 · .*audio.* · <b>Tosse<\/b>$/);
+  assert.equal(await page.locator('.tip b').count(), 0);
+  // Il testo sta sotto il valore del cursore, e dentro il grafico.
+  const [box, chip, host] = await Promise.all([tip(page, FLOW), page.locator(`${FLOW} .cursor span:not(.cursor-time)`), page.locator(FLOW)].map(l => l.boundingBox()));
+  assert.ok(box.y >= chip.y + chip.height && box.x >= host.x && box.x + box.width <= host.x + host.width);
+  await over(page, 0.6);
+  assert.equal(await tip(page, FLOW).count(), 0);
+  await page.locator('#strip .strip-note').focus();
+  assert.equal(await tip(page, '#strip').textContent(), note);
+  await page.locator('#note-add').focus();
+  assert.equal(await tip(page, '#strip').count(), 0);
+  await page.locator('#strip .strip-mark').first().hover();
+  assert.match(await tip(page, '#strip').textContent(), /^22:10:00 · Apnea ostruttiva · 12 s$/);
+  await page.mouse.move(2, 2);
+  assert.equal(await tip(page, '#strip').count(), 0);
+});
+
+both('a 390 px il testo di una nota lunga non allarga la pagina', async page => {
+  await page.setViewportSize({width: 390, height: 800});
+  await page.locator('#note-add').click();
+  await fill(page, {title: 'Un titolo molto lungo '.repeat(8), start: '2026-12-21T01:30:00', end: '2026-12-21T01:30:00'});
+  await save(page);
+  await page.locator('#strip .strip-note').focus();
+  assert.equal(await tip(page, '#strip').count(), 1);
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth) <= 390);
+});
+
+both('se la notte aperta esce dall\'archivio, il testo non salvato si lascia solo dopo una conferma', async (page, env) => {
+  await page.locator('#note-add').click();
+  await fill(page, {text: 'Da non perdere'});
+  let asked = 0;
+  page.on('dialog', d => { asked++; return d.dismiss(); });
+  await page.evaluate(async module => {
+    const archive = await (await import(module)).openArchive();
+    await archive.excludeNight('2026-12-20');
+    archive.close();
+  }, env.module);
+  // Un import in questa scheda rilegge l'archivio.
+  await page.locator('#folder').evaluate((input, files) => {
+    const data = new DataTransfer();
+    for (const {path, data: text} of files) data.items.add(new File([Uint8Array.from(atob(text), c => c.charCodeAt(0))], path.split('/').at(-1)));
+    input.webkitdirectory = false;
+    input.files = data.files;
+    input.dispatchEvent(new Event('change'));
+  }, encode(sample()));
+  await page.waitForFunction(() => /Importate/.test(document.getElementById('status').textContent));
+  await settle(page);
+  assert.equal(asked, 1);
+  assert.equal((await fields(page))[3], 'Da non perdere');
+  // La notte non è più nell'elenco: le frecce porterebbero a una notte che non esiste.
+  assert.ok(await page.locator('#night-previous').isDisabled() && await page.locator('#night-next').isDisabled());
+});
+
+both('il testo al passaggio del mouse sparisce quando la curva si ridisegna', async page => {
+  await page.locator('#span button[value="3600"]').click();
+  await settle(page);
+  await over(page, 600 / 3600);
+  assert.equal(await tip(page, FLOW).count(), 1);
+  await page.keyboard.press('ArrowRight');
+  await settle(page);
+  assert.equal(await tip(page, FLOW).count(), 0);
+});
+
+both('trascinare in verticale non è un clic: l\'intervallo scelto resta', async page => {
+  await page.locator('#note-add').click();
+  await drag(page, 0.25, 0.5);
+  const chosen = (await fields(page)).slice(1, 3), [x, y] = await spot(page, 0.75);
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x, y + 60, {steps: 3});
+  await page.mouse.up();
+  assert.deepEqual((await fields(page)).slice(1, 3), chosen);
+});
+
+test('rifiutando di lasciare la nota dal Recap, il fuoco va sul titolo della notte', () => withNight('portatile', async page => {
+  await page.locator('#note-add').click();
+  await fill(page, {text: 'Da non perdere'});
+  page.on('dialog', d => d.dismiss());
+  await page.locator('nav a[href="#recap"]').click();
+  await page.locator('#chart').press('Home');
+  await page.locator('#open-night').click();
+  await settle(page);
+  assert.equal(await page.evaluate(() => document.activeElement.id), 'night-title');
+  assert.equal((await fields(page))[3], 'Da non perdere');
+}));

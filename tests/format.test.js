@@ -106,3 +106,13 @@ test('nightSummary dice orari, uso, tratti e sorgenti della notte', () => {
   assert.equal(of({estimated: true}), 'Dalle 23:12 alle 06:29, 7 h 02 registrate, riepilogo assente in due tratti. Dati: PAP.');
   assert.equal(of({polar: [{}], sensors: [{}]}), 'Dalle 23:12 alle 06:29, 7 h 02 di uso in due tratti. Dati: PAP, Polar, sensori.');
 });
+
+test('una nota e un evento si descrivono con ora e natura', () => {
+  const at = Date.UTC(2026, 11, 20, 23);
+  assert.equal(fmt.noteTip({start: at, end: at, title: '', text: '', media: []}), '23:00:00 · testo');
+  assert.equal(fmt.noteTip({start: at, end: at + 60000, title: 'Tosse', text: 'x', media: [{type: 'audio/wav'}, {type: 'image/jpeg'}]}), '23:00:00 - 23:01:00 · testo, audio, foto · Tosse');
+  assert.equal(fmt.eventTip({time: at, text: 'Central apnea', duration: 24}), '23:00:00 · Apnea centrale · 24 s');
+  assert.equal(fmt.eventTip({time: at, text: 'Large leak', duration: 0}), '23:00:00 · Perdita elevata');
+  assert.equal(fmt.eventTip({time: at, type: 'marcatore'}), '23:00:00 · Marcatore');
+  assert.equal(fmt.eventTip({time: at, type: 'wifi_spento', end: at + 30000}), '23:00:00 · Wi-Fi spento · 30 s');
+});
