@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Risultati Glasgow salvati e calcolo in sottofondo di quelli che mancano.
+import {number,dateLong} from './format.js';
+
 const $=id=>document.getElementById(id);
 
 // onChange(): sono arrivati risultati. Più notti si raccolgono in un avviso solo.
@@ -8,12 +10,12 @@ export function createGlasgow({onChange}){
  const missing=()=>[...flow].filter(key=>!results.has(key)).length;
  function report(){
   const broken=[...results].filter(([,r])=>r.error).map(([key])=>key).sort().reverse(),left=missing();
-  $('glasgow-status').textContent=[failure?`Calcolo di Glasgow interrotto. ${failure}`:left&&`Calcolo di Glasgow: mancano ${left} notti.`+(Number($('smoothing').value)>1?' Le medie mobili sono provvisorie.':''),
-   broken.length&&`Glasgow non calcolato per ${broken.length} notti, originale non letto: ${broken.slice(0,5).join(', ')}${broken.length>5?' e altre':''}.`].filter(Boolean).join(' ');
+  $('glasgow-status').textContent=[failure?`Calcolo di Glasgow interrotto. ${failure}`:left&&`Calcolo di Glasgow: mancano ${number(left)} notti.`+(Number($('smoothing').value)>1?' Le medie mobili sono provvisorie.':''),
+   broken.length&&`Glasgow non calcolato per ${number(broken.length)} notti, originale non letto: ${broken.slice(0,5).map(dateLong).join(', ')}${broken.length>5?' e altre':''}.`].filter(Boolean).join(' ');
  }
  function stop(){worker?.terminate();worker=null;clearTimeout(timer);timer=0;}
  function changed(){clearTimeout(timer);timer=0;report();onChange();}
- $('smoothing').addEventListener('change',report);
+ $('smoothing').parentElement.addEventListener('change',report);
  return {
   // Legge solo ciò che è salvato. Il calcolo parte con resume.
   async load(source,nights){

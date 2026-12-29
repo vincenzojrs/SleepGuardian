@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Barre per notte. Il canvas è largo quanto l'area visibile: a scorrere è il contenitore.
+import {dateShort} from './format.js';
 const HEIGHT=300,TOP=16,BASE=262,LABEL=92;
 
 // host: elemento che scorre. onHover(key|null) e onSelect(key|null).
@@ -45,8 +46,8 @@ export function createChart({host,onHover,onSelect}){
    }
   });
   ctx.fillStyle=css.color;ctx.font='14px '+css.fontFamily;ctx.textAlign='center';
-  const step=Math.ceil(LABEL/group);
-  for(let i=first;i<last;i++)if(i%step===0)ctx.fillText(keys[i],Math.max(LABEL/2-left,Math.min(keys.length*group-left-LABEL/2,x(i)+group/2)),BASE+22);
+  const step=Math.ceil(LABEL/group),multiYear=keys[0].slice(0,4)!==keys.at(-1).slice(0,4);
+  for(let i=first;i<last;i++)if(i%step===0)ctx.fillText(dateShort(keys[i],multiYear),Math.max(LABEL/2-left,Math.min(keys.length*group-left-LABEL/2,x(i)+group/2)),BASE+22);
  }
 
  function select(key){if(key===selected)return;selected=key;onSelect(key);request();}

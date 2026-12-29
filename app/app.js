@@ -11,7 +11,7 @@ import {createFolderPanel} from './folder.js';
 import {createBackupPanel} from './backup.js';
 import {createMigratePanel} from './migrate.js';
 import {createViews} from './views.js';
-import {number,duration,unitName} from './format.js';
+import {number,duration,dateLong,datePrep,unitName} from './format.js';
 
 const $=id=>document.getElementById(id);
 const status=text=>$('status').textContent=text;
@@ -30,7 +30,7 @@ async function show(archive){
  const read=await archive.getTrend({},[...new Set([...catalogMetrics(nights),...columns.map(([metric])=>metric)])]),{units,rows}=read;
  const heading=([metric,name])=>metric.startsWith('mean:')&&units[metric]?`${name} (${unitName(units[metric])})`:name;
  $('nights').tHead.replaceChildren(row('th',['Notte','Uso','Dati',...columns.map(heading)]));
- const data=nights.map((night,i)=>row('td',[night.key,duration(night.usage),night.channels.length?night.channels.length+' segnali':'solo riepilogo',
+ const data=nights.map((night,i)=>row('td',[dateLong(night.key),duration(night.usage),night.channels.length?night.channels.length+' segnali':'solo riepilogo',
   ...columns.map(([metric])=>number(rows[i][metric]))]));
  $('nights').tBodies[0].replaceChildren(...data.reverse());
  $('nights').hidden=!nights.length;
@@ -46,11 +46,12 @@ async function show(archive){
 
 function excludedList(keys){
  $('excluded').hidden=!keys.length;
- $('excluded').querySelector('legend').textContent=`Notti escluse (${keys.length})`;
+ $('excluded').querySelector('legend').textContent=`Notti escluse (${number(keys.length)})`;
  $('excluded').querySelector('ul').replaceChildren(...keys.map(key=>{
-  const li=document.createElement('li'),restore=document.createElement('button');
-  restore.type='button';restore.textContent='Ripristina';restore.ariaLabel=`Ripristina la notte del ${key}`;restore.onclick=()=>onRestore(key);
-  li.append(key+' ',restore);
+  const li=document.createElement('li'),restore=document.createElement('button'),label=dateLong(key);
+  restore.className='ap-btn';
+  restore.type='button';restore.textContent='Ripristina';restore.ariaLabel=`Ripristina la notte del ${label}`;restore.onclick=()=>onRestore(key);
+  li.append(label+' ',restore);
   return li;
  }));
 }
@@ -96,16 +97,16 @@ async function main(){
  const refocus=()=>($('excluded').querySelector('button')??$('import')).focus();
  onHide=id=>write(()=>archive.hidePolar(id),'Registrazione nascosta. Per ricollegarla importala di nuovo.');
  onAlign=(id,options)=>write(()=>archive.alignRecording(id,options),
-  options.offset?`Scarto salvato: la registrazione è nella notte del ${options.night}.`:`Tempi iniziali ripristinati: la registrazione è nella notte del ${options.night}.`);
+  options.offset?`Scarto salvato: la registrazione è nella notte ${datePrep('del',options.night)}.`:`Tempi iniziali ripristinati: la registrazione è nella notte ${datePrep('del',options.night)}.`);
  // A notte esclusa si va in Impostazioni, se nel frattempo non si è cambiata vista.
  onExclude=async key=>{
   const from=views.current();
   excluding=true;
-  const written=await write(()=>archive.excludeNight(key),`Notte del ${key} esclusa.`);
+  const written=await write(()=>archive.excludeNight(key),`Notte ${datePrep('del',key)} esclusa.`);
   excluding=false;
   if(written&&views.current()===from){views.go('impostazioni');refocus();}
  };
- onRestore=async key=>{if(await write(()=>archive.restoreNight(key),`Notte del ${key} ripristinata.`))refocus();};
+ onRestore=async key=>{if(await write(()=>archive.restoreNight(key),`Notte ${datePrep('del',key)} ripristinata.`))refocus();};
  free();
  // L'avviso sta nel Recap, il backup che avvia si segue in Impostazioni.
  $('backup-reminder').querySelector('button').addEventListener('click',()=>{
@@ -127,11 +128,11 @@ async function main(){
   try{
    status('Import in corso: tieni aperta la pagina.');
    const persisted=await archive.persist();
-   const result=await run('import-worker.js',{files},progress=>status(`${progress.phase==='files'?'Lettura file':'Preparazione notte'} ${progress.done+1} di ${progress.total}`));
+   const result=await run('import-worker.js',{files},progress=>status(`${progress.phase==='files'?'Lettura file':'Preparazione notte'} ${number(progress.done+1)} di ${number(progress.total)}`));
    excluded(result.errors);
    await show(archive);
-   status(`Importate ${result.added} notti nuove e aggiornate ${result.updated}, da ${result.saved} file (${result.replaced} sostituiti). Già presenti ${result.present} file. Ignorati ${result.ignored} file estranei, ${result.empty} senza registrazioni, ${result.errors.length} esclusi.`
-    +(result.excluded?` ${result.excluded} ${result.excluded===1?'resta esclusa':'restano escluse'}.`:'')
+   status(`Importate ${number(result.added)} notti nuove e aggiornate ${number(result.updated)}, da ${number(result.saved)} file (${number(result.replaced)} sostituiti). Già presenti ${number(result.present)} file. Ignorati ${number(result.ignored)} file estranei, ${number(result.empty)} senza registrazioni, ${number(result.errors.length)} esclusi.`
+    +(result.excluded?` ${number(result.excluded)} ${result.excluded===1?'resta esclusa':'restano escluse'}.`:'')
     +(persisted?'':' Il browser non garantisce di conservare i dati.'));
    if(from===views.current()&&!views.empty())views.go('recap');
   }catch(e){excluded(e.errors??[]);status(e.message);trend.resume();glasgow.resume();}

@@ -4,13 +4,14 @@ import {openSource} from '../archive/backup.js';
 import {due,plusMonths} from '../archive/schedule.js';
 import {loadKey} from '../archive/keys.js';
 import {askKey,newKey,button} from './keys.js';
+import {number} from './format.js';
 
 const $=id=>document.getElementById(id);
 const when=iso=>new Date(iso).toLocaleString('it-IT',{dateStyle:'medium',timeStyle:'short'});
-const size=bytes=>`${Math.max(1,Math.ceil(bytes/1e6)).toLocaleString('it-IT')} MB`;
+const size=bytes=>`${number(Math.max(1,Math.ceil(bytes/1e6)))} MB`;
 const element=(name,text)=>{const found=document.createElement(name);found.textContent=text;return found;};
-const nightsText=n=>n===1?'1 notte':`${n} notti`;
-const versionsText=n=>n===1?'1 versione':`${n} versioni`;
+const nightsText=n=>n===1?'1 notte':`${number(n)} notti`;
+const versionsText=n=>n===1?'1 versione':`${number(n)} versioni`;
 const day=time=>new Date(time).toLocaleDateString('it-IT',{dateStyle:'medium'});
 const OUTCOMES={error:'non riuscito',stopped:'annullato',interrupted:'interrotto'};
 // Cosa dire dell'ultimo backup (ADR 0012).
@@ -61,7 +62,7 @@ export async function createBackupPanel({archive,busy,done,failed}){
  function pick(id,text,folder,chosen){
   const input=document.createElement('input');input.type='file';input.id=id;
   if(folder){input.webkitdirectory=true;input.multiple=true;}else input.accept='.zip';
-  const label=element('label',text+' ');label.append(input);
+  const label=element('label',text+' ');label.className='ap-campo';label.append(input);
   input.onchange=()=>chosen([...input.files].map(file=>({path:file.webkitRelativePath||file.name,file})));
   return label;
  }
@@ -120,7 +121,7 @@ export async function createBackupPanel({archive,busy,done,failed}){
    return await new Promise((resolve,reject)=>{
     mine.onerror=e=>reject(Error(e.message||'Operazione non avviata.'));
     mine.onmessage=({data:{progress,result,error}})=>{
-     if(progress)say(`${text} File ${progress.done+1} di ${progress.total}. Tieni aperta la pagina.`);
+     if(progress)say(`${text} File ${number(progress.done+1)} di ${number(progress.total)}. Tieni aperta la pagina.`);
      else if(result)resolve(result);else reject(Object.assign(Error(error.message),error));
     };
     mine.postMessage(message);
@@ -208,7 +209,7 @@ export async function createBackupPanel({archive,busy,done,failed}){
     try{
      const {files:count}=await call({action:'verify',header,files,test:true},'Prova di recupero.');
      await done('Prova di recupero riuscita.');
-     form=true;say(`Prova di recupero riuscita: la chiave apre il backup e i suoi file (${count}) sono integri.`);actions(button('Chiudi',render));
+     form=true;say(`Prova di recupero riuscita: la chiave apre il backup e i suoi file (${number(count)}) sono integri.`);actions(button('Chiudi',render));
     }catch(e){stopped(e);}
    };
    clear();
@@ -226,7 +227,7 @@ export async function createBackupPanel({archive,busy,done,failed}){
    await done('');
    form=true;
    if(!found.remove.length&&!found.blocks.length){say(note+'Non c\'è niente da togliere.');return actions(button('Chiudi',render));}
-   say(`${note}La pulizia tiene ${versionsText(found.keep.length)} e toglie ${versionsText(found.remove.length)} e ${found.blocks.length} file non usati: libera ${size(found.bytes)}. Ciò che si toglie non torna.`);
+   say(`${note}La pulizia tiene ${versionsText(found.keep.length)} e toglie ${versionsText(found.remove.length)} e ${number(found.blocks.length)} file non usati: libera ${size(found.bytes)}. Ciò che si toglie non torna.`);
    $('backup-versions').replaceChildren(
     ...found.keep.map(v=>element('li',`Resta: ${when(v.created)}${v.only?', è la sola con un file che copie conservate hanno perso':v.whole?'':', incompleta: non conta tra le 12 e non si tocca'}.`)),
     ...found.remove.map(v=>element('li',`Si toglie: ${when(v.created)}.`)));
@@ -285,7 +286,7 @@ export async function createBackupPanel({archive,busy,done,failed}){
    form=true;say(found.length?'Scegli la versione da ripristinare.':'Nel backup non c\'è nessuna versione.');
    $('backup-versions').replaceChildren(...found.map(version=>{
     if(version.broken)return element('li',`${version.created?`Versione del ${when(version.created)}`:'Versione illeggibile'}: incompleta, non si può ripristinare.`);
-    const item=element('li',`${when(version.created)}, ${nightsText(version.nights.length)}, ${version.notes} note. ${room(version.size+(archive.folder?0:version.originals),available)} `);
+    const item=element('li',`${when(version.created)}, ${nightsText(version.nights.length)}, ${number(version.notes)} note. ${room(version.size+(archive.folder?0:version.originals),available)} `);
     item.append(button('Ripristina questa versione',()=>restore(files,version.name)));
     return item;
    }));

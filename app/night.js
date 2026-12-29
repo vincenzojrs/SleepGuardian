@@ -3,7 +3,9 @@
 import {createPlot} from './plot.js';
 import {createGlasgowPlot,chosen} from './glasgow-plot.js';
 import {createNotes} from './notes.js';
-import {number,duration,clock,eventName,unitName,glasgowText,shiftText,sensorName,NAMES} from './format.js';
+import {number,duration,clock,dateTitle,dateLong,datePrep,eventName,unitName,glasgowText,shiftText,sensorName,NAMES} from './format.js';
+import {createEventSymbol} from './symbols.js';
+import {iconSvg} from './ui.js';
 import {offsetText,clockText,milliseconds} from './alignment.js';
 import {settingRows,rawRows} from './settings.js';
 import {COMPONENTS} from '../engine/glasgow.js';
@@ -22,7 +24,7 @@ const SENSOR_EVENTS={marcatore:'Marcatore',wifi_spento:'Wi-Fi spento'};
 const eventOf=({type})=>Object.hasOwn(SENSOR_EVENTS,type)?SENSOR_EVENTS[type]:type;
 const item=text=>{const li=document.createElement('li');li.append(text);return li;};
 export const row=(tag,values)=>{const tr=document.createElement('tr');tr.append(...values.map(v=>{const cell=document.createElement(tag);cell.textContent=v;return cell;}));return tr;};
-function button(text,label,onclick){const b=document.createElement('button');b.type='button';b.textContent=text;if(label)b.ariaLabel=label;b.onclick=onclick;return b;}
+function button(text,label,onclick){const b=document.createElement('button');b.type='button';b.className='ap-btn';b.textContent=text;if(label)b.ariaLabel=label;b.onclick=onclick;return b;}
 
 function saved(){
  try{
@@ -93,7 +95,7 @@ export function createNight({archive,onClose,glasgow,onHide,onExclude,onAlign}){
   const chosen=nights.some(n=>n.key===key)?key:best;
   $('align-times').textContent=[`Orologio del ventilatore: dalle ${clock(start)} alle ${clock(end)}`,`fuso ${zone}`,shiftText(shift),offsetText(offset),
    nights.length?'':'con questo scarto nessuna notte si sovrappone'].filter(Boolean).join(' · ');
-  $('align-night').replaceChildren(...nights.map(n=>new Option(`${n.key} · in comune circa ${duration(n.overlapSeconds/3600)}`,n.key,n.key===chosen,n.key===chosen)));
+  $('align-night').replaceChildren(...nights.map(n=>new Option(`${dateLong(n.key)} · in comune circa ${duration(n.overlapSeconds/3600)}`,n.key,n.key===chosen,n.key===chosen)));
   $('align-confirm').disabled=!nights.length;
  }
  function correct(recording,name,from){
@@ -112,7 +114,7 @@ export function createNight({archive,onClose,glasgow,onHide,onExclude,onAlign}){
   if(signal.aborted)return;
   if(!found.nights.length)return void($('night-status').textContent='Con i tempi iniziali nessuna notte si sovrappone: non è cambiato nulla.');
   const target=found.nights.some(n=>n.key===key)?key:found.night;
-  if(confirm(`Ripristinare i tempi iniziali${target===key?'':` e spostare la registrazione alla notte del ${target}`}?`))apply(recording.id,{offset:0,night:target});
+  if(confirm(`Ripristinare i tempi iniziali${target===key?'':` e spostare la registrazione alla notte ${datePrep('del',target)}`}?`))apply(recording.id,{offset:0,night:target});
  }
  // I comandi sull'orario di una registrazione, accanto a "Nascondi".
  function timing(li,recording,name){
@@ -133,7 +135,7 @@ export function createNight({archive,onClose,glasgow,onHide,onExclude,onAlign}){
  async function open(wanted,focus=true,keep=null){
   wipe();key=wanted;
   const {signal}=opening=new AbortController(),i=keys.indexOf(key);
-  $('night').hidden=false;$('night-title').textContent='Notte del '+key;if(focus)$('night-title').focus();
+  $('night').hidden=false;$('night-title').textContent=dateTitle(key);if(focus)$('night-title').focus();
   $('night-previous').disabled=i<=0;$('night-next').disabled=i===keys.length-1;
   $('night-status').textContent='Lettura della notte.';
   try{night=await ask(signal,'getNight',key);}
@@ -182,27 +184,29 @@ export function createNight({archive,onClose,glasgow,onHide,onExclude,onAlign}){
   $('sensor-list').replaceChildren(...night.sensors.map(recording=>{
    const {id,start,end,zone,shift,source,anchor,channels,events,warnings,offset,change,pauses={count:0,list:[]}}=recording,name=`${source.name} delle ${clock(start)}`;
    const origin=anchor.kind==='manual'?'ora inserita a mano':anchor.deviationMs?`le due ore del logger differiscono di ${number(anchor.deviationMs)} ms`:'';
-   const summary=channels.map(c=>`${c.name}: media ${number(c.summary.mean)} ${unitName(c.unit)}`+(c.summary.excluded?`, ${c.summary.excluded} campioni esclusi`:'')+(c.problemCount?`, ${c.problemCount} righe scartate o illeggibili`:''));
-   const more=pauses.count>pauses.list.length?`pause: ${pauses.count}, in elenco le prime ${pauses.list.length}`:'';
+   const summary=channels.map(c=>`${c.name}: media ${number(c.summary.mean)} ${unitName(c.unit)}`+(c.summary.excluded?`, ${number(c.summary.excluded)} campioni esclusi`:'')+(c.problemCount?`, ${number(c.problemCount)} righe scartate o illeggibili`:''));
+   const more=pauses.count>pauses.list.length?`pause: ${number(pauses.count)}, in elenco le prime ${number(pauses.list.length)}`:'';
    const li=item([source.name,`${clock(start)} - ${clock(end)}`,`fuso ${change?.zone??zone}`,shiftText(shift),offsetText(offset),clockText(change),origin,...summary,more,...warnings].filter(Boolean).join(' · ')+' ');
    timing(li,recording,name);
    li.append(button('Nascondi',`Nascondi ${name}`,()=>{if(confirm('Nascondere questa registrazione? Gli originali restano nell\'archivio.'))onHide(id);}));
    // Eventi e pause, in ordine di tempo: ognuno porta ai due minuti attorno.
-   const jumps=[...events.map(e=>[e.time,eventOf(e)]),...pauses.list.map(p=>[p.start,`pausa di ${number((p.end-p.start)/1000)} s`])].sort(([a],[b])=>a-b);
+   const jumps=[...events.map(e=>[e.time,eventOf(e),e.type]),...pauses.list.map(p=>[p.start,`pausa di ${number((p.end-p.start)/1000)} s`])].sort(([a],[b])=>a-b);
    if(jumps.length){
     const list=document.createElement('ul');list.className='sensor-events';
-    list.append(...jumps.map(([time,text])=>item(button(`${clock(time)} · ${text}`,'',()=>go(time-60000,120000)))));
+    list.append(...jumps.map(([time,text,type])=>item(marked(button(`${clock(time)} · ${text}`,'',()=>go(time-60000,120000)),type))));
     li.append(list);
    }
    return li;
   }));
  }
+ // Il simbolo del tipo davanti al testo; le pause non ne hanno.
+ function marked(element,type){if(type!==undefined)element.prepend(createEventSymbol(type));return element;}
  // Gli eventi del ventilatore stanno su tutti i grafici, quelli di un sensore solo sui suoi.
  const marksOf=name=>night.sensors.filter(r=>r.channels.some(c=>name===`sensor:${c.unit}:${c.name}`)).flatMap(r=>r.events);
  function events(){
   $('events-note').textContent=!night.events?'Eventi non disponibili.':night.partialEvents?'Elenco incompleto: mancano gli eventi di una parte della notte.':night.events.length?'':'Nessun evento registrato.';
   $('events').replaceChildren(...(night.events??[]).map(({time,duration,text})=>
-   item(button(`${clock(time)} · ${eventName(text)}${duration?` · ${number(duration)} s`:''}`,'',()=>go(time-60000,120000)))));
+   item(marked(button(`${clock(time)} · ${eventName(text)}${duration?` · ${number(duration)} s`:''}`,'',()=>go(time-60000,120000)),text))));
  }
 
  // Dal catalogo: la notte intera, qualunque sia lo zoom.
@@ -242,7 +246,7 @@ export function createNight({archive,onClose,glasgow,onHide,onExclude,onAlign}){
   if(found.error)return 'Glasgow non calcolato. '+found.error;
   const warnings=found.warnings.map(glasgowText).join(' ');
   if(found.status!=='ok')return `Glasgow non disponibile: ${glasgowText(found.reason)} ${warnings}`.trim();
-  return `Glasgow ${number(found.overall)} su 9 · ${found.inspirations} inspirazioni · analizzate ${duration(found.seconds/3600)} di ${duration(night.usage)} di uso. ${warnings}`.trim();
+  return `Glasgow ${number(found.overall)} su 9 · ${number(found.inspirations)} inspirazioni · analizzate ${duration(found.seconds/3600)} di ${duration(night.usage)} di uso. ${warnings}`.trim();
  }
  function clearSettings(note){
   $('settings-note').textContent=note;$('raw-settings').hidden=true;
@@ -266,6 +270,7 @@ export function createNight({archive,onClose,glasgow,onHide,onExclude,onAlign}){
  function choices(){
   $('signals').replaceChildren(...labels().map(name=>{
    const label=document.createElement('label'),input=document.createElement('input');
+   label.className='ap-casella';
    input.type='checkbox';input.value=name;input.checked=shown.has(name);
    input.onchange=()=>{shown[input.checked?'add':'delete'](name);save();arrange();draw();};
    label.append(input,nameOf(name));
@@ -321,7 +326,7 @@ export function createNight({archive,onClose,glasgow,onHide,onExclude,onAlign}){
   if(cards.has(name))return cards.get(name);
   const element=document.createElement('section'),header=document.createElement('header'),title=document.createElement('h3'),handle=document.createElement('span');
   const handlers={onZoom:(from,to)=>go(from,to-from),onPan:start=>go(start,view.end-view.start,false),onCursor:time=>{cursor=time;follow();},onNote:time=>notes.add(time,time)},plot=name===GLASGOW?createGlasgowPlot({...handlers,choice,onChoice(){save();drawGlasgow();}}):createPlot(handlers);
-  const step=(text,label,by)=>{const b=button(text,`${label}: ${nameOf(name)}`,()=>{const list=visible();move(name,list[list.indexOf(name)+by]);b.focus();});return b;};
+  const step=(icon,label,by)=>{const b=button('',`${label}: ${nameOf(name)}`,()=>{const list=visible();move(name,list[list.indexOf(name)+by]);b.focus();});b.classList.add('ap-btn--icona');b.append(iconSvg(icon));return b;};
   element.className='signal';element.dataset.signal=name;
   handle.className='handle';handle.textContent='::';handle.ariaHidden='true';handle.title='Trascina per riordinare';handle.draggable=true;
   handle.ondragstart=e=>{dragged=name;e.dataTransfer.setData('text/plain',name);e.dataTransfer.effectAllowed='move';};
@@ -329,7 +334,7 @@ export function createNight({archive,onClose,glasgow,onHide,onExclude,onAlign}){
   element.ondragover=e=>{if(dragged){e.preventDefault();element.classList.add('target');}};
   element.ondragleave=e=>{if(!element.contains(e.relatedTarget))element.classList.remove('target');};
   element.ondrop=e=>{if(!dragged)return;e.preventDefault();element.classList.remove('target');move(dragged,name);};
-  header.append(handle,title,step('↑','Sposta su',-1),step('↓','Sposta giù',1));const csv=name===GLASGOW?null:exporter(name);element.append(header,plot.element,...csv?[csv.bar]:[]);
+  header.append(handle,title,step('arrow-up','Sposta su',-1),step('arrow-down','Sposta giù',1));const csv=name===GLASGOW?null:exporter(name);element.append(header,plot.element,...csv?[csv.bar]:[]);
   cards.set(name,{element,plot,title,csv});
   return cards.get(name);
  }
@@ -435,7 +440,7 @@ export function createNight({archive,onClose,glasgow,onHide,onExclude,onAlign}){
  $('night-close').onclick=close;
  // Senza segnali vale la notte intera, o il mezzogiorno del suo giorno.
  $('note-add').onclick=()=>{const noon=Date.parse(key+'T12:00:00Z'),start=view?.start??night.origin??noon;notes.add(start,view?.end??night.end??start);};
- $('night-exclude').onclick=()=>{if(confirm(`Escludere la notte del ${key}? Non comparirà più, nemmeno reimportando la scheda SD. I suoi dati restano nell'archivio e puoi ripristinarla da Impostazioni.`))onExclude(key);};
+ $('night-exclude').onclick=()=>{if(confirm(`Escludere la notte ${datePrep('del',key)}? Non comparirà più, nemmeno reimportando la scheda SD. I suoi dati restano nell'archivio e puoi ripristinarla da Impostazioni.`))onExclude(key);};
  $('night-previous').onclick=()=>open(keys[keys.indexOf(key)-1]);
  $('night-next').onclick=()=>open(keys[keys.indexOf(key)+1]);
  $('align-offset').onchange=()=>{if(aligning)lookAlignment();};

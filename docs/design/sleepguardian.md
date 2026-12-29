@@ -64,8 +64,11 @@ I `dato-*` sono tutti grigi: qui conta quale grigio, non la tinta.
 | Apnea centrale | triangolo vuoto | `testo` |
 | Ipopnea | quadrato pieno | `accento-medio` |
 | RERA | rombo pieno | `dato-azzurro` |
-
-Da decidere: apnea non classificata, apnea a vie aperte, limitazione di flusso, russamento.
+| Apnea non classificata | triangolo vuoto rovesciato | `testo` |
+| Apnea a vie aperte | cerchio vuoto | `testo` |
+| Limitazione di flusso | quadrato vuoto | `accento-medio` |
+| Russamento vibratorio | rombo vuoto | `dato-azzurro` |
+| Altri eventi | cerchio pieno | `dato-ardesia` |
 
 ## Regole della notte
 

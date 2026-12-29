@@ -22,3 +22,13 @@ test('i formati sanitari della v1 sono vietati', () => {
     assert.doesNotThrow(() => execFileSync('git', ['check-ignore', '-q', '--no-index', name], {cwd: root}), name);
   }
 });
+
+test('l\'app usa i componenti comuni, senza valori scritti a mano', () => {
+  const read = name => fs.readFileSync(path.join(root, name), 'utf8');
+  assert.match(read('app/style.css'), /@import "componenti.css";/);
+  assert.match(read('docs/design/componenti.css'), /@import "\.\.\/\.\.\/app\/componenti.css";/);
+  const css = read('app/style.css').replace(/\/\*[\s\S]*?\*\//g, '');
+  assert.deepEqual(css.match(/#[0-9a-f]{3,8}\b(?=[^{}]*[;}])|rgba?\(/gi), null, 'colori scritti a mano');
+  assert.deepEqual(css.match(/border-radius:\s*[\d.]+px/g), null, 'raggi scritti a mano');
+  assert.deepEqual([...css.matchAll(/font(?:-size)?:[^;]*?\b(\d+)px/g)].filter(m => Number(m[1]) < 14), [], 'testo sotto 14 px');
+});

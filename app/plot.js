@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Il grafico di un segnale in un intervallo. Cursore e selezione stanno sopra il canvas: la curva non si ridisegna.
-import {number,clock} from './format.js';
+import {number,clockAxis} from './format.js';
+import {niceScale,timeAxis} from './axes.js';
+import {drawEventSymbol} from './symbols.js';
 export const LEFT=60;
 const RIGHT=12,TOP=10;
 
@@ -9,12 +11,13 @@ function curves(ctx,{view:{window,overlay},xOf,width,css,top,base}){
  const both=[window,overlay].filter(w=>w&&w.lo!==null);
  const lo=both.length?Math.min(...both.map(w=>w.lo)):null,hi=both.length?Math.max(...both.map(w=>w.hi)):null;
  if(lo===null){ctx.textAlign='left';ctx.fillText(window.note??'Nessun dato in questo intervallo.',LEFT+8,(top+base)/2);}
- const pad=lo===hi?1:(hi-lo)*.08,min=lo-pad,max=hi+pad,y=v=>base-(v-min)/(max-min)*(base-top);
+ const scale=niceScale(lo??0,hi??1),{min,max}=scale,y=v=>base-(v-min)/(max-min)*(base-top);
  if(lo!==null){
   ctx.textAlign='right';
-  for(let i=0;i<5;i++){const v=min+(max-min)*i/4;ctx.fillStyle=css.color;ctx.fillText(number(v),LEFT-6,y(v)+4,LEFT-6);ctx.fillStyle=css.getPropertyValue('--line');ctx.fillRect(LEFT,y(v),width,1);}
+  for(const v of scale.ticks){ctx.fillStyle=css.color;ctx.fillText(number(v),LEFT-6,y(v)+4,LEFT-6);ctx.fillStyle=css.getPropertyValue('--line');ctx.fillRect(LEFT,y(v),width,1);}
  }
- ctx.beginPath();ctx.rect(LEFT,top,width,base-top);ctx.clip();
+ // La scala finisce sui valori tondi: un massimo o un minimo sul bordo non si taglia a metà.
+ ctx.beginPath();ctx.rect(LEFT,top-2,width,base-top+4);ctx.clip();
  const curve=({extremes,segments},color)=>{
   ctx.strokeStyle=ctx.fillStyle=css.getPropertyValue(color);
   if(extremes){
@@ -72,13 +75,18 @@ export function createPlot({onZoom,onPan,onCursor,onNote,height=180,paint=curves
   canvas.width=Math.round(w*dpr);canvas.height=Math.round(height*dpr);
   ctx.setTransform(dpr,0,0,dpr,0,0);ctx.font='14px '+css.fontFamily;ctx.fillStyle=css.color;
   ctx.textAlign='center';
-  const hours=width()<400?2:4;
-  for(let i=0;i<=hours;i++)ctx.fillText(clock(start+(end-start)*i/hours,end-start<10000),Math.min(w-40,LEFT+width()*i/hours),base+18);
+  const {step,ticks}=timeAxis(start,end,width());
+  for(const time of ticks){
+   // Le etichette agli estremi restano dentro il canvas.
+   const text=clockAxis(time,step),half=ctx.measureText(text).width/2;
+   ctx.fillText(text,Math.max(half,Math.min(w-half,xOf(time))),base+18);
+  }
   ctx.save();paint(ctx,{view,xOf,width:width(),css,top:TOP,base});ctx.restore();
   // Sopra la curva: il flusso di una notte intera le coprirebbe.
   ctx.strokeStyle=css.getPropertyValue('--event');ctx.setLineDash([4,4]);ctx.beginPath();
   for(const {time} of events)if(time>=start&&time<=end){ctx.moveTo(xOf(time),TOP);ctx.lineTo(xOf(time),base);}
   ctx.stroke();ctx.setLineDash([]);
+  for(const {time,text} of events)if(time>=start&&time<=end)drawEventSymbol(ctx,text,xOf(time),TOP-4,css);
   place();
   // La linea resta sul suo istante anche se l'intervallo è cambiato.
   cursor(...mark);
