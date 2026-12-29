@@ -60,3 +60,11 @@ export function polarText(message){
 const EVENTS={'Obstructive apnea':'Apnea ostruttiva','Central apnea':'Apnea centrale','Apnea':'Apnea','Hypopnea':'Ipopnea',
  'RERA':'RERA','Clear airway apnea':'Apnea a vie aperte','Flow limitation':'Limitazione di flusso','Vibratory snore':'Russamento vibratorio','Variable breathing':'Respiro variabile','Periodic breathing':'Respiro periodico','Large leak':'Perdita elevata','Pressure pulse':'Impulso di pressione'};
 export const eventName=text=>Object.hasOwn(EVENTS,text)?EVENTS[text]:text;
+const COUNTS=['','un','due','tre','quattro','cinque','sei','sette','otto','nove'];
+// La riga sotto la data della notte.
+export function nightSummary({usage,estimated,origin,end,intervals,polar,sensors}){
+ const n=intervals.length,hm=time=>clock(time).slice(0,5);
+ const used=`${duration(usage)} ${estimated?'registrate, riepilogo assente':'di uso'}`+(n?` in ${COUNTS[n]??number(n)} ${n===1?'tratto':'tratti'}`:'');
+ const data=['PAP',...polar.length?['Polar']:[],...sensors.length?['sensori']:[]].join(', ');
+ return `${n?`Dalle ${hm(origin)} alle ${hm(end)}, `:''}${used}. Dati: ${data}.`;
+}

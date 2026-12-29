@@ -121,24 +121,50 @@
     </table>
   </details>
   <section id="night" aria-labelledby="night-title" hidden>
-    <div class="bar">
-      <button class="ap-btn" id="night-close" type="button">Torna all'andamento</button>
+    <button class="ap-btn" id="night-close" type="button">Torna all'andamento</button>
+    <header class="night-head">
       <button id="night-previous" class="ap-btn ap-btn--icona" type="button" aria-label="Notte precedente"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 4 6 9l5 5"/></svg></button>
       <button id="night-next" class="ap-btn ap-btn--icona" type="button" aria-label="Notte successiva"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4l5 5-5 5"/></svg></button>
-      <button class="ap-btn" id="night-exclude" type="button">Escludi la notte</button>
-    </div>
-    <h2 id="night-title" class="ap-titolo" tabindex="-1"></h2>
-    <p id="night-summary"></p>
+      <div class="night-name">
+        <h2 id="night-title" class="ap-titolo" tabindex="-1"></h2>
+        <p id="night-summary" class="ap-nota"></p>
+      </div>
+      <button class="ap-btn" id="note-add" type="button" hidden>Annota</button>
+      <button class="ap-btn" id="night-exclude" type="button">Escludi dai calcoli</button>
+    </header>
     <p id="night-status" role="status"></p>
     <ul id="night-problems" class="ap-avviso"></ul>
-    <details class="ap-scheda" id="night-stats" hidden>
-      <summary class="ap-sezione">Statistiche della notte intera</summary>
-      <label class="ap-casella"><input id="stats-zeros" type="checkbox"> Escludi gli zeri da frequenza respiratoria, volume e ventilazione</label>
-      <table class="ap-tabella" id="stats">
-        <thead><tr><th>Segnale</th><th>Unità</th><th>Minimo</th><th>Mediana</th><th>95%</th><th>99,5%</th><th>Media</th></tr></thead>
-        <tbody></tbody>
-      </table>
-    </details>
+    <div class="night-grid">
+    <div class="night-main">
+    <div id="night-body" hidden>
+      <div id="strip" role="group" aria-label="La notte in breve" hidden></div>
+      <div class="bar" id="zoom-bar">
+        <div id="event-nav" hidden>
+          <button id="event-previous" class="ap-btn ap-btn--icona" type="button" aria-label="Evento precedente"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 4 6 9l5 5"/></svg></button>
+          <span id="event-count" aria-live="polite"></span>
+          <button id="event-next" class="ap-btn ap-btn--icona" type="button" aria-label="Evento successivo"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4l5 5-5 5"/></svg></button>
+        </div>
+      </div>
+      <div class="bar">
+        <form id="goto">
+          <label class="ap-campo">Vai all'ora <input id="goto-time" type="time" step="1" required></label>
+          <button class="ap-btn" type="submit">Vai</button>
+          <span id="goto-note" role="status"></span>
+        </form>
+        <div id="zoom-tools">
+          <span id="range"></span>
+          <button id="earlier" class="ap-btn" type="button" aria-label="Indietro nel tempo">Indietro</button>
+          <button id="later" class="ap-btn" type="button" aria-label="Avanti nel tempo">Avanti</button>
+          <button class="ap-btn" id="undo-zoom" type="button">Annulla zoom</button>
+        </div>
+      </div>
+      <p>Trascina su un grafico per ingrandire, con Maiusc per spostarti. Esc torna alla notte intera.</p>
+      <details class="ap-scheda" open>
+        <summary class="ap-sezione">Segnali</summary>
+        <fieldset id="signals"></fieldset>
+      </details>
+      <div class="ap-scheda" id="plots"></div>
+    </div>
     <details class="ap-scheda" id="night-glasgow" open hidden>
       <summary class="ap-sezione">Glasgow</summary>
       <p id="glasgow-note" role="status"></p>
@@ -158,7 +184,22 @@
       </details>
       <p>Indice sperimentale sulla forma del flusso: non è una diagnosi.</p>
     </details>
-    <fieldset class="ap-scheda" id="align" hidden>
+    </div>
+    <aside class="ap-scheda night-side" aria-label="Dettagli della notte">
+    <div id="panel-eventi">
+      <p id="events-note"></p>
+      <div id="event-filters" role="group" aria-label="Tipo di evento" hidden></div>
+      <ul id="events"></ul>
+    </div>
+    <div id="panel-numeri" hidden>
+      <p id="stats-empty">Nessuna statistica per questa notte.</p>
+      <div id="night-stats" hidden>
+        <label class="ap-casella"><input id="stats-zeros" type="checkbox"> Escludi gli zeri da frequenza respiratoria, volume e ventilazione</label>
+        <div id="stats"></div>
+      </div>
+    </div>
+    <div id="panel-regolazioni" hidden>
+    <fieldset id="align" hidden>
       <legend class="ap-sezione" id="align-legend">Correggere l'orario</legend>
       <p id="align-times" role="status"></p>
       <div class="filters">
@@ -168,17 +209,17 @@
         <button class="ap-btn" id="align-cancel" type="button">Annulla</button>
       </div>
     </fieldset>
-    <details class="ap-scheda" id="night-polar" open hidden>
+    <details id="night-polar" open hidden>
       <summary class="ap-sezione">Fascia Polar</summary>
       <ul id="polar-list"></ul>
       <p>Le medie valgono per l'intera registrazione: la FC senza i campioni senza contatto, l'RMSSD dalle sole finestre utilizzabili. Gli intervalli NN non sono verificati.</p>
     </details>
-    <details class="ap-scheda" id="night-sensors" open hidden>
+    <details id="night-sensors" open hidden>
       <summary class="ap-sezione">Sensori</summary>
       <ul id="sensor-list"></ul>
       <p>Le medie valgono per l'intera registrazione, senza i campioni che raggiungono i limiti dichiarati.</p>
     </details>
-    <details class="ap-scheda" id="night-settings">
+    <details id="night-settings">
       <summary class="ap-sezione">Impostazioni dell'apparecchio</summary>
       <p id="settings-note"></p>
       <table class="ap-tabella" id="settings"><tbody></tbody></table>
@@ -187,47 +228,14 @@
         <table class="ap-tabella" id="raw-table"><tbody></tbody></table>
       </details>
     </details>
-    <details class="ap-scheda" id="night-notes" open hidden>
-      <summary class="ap-sezione">Note</summary>
-      <button class="ap-btn ap-btn--contesto" id="note-add" type="button">Annota l'intervallo visibile</button>
+    </div>
+    <div id="panel-note" hidden>
+    <div id="night-notes" hidden>
       <p id="note-status" role="status"></p>
       <ul id="note-list"></ul>
-    </details>
-    <div id="night-body" hidden>
-      <details class="ap-scheda" open>
-        <summary class="ap-sezione">Segnali</summary>
-        <fieldset id="signals"></fieldset>
-      </details>
-      <details class="ap-scheda" open>
-        <summary class="ap-sezione">Eventi</summary>
-        <p id="events-note"></p>
-        <ul id="events"></ul>
-      </details>
-      <div class="bar">
-        <button id="earlier" class="ap-btn ap-btn--icona" type="button" aria-label="Indietro nel tempo"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 4 6 9l5 5"/></svg></button>
-        <label class="ap-campo">Durata
-          <select id="span">
-            <option value="all">Notte intera</option>
-            <option value="3600">1 ora</option>
-            <option value="600">10 minuti</option>
-            <option value="300">5 minuti</option>
-            <option value="120">2 minuti</option>
-            <option value="30">30 secondi</option>
-            <option value="10">10 secondi</option>
-            <option value="custom" hidden disabled>A mano</option>
-          </select>
-        </label>
-        <button id="later" class="ap-btn ap-btn--icona" type="button" aria-label="Avanti nel tempo"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4l5 5-5 5"/></svg></button>
-        <form id="goto">
-          <label class="ap-campo">Vai all'ora <input id="goto-time" type="time" step="1" required></label>
-          <button class="ap-btn" type="submit">Vai</button>
-          <span id="goto-note" role="status"></span>
-        </form>
-        <button class="ap-btn" id="undo-zoom" type="button">Annulla zoom</button>
-        <span id="range"></span>
-      </div>
-      <p>Trascina su un grafico per ingrandire, con Maiusc per spostarti. Esc torna alla notte intera.</p>
-      <div class="ap-scheda" id="plots"></div>
+    </div>
+    </div>
+    </aside>
     </div>
   </section>
   </section>

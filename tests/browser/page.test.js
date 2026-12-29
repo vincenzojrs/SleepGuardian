@@ -300,7 +300,7 @@ test('il tasto indietro e la ricarica tengono la vista e il grafico; la notte ap
   await at(page, 'notti');
   await page.locator('#night .signal .plot').first().waitFor();
   assert.equal(await page.locator('#nights-list').isVisible(), false);
-  await page.locator('#span').selectOption('600');
+  await page.locator('#span button[value="600"]').click();
   await page.locator('#later').click();
   const range = await page.locator('#range').textContent();
   await page.locator('nav a[href="#note"]').click();
@@ -472,7 +472,7 @@ test('componenti comuni: selettore da tastiera, pulsanti a icona, schede mai ann
     await smoothing.getByRole('button', {name: '7 giorni'}).focus();
     await page.keyboard.press('Enter');
     assert.deepEqual(await smoothing.locator('button').evaluateAll(list => list.map(b => b.ariaPressed)), ['false', 'false', 'true', 'false']);
-    for (const id of ['earlier', 'later', 'night-previous', 'night-next']) {
+    for (const id of ['event-previous', 'event-next', 'night-previous', 'night-next']) {
       assert.ok(await page.locator('#' + id).getAttribute('aria-label'), id);
       assert.equal(await page.locator('#' + id).evaluate(b => getComputedStyle(b).width + ' ' + getComputedStyle(b).minHeight), '44px 44px', id);
     }

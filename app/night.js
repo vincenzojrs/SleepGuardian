@@ -3,9 +3,11 @@
 import {createPlot} from './plot.js';
 import {createGlasgowPlot,chosen} from './glasgow-plot.js';
 import {createNotes} from './notes.js';
-import {number,duration,clock,dateTitle,dateLong,datePrep,eventName,unitName,glasgowText,shiftText,sensorName,NAMES} from './format.js';
+import {createEventList} from './event-list.js';
+import {createStrip} from './strip.js';
+import {number,duration,clock,dateTitle,dateLong,datePrep,unitName,glasgowText,shiftText,sensorName,nightSummary,NAMES} from './format.js';
 import {createEventSymbol} from './symbols.js';
-import {iconSvg} from './ui.js';
+import {iconSvg,createSelector} from './ui.js';
 import {offsetText,clockText,milliseconds} from './alignment.js';
 import {settingRows,rawRows} from './settings.js';
 import {COMPONENTS} from '../engine/glasgow.js';
@@ -55,13 +57,24 @@ function createClient(){
  });
 }
 
+// Le schede del pannello: la scelta resta passando da una notte all'altra.
+const STATS=[['min','Minimo'],['med','Mediana'],['p95','95%'],['p995','99,5%'],['mean','Media']];
+const SPANS=[['all','Notte intera'],['3600','1 ora'],['600','10 minuti'],['300','5 minuti'],['120','2 minuti'],['30','30 secondi'],['10','10 secondi']];
+const TABS=[['eventi','Eventi'],['numeri','Numeri'],['regolazioni','Regolazioni'],['note','Note']];
+
 export function createNight({archive,onClose,glasgow,onHide,onExclude,onAlign}){
+ const showTab=chosen=>{for(const [name] of TABS)$('panel-'+name).hidden=name!==chosen;};
+ document.querySelector('.night-side').prepend(createSelector({id:'night-tabs',label:'Dettagli della notte',options:TABS,value:'eventi',onChange:showTab}));
  const ask=createClient(),{shown,order,choice}=saved(),cards=new Map();
  let keys=[],key=null,night=null,view=null,history=[],opening=new AbortController(),drawing=new AbortController(),cursor=null,answered=null,asking=false,figured,turn=0,dragged=null,width=0,marks=[];
- const notes=createNotes({archive,
-  // Un istante si guarda nei due minuti attorno, come un evento.
-  go:(start,end)=>{if(view)end>start?go(start,end-start):go(start-60000,120000);},
-  onChange(list){marks=list;for(const {plot} of cards.values())plot.notes(list);}});
+ // Un istante si guarda nei due minuti attorno, come un evento.
+ const goNote=(start,end)=>{if(view)end>start?go(start,end-start):go(start-60000,120000);};
+ const strip=createStrip({root:$('strip'),go:goNote});
+ const notes=createNotes({archive,go:goNote,
+  onChange(list){marks=list;strip.notes(list);for(const {plot} of cards.values())plot.notes(list);}});
+
+ $('zoom-bar').prepend(createSelector({id:'span',label:'Durata',options:SPANS,value:'all',onChange:value=>go(view.start,value==='all'?Infinity:value*1000)}));
+ const eventList=createEventList({go:time=>view&&go(time-60000,120000)});
 
  const labels=()=>[...night.channels.map(c=>c.label),...night.channels.some(c=>c.label==='Flow.40ms')?[GLASGOW]:[]];
  const rank=label=>{const i=order.indexOf(label);return i<0?order.length:i;};
@@ -127,10 +140,10 @@ export function createNight({archive,onClose,glasgow,onHide,onExclude,onAlign}){
  function wipe(){
   opening.abort();drawing.abort();closeAlignment();
   night=view=cursor=answered=null;history=[];
-  notes.clear();$('night-notes').hidden=true;
+  notes.clear();$('night-notes').hidden=$('note-add').hidden=true;
   for(const {plot,csv} of cards.values()){plot.clear();csv?.clear();}
   $('night-body').hidden=true;$('night-summary').textContent='';$('night-problems').replaceChildren();
-  $('night-stats').hidden=true;$('night-glasgow').hidden=true;$('night-polar').hidden=true;$('night-sensors').hidden=true;clearSettings('');
+  $('night-stats').hidden=true;$('stats-empty').hidden=true;eventList.clear();strip.clear();$('night-glasgow').hidden=true;$('night-polar').hidden=true;$('night-sensors').hidden=true;clearSettings('');
  }
  async function open(wanted,focus=true,keep=null){
   wipe();key=wanted;
@@ -145,16 +158,17 @@ export function createNight({archive,onClose,glasgow,onHide,onExclude,onAlign}){
   figures();
   band();
   sensors();
-  $('night-notes').hidden=false;notes.open(night);
+  eventList.show(night.events,night.partialEvents);
+  $('night-notes').hidden=$('note-add').hidden=false;notes.open(night);
   if(night.channels.length){
    $('night-body').hidden=false;
-   meet();choices();events();arrange();
+   meet();choices();arrange();strip.show(night);
    (keep?go(keep.start,keep.end-keep.start,false):go(night.origin,night.end-night.origin,false)).then(()=>{settings(signal);breaths(signal);});
   }else settings(signal);
  }
  function describe(){
-  const {usage,intervals,origin,end,channels,missing,gaps}=night;
-  $('night-summary').textContent=`${duration(usage)} ${night.estimated?'registrate, riepilogo assente':'di uso'}`+(intervals.length?` · ${intervals.length} ${intervals.length===1?'tratto':'tratti'} · dalle ${clock(origin)} alle ${clock(end)}, ora dell'apparecchio`:'');
+  const {channels,missing,gaps}=night;
+  $('night-summary').textContent=nightSummary(night);
   $('night-status').textContent=channels.length?'':missing.length||gaps.length?'Nessun segnale leggibile per questa notte.':'Di questa notte c\'è solo il riepilogo: nessun segnale da mostrare.';
   $('night-problems').replaceChildren(...missing.map(({path,message})=>item(`Originale non letto: ${path}. ${message}`)),
    // Per Philips non si sa se il flusso di quelle ore ci fosse.
@@ -203,17 +217,16 @@ export function createNight({archive,onClose,glasgow,onHide,onExclude,onAlign}){
  function marked(element,type){if(type!==undefined)element.prepend(createEventSymbol(type));return element;}
  // Gli eventi del ventilatore stanno su tutti i grafici, quelli di un sensore solo sui suoi.
  const marksOf=name=>night.sensors.filter(r=>r.channels.some(c=>name===`sensor:${c.unit}:${c.name}`)).flatMap(r=>r.events);
- function events(){
-  $('events-note').textContent=!night.events?'Eventi non disponibili.':night.partialEvents?'Elenco incompleto: mancano gli eventi di una parte della notte.':night.events.length?'':'Nessun evento registrato.';
-  $('events').replaceChildren(...(night.events??[]).map(({time,duration,text})=>
-   item(marked(button(`${clock(time)} · ${eventName(text)}${duration?` · ${number(duration)} s`:''}`,'',()=>go(time-60000,120000)),text))));
- }
-
  // Dal catalogo: la notte intera, qualunque sia lo zoom.
  function stats(){
   const list=Object.entries(night.stats),values=c=>$('stats-zeros').checked&&c.withoutZeros!==undefined?c.withoutZeros:c.all;
-  $('night-stats').hidden=!list.length;
-  $('stats').tBodies[0].replaceChildren(...list.map(([name,c])=>row('td',[nameOf(name),unitName(c.unit),...['min','med','p95','p995','mean'].map(k=>number(values(c)?.[k]))])));
+  $('night-stats').hidden=!list.length;$('stats-empty').hidden=!!list.length;
+  $('stats').replaceChildren(...list.map(([name,c])=>{
+   const table=document.createElement('table'),caption=table.createCaption(),body=table.createTBody();
+   table.className='ap-tabella';caption.textContent=`${nameOf(name)} (${unitName(c.unit)})`;
+   body.append(...STATS.map(([key,label])=>row('td',[label,number(values(c)?.[key])])));
+   return table;
+  }));
  }
  // Totale e componenti salvati. Si riscrivono quando arrivano.
  function figures(){
@@ -361,11 +374,17 @@ export function createNight({archive,onClose,glasgow,onHide,onExclude,onAlign}){
   if(remember){history.push(view);history=history.slice(-50);}
   span=Math.min(total,Math.max(SHORTEST,span));start=Math.max(night.origin,Math.min(night.end-span,start));
   view={start,end:start+span};
+  strip.window(view);
+  eventList.unpick();eventList.position(span===total?-Infinity:start+span/2);
   $('goto-note').textContent='';
-  const whole=span===total,fixed=[...$('span').options].some(o=>Number(o.value)*1000===span);
+  const whole=span===total,fixed=SPANS.some(([value])=>value*1000===span);
   $('span').value=whole?'all':fixed?String(span/1000):'custom';
-  $('range').textContent=`${clock(start,span<10000)} - ${clock(view.end,span<10000)}`;
+  $('range').textContent=`Dalle ${clock(start,span<10000)} alle ${clock(view.end,span<10000)}`;
   $('undo-zoom').disabled=!history.length;$('earlier').disabled=start<=night.origin;$('later').disabled=view.end>=night.end;
+  // Sulla notte intera non c'è dove spostarsi. Il fuoco di un comando che sparisce va sulla durata.
+  const leaving=whole&&$('zoom-tools').contains(document.activeElement);
+  $('zoom-tools').hidden=whole;
+  if(leaving)$('span').querySelector('[aria-pressed="true"]').focus();
   return draw();
  }
  const whole=()=>{if(view&&view.end-view.start<night.end-night.origin)go(night.origin,Infinity);};
@@ -452,7 +471,6 @@ export function createNight({archive,onClose,glasgow,onHide,onExclude,onAlign}){
   if(aligning)$('align-confirm').disabled=false;
  };
  $('stats-zeros').onchange=stats;
- $('span').onchange=()=>go(view.start,$('span').value==='all'?Infinity:$('span').value*1000);
  $('earlier').onclick=()=>shift(-1);
  $('later').onclick=()=>shift(1);
  // L'ora dell'apparecchio: prima dell'inizio della notte vuol dire il giorno dopo. Dalla notte intera si stringe a dieci minuti.

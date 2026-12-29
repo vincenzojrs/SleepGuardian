@@ -94,3 +94,15 @@ test('i campi grezzi non perdono i decimali negli elenchi', async () => {
   assert.match(text([10.55, 1000.25, 0.5]), /10,55, 1\.000,25, 0,5/);
   assert.doesNotThrow(() => text(Array.from({length: 200}, () => 1.5)));
 });
+
+test('nightSummary dice orari, uso, tratti e sorgenti della notte', () => {
+  const origin = Date.UTC(2026, 11, 25, 23, 12), end = Date.UTC(2026, 11, 26, 6, 29, 40);
+  const night = {usage: 7 + 2 / 60, origin, end, intervals: [[0, 1], [2, 3]], polar: [], sensors: []};
+  const of = change => fmt.nightSummary({...night, ...change});
+  assert.equal(of({}), 'Dalle 23:12 alle 06:29, 7 h 02 di uso in due tratti. Dati: PAP.');
+  assert.equal(of({intervals: [[0, 1]]}), 'Dalle 23:12 alle 06:29, 7 h 02 di uso in un tratto. Dati: PAP.');
+  assert.equal(of({intervals: Array(10).fill([0, 1])}), 'Dalle 23:12 alle 06:29, 7 h 02 di uso in 10 tratti. Dati: PAP.');
+  assert.equal(of({intervals: [], origin: null, end: null}), '7 h 02 di uso. Dati: PAP.');
+  assert.equal(of({estimated: true}), 'Dalle 23:12 alle 06:29, 7 h 02 registrate, riepilogo assente in due tratti. Dati: PAP.');
+  assert.equal(of({polar: [{}], sensors: [{}]}), 'Dalle 23:12 alle 06:29, 7 h 02 di uso in due tratti. Dati: PAP, Polar, sensori.');
+});

@@ -10,6 +10,7 @@ const STYLES={
  'Flow limitation':['square',false,'--accento-medio'],
  'Vibratory snore':['diamond',false,'--dato-azzurro']
 };
+export const EVENT_TYPES=Object.keys(STYLES);
 // Vertici in un riquadro da -1 a 1. Il cerchio non ne ha.
 const POINTS={'triangle-up':[[0,-1],[1,1],[-1,1]],'triangle-down':[[-1,-1],[1,-1],[0,1]],square:[[-.85,-.85],[.85,-.85],[.85,.85],[-.85,.85]],diamond:[[0,-1],[1,0],[0,1],[-1,0]]};
 
