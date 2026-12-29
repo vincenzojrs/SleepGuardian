@@ -137,7 +137,8 @@ for (const scale of [1, 2]) both(`dalla barra al flusso, poi fino ai campioni, a
   near(await curve(page, 'Flow.40ms', 0.1), [28, 132], 'flusso intero');
   assert.equal(await curve(page, 'Flow.40ms', 4000 / 12600), null);
   // Una scala sola per EPAP 4 e IPAP 6, 8 e 10: da 3,52 a 10,48.
-  near(await curve(page, 'Press.2s', 0.1), [103, 103], 'pressione 6');
+  // Da 20 px: sopra c'è il simbolo di un evento, scuro come l'IPAP.
+  near(await curve(page, 'Press.2s', 0.1, '--curve', 20), [103, 103], 'pressione 6');
   near(await curve(page, 'Press.2s', 0.5), [57, 57], 'pressione 8');
   for (const fraction of [0.1, 0.5, 0.95]) near(await curve(page, 'Press.2s', fraction, '--epap', 80), [150, 150], 'EPAP 4');
   assert.equal(await curve(page, 'Press.2s', 4000 / 12600, '--epap'), null);
@@ -518,6 +519,12 @@ test('un import senza novità non sposta il fuoco, Esc vale anche dai comandi', 
 
 const rows = (page, id) => page.locator(`#${id} tbody tr`).evaluateAll(list => list.map(tr => [...tr.cells].map(c => c.textContent)));
 const show = (page, id) => page.locator(`#${id}`).evaluate(e => { e.open = true; });
+const tab = (page, name) => page.locator(`#night-tabs button[value="${name}"]`).click();
+// Un blocco per segnale: "Nome (unità)" e sotto i cinque valori.
+const statRows = page => page.locator('#stats table').evaluateAll(list => list.map(t => {
+  const [, name, unit] = t.caption.textContent.match(/^(.*) \((.*)\)$/);
+  return [name, unit, ...[...t.tBodies[0].rows].map(r => r.cells[1].textContent)];
+}));
 
 test('senza EPAP la pressione resta sola, e l\'EPAP ha anche il suo grafico', async () => {
   const start = START + 2 * 86400000;
@@ -596,8 +603,8 @@ test('un orario fuori dalla notte non sposta la vista e lo dice', async () => {
 
 both('statistiche della notte intera, con gli zeri esclusi solo a richiesta', async page => {
   await openNight(page, '2026-12-20');
-  await show(page, 'night-stats');
-  const table = async () => Object.fromEntries((await rows(page, 'night-stats')).map(([name, ...rest]) => [name, rest]));
+  await tab(page, 'numeri');
+  const table = async () => Object.fromEntries((await statRows(page)).map(([name, ...rest]) => [name, rest]));
   const whole = await table();
   assert.deepEqual(whole['Pressione IPAP'], ['cmH2O', '6', '8', '10', '10', '7,67']);
   assert.deepEqual(whole['Pressione EPAP'], ['cmH2O', '4', '4', '4', '4', '4']);
@@ -621,8 +628,8 @@ test('gli zeri si escludono da frequenza respiratoria, volume e ventilazione', a
     {label: 'RespRate.2s', unit: 'bpm', samples: 30, values: values(16)}, {label: 'Snore.2s', unit: '', samples: 30, values: values(2)}]})};
   await withNights('browser', async page => {
     await openNight(page, '2026-12-21');
-    await show(page, 'night-stats');
-    const means = async () => (await rows(page, 'night-stats')).map(r => r.at(-1));
+    await tab(page, 'numeri');
+    const means = async () => (await statRows(page)).map(r => r.at(-1));
     assert.deepEqual(await means(), ['8', '1']);
     await page.locator('#stats-zeros').check();
     assert.deepEqual(await means(), ['16', '1']);
@@ -631,6 +638,7 @@ test('gli zeri si escludono da frequenza respiratoria, volume e ventilazione', a
 
 both('impostazioni dell\'apparecchio, e mai quelle di un\'altra notte', async page => {
   await openNight(page, '2026-12-19');
+  await tab(page, 'regolazioni');
   await show(page, 'night-settings');
   await page.waitForFunction(() => document.querySelector('#settings tr'));
   assert.deepEqual(await rows(page, 'settings'), [['Modalità', 'ASV'], ['EPAP', '6 cmH2O'], ['PS minima', '3 cmH2O'], ['PS massima', '12 cmH2O'], ['IPAP massima (calcolata)', '18 cmH2O']]);
@@ -672,8 +680,9 @@ both('una notte Philips: intervalli, eventi, statistiche e impostazioni', async 
   near(await curve(page, 'PRS1.TotalLeak', 0.5), [80, 80], 'perdite 20');
   assert.match((await hover(page, 'PRS1.TotalLeak', 0.9))['PRS1.TotalLeak'], / · 20 L\/min$/);
 
-  await show(page, 'night-stats');
-  assert.deepEqual((await rows(page, 'night-stats')).find(([name]) => /^Perdite totali/.test(name)).slice(1), ['L/min', '20', '20', '40', '40', '30']);
+  await tab(page, 'numeri');
+  assert.deepEqual((await statRows(page)).find(([name]) => /^Perdite totali/.test(name)).slice(1), ['L/min', '20', '20', '40', '40', '30']);
+  await tab(page, 'regolazioni');
   await show(page, 'night-settings');
   assert.deepEqual(await rows(page, 'settings'), [['Modalità', 'AutoCPAP'], ['Pressione minima', '6 cmH2O'], ['Pressione massima', '14 cmH2O']]);
   assert.match(await text(page, 'settings-note'), /sfiato/);
@@ -1058,10 +1067,16 @@ both('la fascia si collega dalla pagina, si vede nella notte e si nasconde', asy
   assert.equal(await page.locator('#polar-preview').isVisible(), false);
 
   await openNight(page, '2026-12-20');
+  await tab(page, 'regolazioni');
   assert.deepEqual(await signals(page), [...DEFAULTS, 'polar:ecg', 'polar:hr', 'polar:rr', 'polar:hrv']);
   assert.match(await page.locator('#polar-list li').textContent(), /^22:00:00 - 22:09:00 · fuso Europe\/Rome · .*FC media 60 bpm · RMSSD media 32 ms · in comune con il ventilatore circa 0 h 09 Correggi l\'orario Nascondi$/);
   // Notte intera: l'ECG non si legge e lo dice, il battito c'è.
-  assert.ok(await curve(page, 'polar:hr', 0.02));
+  // Il battito costante cade su una riga della griglia: si confronta con una colonna senza registrazione.
+  const column = fraction => plot(page, 'polar:hr').evaluate((h, fraction) => {
+    const c = h.querySelector('canvas'), x = Math.round((60 + fraction * (h.clientWidth - 72)) * devicePixelRatio);
+    return Array.from(c.getContext('2d').getImageData(x, 0, 1, c.height - 30 * devicePixelRatio).data);
+  }, fraction);
+  assert.notDeepEqual(await column(0.02), await column(0.5));
   // Appena prima dell'avviso scritto nel grafico, che è grigio come la curva.
   assert.equal(await curve(page, 'polar:ecg', 0.005), null);
   assert.match((await hover(page, 'polar:hr', 0.02))['polar:ecg'], /ingrandisci per leggere$/);
@@ -1269,4 +1284,32 @@ test('al cambio di tema i grafici della notte e dell\'andamento si ridisegnano',
   await page.locator('#night-close').click();
   await page.locator('#chart canvas').scrollIntoViewIfNeeded();
   await painted(page, '#chart canvas', '#metrics input:checked + .swatch', 'backgroundColor');
+}));
+
+test('pannello a destra con quattro schede, Glasgow sotto i grafici', () => withNights('browser', async page => {
+  await page.setViewportSize({width: 1440, height: 900});
+  await openNight(page, '2026-12-20');
+  const panels = () => page.locator('[id^="panel-"]').evaluateAll(list => list.filter(e => !e.hidden).map(e => e.id));
+  assert.deepEqual(await panels(), ['panel-eventi']);
+  assert.deepEqual(await page.locator('#night-tabs button').allTextContents(), ['Eventi', 'Numeri', 'Regolazioni', 'Note']);
+  await page.locator('#night-tabs button[value="numeri"]').press('Enter');
+  assert.deepEqual(await panels(), ['panel-numeri']);
+  assert.deepEqual(await page.evaluate(() => [['stats', 'panel-numeri'], ['night-settings', 'panel-regolazioni'], ['night-polar', 'panel-regolazioni'],
+    ['night-sensors', 'panel-regolazioni'], ['align', 'panel-regolazioni'], ['note-list', 'panel-note']]
+    .filter(([id, panel]) => !document.getElementById(panel).contains(document.getElementById(id)))), []);
+  const boxes = () => page.evaluate(() => Object.fromEntries(['.night-main', '.night-side', '#plots', '#night-glasgow'].map(q => [q, document.querySelector(q).getBoundingClientRect().toJSON()])));
+  let b = await boxes();
+  assert.ok(b['.night-side'].left >= b['.night-main'].right, 'pannello a destra');
+  assert.ok(b['#night-glasgow'].top >= b['#plots'].bottom, 'Glasgow sotto i grafici');
+  await page.setViewportSize({width: 800, height: 900});
+  b = await boxes();
+  assert.ok(b['.night-side'].top >= b['.night-main'].bottom, 'pannello sotto');
+  // La scheda resta cambiando notte; di una notte solo riepilogo il pannello c'è.
+  await page.locator('#night-previous').click();
+  await page.waitForFunction(() => /4 h 00/.test(document.getElementById('night-summary').textContent));
+  assert.deepEqual(await panels(), ['panel-numeri']);
+  assert.equal(await page.locator('#stats-empty').textContent(), 'Nessuna statistica per questa notte.');
+  assert.equal(await page.locator('.night-side').isVisible(), true);
+  await tab(page, 'eventi');
+  assert.equal(await text(page, 'events-note'), 'Eventi non disponibili.');
 }));

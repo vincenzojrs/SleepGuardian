@@ -25,7 +25,7 @@ h1, h2, h3, p { margin: 0; }
 h3 { font-size: 16px; font-weight: 600; }
 .ap-scheda { min-width: 0; margin: 0; }
 .ap-scheda > * + * { margin-top: var(--spazio-3); }
-.view > details, #night > details { overflow-x: auto; }
+.view > details, .night-main > details { overflow-x: auto; }
 legend { float: left; width: 100%; padding: 0; margin-bottom: var(--spazio-2); }
 legend + * { clear: both; }
 summary { cursor: pointer; }
@@ -71,6 +71,16 @@ ul.ap-avviso { padding-left: 32px; }
 #night-close { align-self: flex-start; }
 .night-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--spazio-2); }
 .night-name { flex: 1 1 16rem; min-width: 0; margin-inline: var(--spazio-2); }
+/* Notte: grafici a sinistra, pannello a destra; sotto quando non c'è spazio. */
+.night-grid { display: grid; grid-template-columns: minmax(0, 1fr) 320px; align-items: start; gap: var(--spazio-4); }
+.night-main { display: flex; flex-direction: column; gap: var(--spazio-4); min-width: 0; }
+.night-side { overflow-x: auto; padding: var(--spazio-4); }
+.night-side details + details, .night-side #align + * { margin-top: var(--spazio-4); }
+.night-side fieldset { border: 0; padding: 0; margin-inline: 0; min-width: 0; }
+#stats table { margin-top: var(--spazio-4); }
+#stats caption { text-align: left; font-weight: 600; }
+#stats td:last-child { text-align: right; }
+@media (max-width: 900px) { .night-grid { grid-template-columns: minmax(0, 1fr); } }
 
 /* Grafici */
 .event-symbol { flex: none; margin-right: var(--spazio-2); vertical-align: baseline; }

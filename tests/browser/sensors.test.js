@@ -66,6 +66,7 @@ async function openNight(page, key = NIGHT) {
   if (key === NIGHT) await page.locator('#chart').press('ArrowLeft');
   await page.locator('#open-night').click();
   await page.waitForFunction(() => document.getElementById('night-summary').textContent);
+  await page.locator('#night-tabs button[value="regolazioni"]').click();
   await settle(page);
 }
 const plot = (page, signal) => page.locator(`.signal[data-signal="${signal}"] .plot`);

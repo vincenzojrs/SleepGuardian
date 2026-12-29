@@ -5,7 +5,7 @@ import {createGlasgowPlot,chosen} from './glasgow-plot.js';
 import {createNotes} from './notes.js';
 import {number,duration,clock,dateTitle,dateLong,datePrep,eventName,unitName,glasgowText,shiftText,sensorName,nightSummary,NAMES} from './format.js';
 import {createEventSymbol} from './symbols.js';
-import {iconSvg} from './ui.js';
+import {iconSvg,createSelector} from './ui.js';
 import {offsetText,clockText,milliseconds} from './alignment.js';
 import {settingRows,rawRows} from './settings.js';
 import {COMPONENTS} from '../engine/glasgow.js';
@@ -55,7 +55,13 @@ function createClient(){
  });
 }
 
+// Le schede del pannello: la scelta resta passando da una notte all'altra.
+const STATS=[['min','Minimo'],['med','Mediana'],['p95','95%'],['p995','99,5%'],['mean','Media']];
+const TABS=[['eventi','Eventi'],['numeri','Numeri'],['regolazioni','Regolazioni'],['note','Note']];
+
 export function createNight({archive,onClose,glasgow,onHide,onExclude,onAlign}){
+ const showTab=chosen=>{for(const [name] of TABS)$('panel-'+name).hidden=name!==chosen;};
+ document.querySelector('.night-side').prepend(createSelector({id:'night-tabs',label:'Dettagli della notte',options:TABS,value:'eventi',onChange:showTab}));
  const ask=createClient(),{shown,order,choice}=saved(),cards=new Map();
  let keys=[],key=null,night=null,view=null,history=[],opening=new AbortController(),drawing=new AbortController(),cursor=null,answered=null,asking=false,figured,turn=0,dragged=null,width=0,marks=[];
  const notes=createNotes({archive,
@@ -130,7 +136,7 @@ export function createNight({archive,onClose,glasgow,onHide,onExclude,onAlign}){
   notes.clear();$('night-notes').hidden=$('note-add').hidden=true;
   for(const {plot,csv} of cards.values()){plot.clear();csv?.clear();}
   $('night-body').hidden=true;$('night-summary').textContent='';$('night-problems').replaceChildren();
-  $('night-stats').hidden=true;$('night-glasgow').hidden=true;$('night-polar').hidden=true;$('night-sensors').hidden=true;clearSettings('');
+  $('night-stats').hidden=true;$('stats-empty').hidden=true;$('events-note').textContent='';$('events').replaceChildren();$('night-glasgow').hidden=true;$('night-polar').hidden=true;$('night-sensors').hidden=true;clearSettings('');
  }
  async function open(wanted,focus=true,keep=null){
   wipe();key=wanted;
@@ -145,10 +151,11 @@ export function createNight({archive,onClose,glasgow,onHide,onExclude,onAlign}){
   figures();
   band();
   sensors();
+  events();
   $('night-notes').hidden=$('note-add').hidden=false;notes.open(night);
   if(night.channels.length){
    $('night-body').hidden=false;
-   meet();choices();events();arrange();
+   meet();choices();arrange();
    (keep?go(keep.start,keep.end-keep.start,false):go(night.origin,night.end-night.origin,false)).then(()=>{settings(signal);breaths(signal);});
   }else settings(signal);
  }
@@ -206,14 +213,19 @@ export function createNight({archive,onClose,glasgow,onHide,onExclude,onAlign}){
  function events(){
   $('events-note').textContent=!night.events?'Eventi non disponibili.':night.partialEvents?'Elenco incompleto: mancano gli eventi di una parte della notte.':night.events.length?'':'Nessun evento registrato.';
   $('events').replaceChildren(...(night.events??[]).map(({time,duration,text})=>
-   item(marked(button(`${clock(time)} · ${eventName(text)}${duration?` · ${number(duration)} s`:''}`,'',()=>go(time-60000,120000)),text))));
+   item(marked(button(`${clock(time)} · ${eventName(text)}${duration?` · ${number(duration)} s`:''}`,'',()=>view&&go(time-60000,120000)),text))));
  }
 
  // Dal catalogo: la notte intera, qualunque sia lo zoom.
  function stats(){
   const list=Object.entries(night.stats),values=c=>$('stats-zeros').checked&&c.withoutZeros!==undefined?c.withoutZeros:c.all;
-  $('night-stats').hidden=!list.length;
-  $('stats').tBodies[0].replaceChildren(...list.map(([name,c])=>row('td',[nameOf(name),unitName(c.unit),...['min','med','p95','p995','mean'].map(k=>number(values(c)?.[k]))])));
+  $('night-stats').hidden=!list.length;$('stats-empty').hidden=!!list.length;
+  $('stats').replaceChildren(...list.map(([name,c])=>{
+   const table=document.createElement('table'),caption=table.createCaption(),body=table.createTBody();
+   table.className='ap-tabella';caption.textContent=`${nameOf(name)} (${unitName(c.unit)})`;
+   body.append(...STATS.map(([key,label])=>row('td',[label,number(values(c)?.[key])])));
+   return table;
+  }));
  }
  // Totale e componenti salvati. Si riscrivono quando arrivano.
  function figures(){

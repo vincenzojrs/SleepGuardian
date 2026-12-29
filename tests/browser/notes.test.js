@@ -47,6 +47,7 @@ async function open(page, env) {
   await page.locator('#folder:enabled').waitFor({state: 'attached'});
   await page.locator('#chart').press('End');
   await page.locator('#open-night').click();
+  await page.locator('#night-tabs button[value="note"]').click();
   await page.locator('.signal .plot').first().waitFor();
   await page.locator('#note-status, #note-list li').first().waitFor({state: 'attached'});
   await settle(page);
