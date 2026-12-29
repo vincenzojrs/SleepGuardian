@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Dati di un sensore esterno: anteprima, mappatura di colonne e unità, conferma dei canali e import.
-import {clock,duration,number,shiftText} from './format.js';
+import {clock,duration,number,dateLong,datePrep,shiftText} from './format.js';
 import {alignmentFields,offsetText,droppedText,changeText} from './alignment.js';
 
 const $=id=>document.getElementById(id);
@@ -42,16 +42,16 @@ export function createSensorImport({run,status,busy,done,failed}){
   const tr=document.createElement('tr'),cells=[0,1,2,3].map(()=>tr.appendChild(document.createElement('td')));
   const check=document.createElement('input'),label=document.createElement('label'),name=document.createElement('input'),unit=document.createElement('input');
   check.type='checkbox';check.checked=edit.checked&&!c.error;check.disabled=!!c.error;check.onchange=()=>{edit.checked=check.checked;ready();};
-  label.append(check,c.column);cells[0].append(label);
+  label.className='ap-casella';label.append(check,c.column);cells[0].append(label);
   for(const [input,key,text,cell] of [[name,'name','Nome',cells[1]],[unit,'unit','Unità',cells[2]]]){
    input.value=edit[key];input.ariaLabel=`${text} del canale ${c.column}`;input.disabled=!!c.error;input.oninput=()=>{edit[key]=input.value;ready();};cell.append(input);
   }
   const {count,excluded,absent,min,max}=c.summary;
-  cells[3].append(c.error??`${count} campioni da ${number(min)} a ${number(max)}`+(excluded?`, ${excluded} esclusi`:'')+(absent?`, ${absent} assenti`:''));
+  cells[3].append(c.error??`${number(count)} campioni da ${number(min)} a ${number(max)}`+(excluded?`, ${number(excluded)} esclusi`:'')+(absent?`, ${number(absent)} assenti`:''));
   if(c.problemCount){
-   const list=document.createElement('ul');list.className='warning';
-   list.append(...c.problems.map(p=>item(`${p.file?p.file+', ':''}riga ${p.line}: ${p.message}`)));
-   if(c.problemCount>c.problems.length)list.append(item(`Altri ${c.problemCount-c.problems.length} problemi.`));
+   const list=document.createElement('ul');list.className='warning ap-avviso';
+   list.append(...c.problems.map(p=>item(`${p.file?p.file+', ':''}riga ${number(p.line)}: ${p.message}`)));
+   if(c.problemCount>c.problems.length)list.append(item(`Altri ${number(c.problemCount-c.problems.length)} problemi.`));
    cells[3].append(list);
   }
   return tr;
@@ -68,9 +68,9 @@ export function createSensorImport({run,status,busy,done,failed}){
    shiftText(shift),offsetText(offset),droppedText(dropped),open()?changeText(change):'',
    !needsStart&&manual?'ora inserita a mano':'',
    anchor.deviationMs?`le due ore del logger differiscono di ${number(anchor.deviationMs)} ms: vale la prima`:'',
-   events?`eventi: ${events}`:'',
-   pauses.count?`pause: ${pauses.count}`:'',
-   known?`già collegata alla notte del ${known.night}: si aggiorna`:''].filter(Boolean).join(' · ');
+   events?`eventi: ${number(events)}`:'',
+   pauses.count?`pause: ${number(pauses.count)}`:'',
+   known?`già collegata alla notte ${datePrep('del',known.night)}: si aggiorna`:''].filter(Boolean).join(' · ');
   fields.show(found);
   $('sensor-warnings').replaceChildren(...warnings.map(item));
   show('sensor-zone',!manual);show('sensor-start',manual);show('sensor-rate',kind!=='manifest');show('sensor-time',kind==='plain');show('sensor-unit',kind==='plain');
@@ -79,7 +79,7 @@ export function createSensorImport({run,status,busy,done,failed}){
   if(kind==='plain'){$('sensor-time').replaceChildren(...columns.map(c=>new Option(c,c,false,c===time.column)));$('sensor-time-unit').value=time.unit;}
   $('sensor-channels').tBodies[0].replaceChildren(...channels.map(channelRow));
   const chosen=nights.some(n=>n.key===known?.night)?known.night:night;
-  $('sensor-night').replaceChildren(...nights.length?nights.map(n=>new Option(`${n.key} · in comune circa ${duration(n.overlapSeconds/3600)}`,n.key,n.key===chosen,n.key===chosen))
+  $('sensor-night').replaceChildren(...nights.length?nights.map(n=>new Option(`${dateLong(n.key)} · in comune circa ${duration(n.overlapSeconds/3600)}`,n.key,n.key===chosen,n.key===chosen))
    :[new Option(needsStart?'scrivi prima l\'ora di inizio':'nessuna notte si sovrappone','')]);
   ready();
  }
@@ -97,9 +97,9 @@ export function createSensorImport({run,status,busy,done,failed}){
   const night=$('sensor-night').value,chosen={...options(),night,channels:selected()};
   busy();lock(true);
   try{
-   await ask('importSensor',chosen,({done,total})=>status(`Import del sensore: file ${done+1} di ${total}. Tieni aperta la pagina.`));
+   await ask('importSensor',chosen,({done,total})=>status(`Import del sensore: file ${number(done+1)} di ${number(total)}. Tieni aperta la pagina.`));
    close();
-   await done(`Dati del sensore collegati alla notte del ${night}.`);
+   await done(`Dati del sensore collegati alla notte ${datePrep('del',night)}.`);
   }catch(e){lock(false);failed(e.message);}
  };
  return {disabled(value){for(const input of inputs)input.disabled=value;}};

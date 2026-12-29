@@ -3,7 +3,7 @@
 import {clock} from './format.js';
 
 const $=id=>document.getElementById(id);
-function button(text,label,onclick){const b=document.createElement('button');b.type='button';b.textContent=text;b.ariaLabel=label;b.onclick=onclick;return b;}
+function button(text,label,onclick){const b=document.createElement('button');b.type='button';b.className='ap-btn';b.textContent=text;b.ariaLabel=label;b.onclick=onclick;return b;}
 // Gli orari sono quelli dell'apparecchio: nei campi si scrivono senza fuso.
 const toField=time=>new Date(time).toISOString().slice(0,23);
 const fromField=value=>Date.parse(value+'Z');
@@ -38,7 +38,7 @@ export function createNotes({archive,go,onChange}){
    const about=`la nota delle ${clock(note.start)}: ${name}`;
    li.append(title,' ',button('Vai','Vai al'+about,()=>go(note.start,note.end)),' ',button('Modifica','Modifica '+about,()=>edit(note,note.revision)),
     ' ',button('Rimuovi','Rimuovi '+about,()=>remove(note)));
-   if(outside(note)){const p=document.createElement('p');p.className='warning';p.textContent='Fuori dai tratti registrati: controlla l\'orario.';li.append(p);}
+   if(outside(note)){const p=document.createElement('p');p.className='warning ap-avviso';p.textContent='Fuori dai tratti registrati: controlla l\'orario.';li.append(p);}
    summary.textContent='Testo'+(note.media.length?` e ${note.media.length} ${note.media.length===1?'allegato':'allegati'}`:'');
    const text=document.createElement('p');text.className='note-text';text.textContent=note.text;
    details.append(summary,text);

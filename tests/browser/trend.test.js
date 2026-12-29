@@ -27,6 +27,7 @@ const spy = () => {
 const channel = (mean, unit, withoutZeros) => ({unit, all: {mean}, ...(withoutZeros !== undefined && {withoutZeros: withoutZeros && {mean: withoutZeros}})});
 const night = (key, usage, {events = null, channels = {}} = {}) => ({key, usage, intervals: [], events, channels});
 const keyOf = i => new Date(Date.UTC(2026, 11, 20) - i * DAY).toISOString().slice(0, 10);
+const dateLong = key => new Intl.DateTimeFormat('it-IT', {day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC'}).format(Date.parse(key + 'T00:00:00Z'));
 
 // Un archivio del browser con il solo catalogo dato.
 async function withCatalog(nights, run, options = {}) {
@@ -107,14 +108,14 @@ for (const deviceScaleFactor of [1, 2]) test(`cinque anni a densità ${deviceSca
       await check();
       assert.deepEqual(await colours(), metrics);
       for (const [key, i, side] of [['Home', 0, 'left'], ['End', 1824, 'right']]) {
-        assert.ok((await press(page, key)).startsWith(YEARS[i].key), key);
+        assert.ok((await press(page, key)).startsWith(dateLong(YEARS[i].key)), key);
         assert.deepEqual(await colours(), metrics);
         // Con il puntatore: si sceglie una notte vicina, poi quella sul bordo.
         await press(page, side === 'left' ? 'ArrowRight' : 'ArrowLeft');
         const box = await page.locator('#chart canvas').boundingBox();
         await page.mouse.click(side === 'left' ? box.x + 3 : box.x + box.width - 3, box.y + 100);
         await page.mouse.move(0, 0);
-        assert.ok((await readout(page)).startsWith(YEARS[i].key), side);
+        assert.ok((await readout(page)).startsWith(dateLong(YEARS[i].key)), side);
       }
     };
     // Si apre sulle notti più recenti.
@@ -161,9 +162,9 @@ test('i filtri della v1 cambiano notti e valori', async () => {
     night('2026-12-20', 5, resp(20, 20))], async page => {
     await pick(page, 'mean:RespRate.2s');
     const rate = v => 'Frequenza respiratoria - media: ' + (v ? v + ' bpm' : 'non disponibile');
-    assert.deepEqual(await shown(page), [`2026-12-10 · Uso: 6 h 00 min · ${rate(10)}`, `2026-12-11 · Uso: 3 h 00 min · ${rate('0')}`,
-      `2026-12-13 · Uso: 9 h 00 min · ${rate()}`, `2026-12-20 · Uso: 5 h 00 min · ${rate(20)}`]);
-    assert.deepEqual(await page.locator('#ranges li').allTextContents(), ['Uso: da 0 h 00 min a 9 h 00 min', 'Frequenza respiratoria - media: da 0 bpm a 20 bpm']);
+    assert.deepEqual(await shown(page), [`10 dicembre 2026 · Uso: 6 h 00 · ${rate(10)}`, `11 dicembre 2026 · Uso: 3 h 00 · ${rate('0')}`,
+      `13 dicembre 2026 · Uso: 9 h 00 · ${rate()}`, `20 dicembre 2026 · Uso: 5 h 00 · ${rate(20)}`]);
+    assert.deepEqual(await page.locator('#ranges li').allTextContents(), ['Uso: da 0 h 00 a 9 h 00', 'Frequenza respiratoria - media: da 0 bpm a 20 bpm']);
 
     await press(page, 'Home');
     await page.locator('#exclude-zeros').check();
@@ -173,16 +174,16 @@ test('i filtri della v1 cambiano notti e valori', async () => {
     await pick(page, 'mean:RespRate.2s', false);
 
     // Tre giorni di calendario: il 13 vede l'11 ma non il 10, il 20 nessun altro.
-    await page.locator('#smoothing').selectOption('3');
-    assert.deepEqual(await shown(page), ['2026-12-10 · Uso: 6 h 00 min', '2026-12-11 · Uso: 4 h 30 min', '2026-12-13 · Uso: 6 h 00 min', '2026-12-20 · Uso: 5 h 00 min']);
+    await page.locator('#smoothing').getByRole('button', {name: '3 giorni'}).click();
+    assert.deepEqual(await shown(page), ['10 dicembre 2026 · Uso: 6 h 00', '11 dicembre 2026 · Uso: 4 h 30', '13 dicembre 2026 · Uso: 6 h 00', '20 dicembre 2026 · Uso: 5 h 00']);
     // La media si calcola dopo i filtri.
     await page.locator('#hide-short').check();
-    assert.deepEqual(await shown(page), ['2026-12-10 · Uso: 6 h 00 min', '2026-12-13 · Uso: 9 h 00 min', '2026-12-20 · Uso: 5 h 00 min']);
+    assert.deepEqual(await shown(page), ['10 dicembre 2026 · Uso: 6 h 00', '13 dicembre 2026 · Uso: 9 h 00', '20 dicembre 2026 · Uso: 5 h 00']);
     await page.locator('#from').fill('2026-12-11');
     await page.locator('#to').fill('2026-12-19');
     // La notte scelta, il 20, è uscita dai filtri.
     assert.equal(await readout(page), '');
-    assert.deepEqual(await shown(page), ['2026-12-13 · Uso: 9 h 00 min']);
+    assert.deepEqual(await shown(page), ['13 dicembre 2026 · Uso: 9 h 00']);
 
     await page.locator('#to').fill('2026-12-01');
     assert.equal(await page.locator('#empty').textContent(), 'Nessuna notte con questi filtri.');
@@ -207,10 +208,10 @@ test('il riquadro riassume le ultime 7 notti in archivio, qualunque siano i filt
     night(keyOf(11), 8, {events: {apnea: 4, hypopnea: 4}, channels: flow(0.1)}), night(keyOf(12), 0.5),
     night(keyOf(13), 100, {events: {apnea: 900, hypopnea: 0}, channels: flow(9)}), night(keyOf(14), 100)];
   await withCatalog(nights, async page => {
-    const expected = ['Ultime 7 notti in archivio, dal 2026-12-08 al 2026-12-20',
+    const expected = ['Ultime 7 notti in archivio, dall\'8 dicembre 2026 al 20 dicembre 2026',
       ['Apnee e ipopnee per ora d\'uso', '1', 'su 4 notti di 7. Non è un AHI clinico.'],
       ['Limitazione di flusso media', '0,2', 'su 2 notti di 7'],
-      ['Uso medio', '3 h 30 min', 'su 7 notti di 7'],
+      ['Uso medio', '3 h 30', 'su 7 notti di 7'],
       ['Glasgow medio', '-', 'su 0 notti di 7. Indice sperimentale.'],
       ['Notti in archivio', '9', 'escluse quelle tolte']];
     assert.deepEqual(await latest(page), expected);
@@ -222,7 +223,7 @@ test('il riquadro riassume le ultime 7 notti in archivio, qualunque siano i filt
     assert.ok(await page.locator('#latest').evaluate(box => [box, ...box.querySelectorAll('*')].every(e => e.getBoundingClientRect().right <= 390)));
   });
   await withCatalog(nights.slice(0, 2), async page => {
-    assert.equal((await latest(page))[0], 'Ultime 2 notti in archivio, dal 2026-12-19 al 2026-12-20');
+    assert.equal((await latest(page))[0], 'Ultime 2 notti in archivio, dal 19 dicembre 2026 al 20 dicembre 2026');
   });
   await withCatalog([], async page => assert.equal(await page.locator('#latest').isVisible(), false));
 });
@@ -286,8 +287,8 @@ for (const name of Object.keys(BACKENDS)) test(`${name}: gli episodi arrivano a 
     await settle(page);
     // Uno alla scelta, uno ogni 250 ms e uno alla fine: mai uno per notte.
     assert.ok(await draws(page) - start <= 2 + (Date.now() - time) / 250, 'disegni ' + (await draws(page) - start));
-    assert.equal(await press(page, 'Home'), `${keyOf(89)} · ${EPISODES}1 episodi`);
-    assert.equal(await press(page, 'End'), `${keyOf(0)} · ${EPISODES}1 episodi`);
+    assert.equal(await press(page, 'Home'), `${dateLong(keyOf(89))} · ${EPISODES}1 episodi`);
+    assert.equal(await press(page, 'End'), `${dateLong(keyOf(0))} · ${EPISODES}1 episodi`);
 
     // Con 90 risultati già pronti basta un disegno.
     await pick(page, 'flowLim', false);
@@ -299,9 +300,9 @@ for (const name of Object.keys(BACKENDS)) test(`${name}: gli episodi arrivano a 
 
     // Cambiando soglia il valore di prima sparisce subito.
     await press(page, 'End');
-    assert.equal(await threshold(page, '0.3'), `${keyOf(0)} · ${EPISODES}in calcolo`);
+    assert.equal(await threshold(page, '0.3'), `${dateLong(keyOf(0))} · ${EPISODES}in calcolo`);
     await counted(page);
-    assert.equal(await readout(page), `${keyOf(0)} · ${EPISODES}0 episodi`);
+    assert.equal(await readout(page), `${dateLong(keyOf(0))} · ${EPISODES}0 episodi`);
 
     // Cambi ravvicinati: i calcoli superati si fermano e alla fine non ne resta nessuno.
     for (const value of ['0.11', '0.12', '0.13']) await threshold(page, value);
@@ -322,7 +323,7 @@ for (const name of Object.keys(BACKENDS)) test(`${name}: gli episodi arrivano a 
     await page.locator('#chart').evaluate(chart => chart.scrollIntoView({block: 'center'}));
     await settle(page);
     assert.equal(await draws(page) - start, 1);
-    assert.equal(await readout(page), `${keyOf(0)} · ${EPISODES}1 episodi`);
+    assert.equal(await readout(page), `${dateLong(keyOf(0))} · ${EPISODES}1 episodi`);
   });
 });
 
@@ -349,13 +350,13 @@ test('un import azzera i risultati, anche a calcolo in corso', async () => {
       await pick(page, 'flowLim');
       await counted(page);
       await reimport(420);
-      assert.equal(await press(page, 'End'), `${keyOf(0)} · ${EPISODES}3 episodi`);
+      assert.equal(await press(page, 'End'), `${dateLong(keyOf(0))} · ${EPISODES}3 episodi`);
       await page.evaluate(() => { document.getElementById('status').textContent = ''; });
       await threshold(page, '0.12');
       assert.notEqual(await page.locator('#episodes').textContent(), '');
       await reimport(660);
-      assert.equal(await press(page, 'End'), `${keyOf(0)} · ${EPISODES}4 episodi`);
-      assert.equal(await press(page, 'Home'), `${keyOf(89)} · ${EPISODES}1 episodi`);
+      assert.equal(await press(page, 'End'), `${dateLong(keyOf(0))} · ${EPISODES}4 episodi`);
+      assert.equal(await press(page, 'Home'), `${dateLong(keyOf(89))} · ${EPISODES}1 episodi`);
     });
   } finally { fs.rmSync(card, {recursive: true, force: true}); }
 });
@@ -374,9 +375,9 @@ test('una notte con originale illeggibile è nominata, le altre hanno il valore'
     await threshold(page, '0.1');
     await pick(page, 'usage', false);
     await pick(page, 'flowLim');
-    await page.waitForFunction(key => document.getElementById('episodes').textContent === `Episodi non calcolati, originale non letto, per 1 notti: ${key}.`, keyOf(0));
-    assert.equal(await press(page, 'End'), `${keyOf(0)} · ${EPISODES}non disponibile`);
-    assert.equal(await press(page, 'ArrowLeft'), `${keyOf(1)} · ${EPISODES}1 episodi`);
+    await page.waitForFunction(key => document.getElementById('episodes').textContent === `Episodi non calcolati, originale non letto, per 1 notti: ${key}.`, dateLong(keyOf(0)));
+    assert.equal(await press(page, 'End'), `${dateLong(keyOf(0))} · ${EPISODES}non disponibile`);
+    assert.equal(await press(page, 'ArrowLeft'), `${dateLong(keyOf(1))} · ${EPISODES}1 episodi`);
   });
 });
 
@@ -412,16 +413,16 @@ test('il testo segue le frecce e lo scorrimento anche a mouse fermo', async () =
   await withCatalog(YEARS, async page => {
     const box = await page.locator('#chart canvas').boundingBox();
     await page.mouse.click(box.x + box.width - 3, box.y + 100);
-    assert.ok((await readout(page)).startsWith(keyOf(0)));
+    assert.ok((await readout(page)).startsWith(dateLong(keyOf(0))));
     for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowLeft');
-    assert.ok((await readout(page)).startsWith(keyOf(3)));
+    assert.ok((await readout(page)).startsWith(dateLong(keyOf(3))));
     // Alt con una freccia è del browser.
     assert.equal(await page.locator('#chart').evaluate(e => e.dispatchEvent(new KeyboardEvent('keydown', {key: 'ArrowLeft', altKey: true, cancelable: true}))), true);
     await page.mouse.move(box.x + 100, box.y + 100);
-    assert.ok(!(await readout(page)).startsWith(keyOf(3)));
+    assert.ok(!(await readout(page)).startsWith(dateLong(keyOf(3))));
     await page.evaluate(() => { document.getElementById('chart').scrollLeft -= 1000; });
     await settle(page);
-    assert.ok((await readout(page)).startsWith(keyOf(3)));
+    assert.ok((await readout(page)).startsWith(dateLong(keyOf(3))));
   });
 });
 
@@ -445,7 +446,7 @@ test('escludi zeri: vale l\'ultima scelta, anche se le risposte arrivano in diso
     await answer(held[0], 12);
     await page.waitForTimeout(200);
     assert.match(await page.locator('#ranges').textContent(), /a 10 bpm/);
-    assert.ok((await press(page, 'Home')).startsWith(keyOf(89)));
+    assert.ok((await press(page, 'Home')).startsWith(dateLong(keyOf(89))));
     // Se la lettura non riesce la casella torna com'era.
     // Anche con due scelte ravvicinate, torna all'ultima applicata.
     await page.locator('#exclude-zeros').evaluate(e => e.click());
@@ -464,7 +465,7 @@ test('soglie separate per russamento e flusso, con i minuti', async () => {
     await pick(page, 'usage', false);
     for (const metric of ['snore', 'snoreMinutes', 'flowLim', 'flowLimMinutes']) await pick(page, metric);
     await counted(page);
-    const values = flow => `${keyOf(0)} · Episodi di russamento: 0 episodi · Russamento sopra soglia: 0 min · ${EPISODES}${flow[0]} episodi · Limitazione di flusso sopra soglia: ${flow[1]} min`;
+    const values = flow => `${dateLong(keyOf(0))} · Episodi di russamento: 0 episodi · Russamento sopra soglia: 0 min · ${EPISODES}${flow[0]} episodi · Limitazione di flusso sopra soglia: ${flow[1]} min`;
     // Un episodio di 20 s: un terzo di minuto. La soglia del russamento non lo tocca.
     assert.equal(await press(page, 'End'), values(['1', '0,33']));
     await threshold(page, '0.3');
@@ -485,12 +486,12 @@ test('un errore del server si dice e i filtri fanno ripartire il calcolo', async
     broken = route => route.fulfill({status: 500, body: ''});
     await page.locator('#hide-short').check();
     await page.locator('#hide-short').uncheck();
-    await stopped(`Episodi non calcolati, originale non letto, per 90 notti: ${[0, 1, 2, 3, 4].map(keyOf).join(', ')} e altre.`);
+    await stopped(`Episodi non calcolati, originale non letto, per 90 notti: ${[0, 1, 2, 3, 4].map(i => dateLong(keyOf(i))).join(', ')} e altre.`);
     broken = null;
-    await page.locator('#smoothing').selectOption('3');
-    await page.locator('#smoothing').selectOption('1');
+    await page.locator('#smoothing').getByRole('button', {name: '3 giorni'}).click();
+    await page.locator('#smoothing').getByRole('button', {name: 'Nessuna'}).click();
     await counted(page);
-    assert.equal(await press(page, 'End'), `${keyOf(0)} · ${EPISODES}1 episodi`);
+    assert.equal(await press(page, 'End'), `${dateLong(keyOf(0))} · ${EPISODES}1 episodi`);
   });
 });
 
@@ -508,7 +509,7 @@ test('una notte fallita si ritenta anche cambiando metrica a calcolo in corso', 
     await page.waitForFunction(() => /originale non letto/.test(document.getElementById('episodes').textContent));
     await pick(page, 'apnea');
     hold = false;
-    await page.waitForFunction(text => document.getElementById('episodes').textContent === text, `Episodi non calcolati, originale non letto, per 1 notti: ${keyOf(0)}.`, {timeout: 10000});
+    await page.waitForFunction(text => document.getElementById('episodes').textContent === text, `Episodi non calcolati, originale non letto, per 1 notti: ${dateLong(keyOf(0))}.`, {timeout: 10000});
     await settle(page);
     assert.equal(page.workers().length, 0);
   });
@@ -528,7 +529,7 @@ test('un import non riuscito fa ripartire il calcolo fermato', async () => {
       await page.waitForFunction(() => /Philips/.test(document.getElementById('status').textContent));
       hold = false;
       await counted(page);
-      assert.equal(await press(page, 'End'), `${keyOf(0)} · ${EPISODES}1 episodi`);
+      assert.equal(await press(page, 'End'), `${dateLong(keyOf(0))} · ${EPISODES}1 episodi`);
     });
   } finally { fs.rmSync(card, {recursive: true, force: true}); }
 });
@@ -546,7 +547,7 @@ const holdGlasgow = () => {
 };
 const analyzed = page => page.waitForFunction(() => document.getElementById('glasgow-status').textContent === '');
 const chosen = page => page.locator('#metrics input:checked').evaluateAll(list => list.map(i => i.value));
-const gi = file => expected(file).overall.toLocaleString('it-IT', {maximumFractionDigits: 2});
+const gi = file => expected(file).overall.toLocaleString('it-IT', {useGrouping: 'always', maximumFractionDigits: 2});
 const day = (page, key) => press(page, key).then(t => t.split(' · '));
 
 for (const name of Object.keys(BACKENDS)) test(`${name}: Glasgow è nel grafico dalla prima apertura e alla riapertura non rilegge il flusso`, async () => {
@@ -592,8 +593,10 @@ test('finché Glasgow si calcola lo dice, poi compare senza disegnare a vista ch
       await settle(page);
       assert.equal(await draws(page), before_);
       const mean = (expected(brp(19)).overall + expected(brp(20, 2)).overall) / 2;
-      assert.deepEqual((await latest(page))[4], ['Glasgow medio', mean.toLocaleString('it-IT', {maximumFractionDigits: 2}), 'su 2 notti di 2. Indice sperimentale.']);
+      assert.deepEqual((await latest(page))[4], ['Glasgow medio', mean.toLocaleString('it-IT', {useGrouping: 'always', maximumFractionDigits: 2}), 'su 2 notti di 2. Indice sperimentale.']);
       await page.locator('#trend > summary').click();
+      // Le barre si disegnano quando si vedono.
+      await page.locator('#chart').scrollIntoViewIfNeeded();
       await settle(page);
       assert.equal(await draws(page), before_ + 1);
       assert.equal((await day(page, 'End'))[2], `Glasgow: ${gi(brp(20, 2))} su 9`);
@@ -618,10 +621,10 @@ test('con una scheda Philips la voce Glasgow non c\'è', async () => {
     assert.equal(await page.locator('#glasgow-status').textContent(), '');
     assert.equal(page.workers().length, 0);
     const [title, events, flow, usage, glasgow] = await latest(page);
-    assert.equal(title, 'Ultima notte in archivio, 2024-01-01');
+    assert.equal(title, 'Ultima notte in archivio, 1 gennaio 2024');
     assert.match(events[2], /^su 1 notte di 1\./);
     assert.deepEqual(flow.slice(1), ['-', 'su 0 notti di 1']);
-    assert.equal(usage[1], '0 h 02 min');
+    assert.equal(usage[1], '0 h 02');
     assert.deepEqual(glasgow.slice(1), ['-', 'su 0 notti di 1. Indice sperimentale.']);
   }, philipsCard());
 });
@@ -638,7 +641,7 @@ test('un originale del flusso perso si dice nella pagina e nella notte', async (
     fs.rmSync(path.join(env.server.dir, 'sources', createHash('sha256').update(brp(20).data).digest('hex')));
     await openApp(page, env.origin);
     await page.waitForFunction(() => /non calcolato/.test(document.getElementById('glasgow-status').textContent));
-    assert.equal(await page.locator('#glasgow-status').textContent(), 'Glasgow non calcolato per 1 notti, originale non letto: 2026-12-20.');
+    assert.equal(await page.locator('#glasgow-status').textContent(), 'Glasgow non calcolato per 1 notti, originale non letto: 20 dicembre 2026.');
     assert.deepEqual((await latest(page))[4], ['Glasgow medio', '-', 'su 0 notti di 1. Indice sperimentale.']);
     assert.equal((await day(page, 'End'))[2], 'Glasgow: non disponibile');
     await page.locator('#open-night').click();

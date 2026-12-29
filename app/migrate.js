@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Riquadro della migrazione dalla v1: cartella sincronizzata o file di backup, anteprima, conferma. Solo su un archivio vuoto (ADR 0008).
 import {button} from './keys.js';
+import {number,dateLong,datePrep} from './format.js';
 
 const $=id=>document.getElementById(id);
 // Un archivio di prova per volta, in una sola scheda. Contiene dati sanitari: se è rimasto, si toglie.
@@ -10,18 +11,18 @@ const PHASES={records:'Lettura dei dati della v1',blobs:'Controllo dei file',imp
 
 function lines(report){
  const {unverified,nights,originals,notes,attachments,polar,sensors,excluded,sleep,unconverted,differences,compared}=report;
- const value=v=>v===null?'assente':v.toLocaleString('it-IT',{maximumFractionDigits:3});
+ const value=v=>v===null?'assente':number(v,3);
  return [
   ...(unverified?[['Questo backup del browser non ha un\'impronta: si controllano gli originali della scheda, non note e registrazioni. Verifica che non manchi niente.','warning']]:[]),
-  [nights.length?`Notti: ${nights.length}, dal ${nights[0]} al ${nights.at(-1)}.`:'Notti: nessuna.'],
-  [`File originali della scheda: ${originals}.`],
-  [`Note: ${notes}, con ${attachments} allegati.`],
-  [`Registrazioni Polar: ${polar}. Canali di altri sensori: ${sensors}.`],
-  [excluded.length?`Notti cancellate nella v1, che restano escluse: ${excluded.join(', ')}.`:'Nessuna notte cancellata nella v1.'],
-  ...(sleep?[[`Risultati della stima del sonno: ${sleep}, conservati nell'archivio e non mostrati.`]]:[]),
+  [nights.length?`Notti: ${number(nights.length)}, ${datePrep('dal',nights[0])} ${datePrep('al',nights.at(-1))}.`:'Notti: nessuna.'],
+  [`File originali della scheda: ${number(originals)}.`],
+  [`Note: ${number(notes)}, con ${number(attachments)} allegati.`],
+  [`Registrazioni Polar: ${number(polar)}. Canali di altri sensori: ${number(sensors)}.`],
+  [excluded.length?`Notti cancellate nella v1, che restano escluse: ${excluded.map(dateLong).join(', ')}.`:'Nessuna notte cancellata nella v1.'],
+  ...(sleep?[[`Risultati della stima del sonno: ${number(sleep)}, conservati nell'archivio e non mostrati.`]]:[]),
   ...unconverted.map(u=>[`Non convertito, resta conservato nell'archivio: ${u.what}. ${u.message}`,'warning']),
-  [compared?`Notti confrontate con Glasgow e medie salvate dalla v1: ${compared}.`:'La v1 non aveva Glasgow o medie salvate: nessun confronto.'],
-  ...differences.map(d=>[d.v1===null?`La notte del ${d.night}, presente nella v1, non c'è.`:`Diverso dalla v1, notte del ${d.night}: ${d.what} era ${value(d.v1)}, ora ${value(d.now)}.`,'warning']),
+  [compared?`Notti confrontate con Glasgow e medie salvate dalla v1: ${number(compared)}.`:'La v1 non aveva Glasgow o medie salvate: nessun confronto.'],
+  ...differences.map(d=>[d.v1===null?`La notte ${datePrep('del',d.night)}, presente nella v1, non c'è.`:`Diverso dalla v1, notte ${datePrep('del',d.night)}: ${d.what} era ${value(d.v1)}, ora ${value(d.now)}.`,'warning']),
  ];
 }
 
@@ -47,7 +48,7 @@ export async function createMigratePanel({archive,busy,done,failed}){
  const call=(message,input)=>new Promise((resolve,reject)=>{
   worker.onerror=e=>reject(Error(e.message||'Operazione non avviata.'));
   worker.onmessage=({data:{progress,result,error}})=>{
-   if(progress)say(`${PHASES[progress.phase]}${progress.total?`: ${progress.done+1} di ${progress.total}`:''}. Tieni aperta la pagina.`);
+   if(progress)say(`${PHASES[progress.phase]}${progress.total?`: ${number(progress.done+1)} di ${number(progress.total)}`:''}. Tieni aperta la pagina.`);
    else if(result)resolve(result);else reject(Object.assign(Error(error.message),error));
   };
   worker.postMessage(message);
@@ -73,7 +74,7 @@ export async function createMigratePanel({archive,busy,done,failed}){
    source=null;
    const report=await pending;
    say('Controlla l\'anteprima. Non è ancora cambiato niente; i file della v1 vengono solo letti.');
-   $('migrate-report').replaceChildren(...lines(report).map(([text,kind])=>{const li=document.createElement('li');li.textContent=text;li.className=kind??'';return li;}));
+   $('migrate-report').replaceChildren(...lines(report).map(([text,kind])=>{const li=document.createElement('li');li.textContent=text;li.className=kind==='warning'?'warning ap-avviso':kind??'';return li;}));
    actions(button('Conferma la migrazione',confirm),button('Annulla',cancel));
   }catch(e){stop(e.message);}
  }

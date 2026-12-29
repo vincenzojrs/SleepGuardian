@@ -6,21 +6,23 @@
   <title>Sleep Guardian</title>
   <link rel="stylesheet" href="style.css">
 </head>
-<body>
-  <header>
+<body class="ap">
+  <header class="ap-testata">
     <div>
-      <h1>Sleep Guardian</h1>
-      <nav aria-label="Viste">
-        <a href="#recap">Recap</a>
-        <a href="#notti">Notti</a>
-        <a href="#note">Note</a>
-        <a href="#impostazioni">Impostazioni</a>
+      <h1 class="ap-nome">Sleep Guardian</h1>
+      <nav class="ap-voci" aria-label="Viste">
+        <a class="ap-voce" href="#recap">Recap</a>
+        <a class="ap-voce" href="#notti">Notti</a>
+        <a class="ap-voce" href="#note">Note</a>
+        <a class="ap-voce" href="#impostazioni">Impostazioni</a>
       </nav>
-      <button id="add" type="button" popovertarget="add-menu" disabled>Aggiungi altri dati</button>
-      <button id="import" class="primary" type="button" data-file="folder" disabled><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 3v8m-3.5-3L9 11.5 12.5 8M3.5 15h11"/></svg>Importa dati PAP</button>
+      <div class="ap-comandi">
+      <button class="ap-btn" id="add" type="button" popovertarget="add-menu" disabled>Aggiungi altri dati</button>
+      <button id="import" class="ap-btn ap-btn--principale" type="button" data-file="folder" disabled><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 3v8m-3.5-3L9 11.5 12.5 8M3.5 15h11"/></svg>Importa dati PAP</button>
+      </div>
     </div>
   </header>
-  <div id="add-menu" popover>
+  <div id="add-menu" class="ap-menu" popover>
     <button type="button" data-file="polar-files" popovertarget="add-menu" popovertargetaction="hide">Registrazione Polar (ZIP o file)</button>
     <button type="button" data-file="polar-folder" popovertarget="add-menu" popovertargetaction="hide">Registrazione Polar: cartella</button>
     <button type="button" data-file="sensor-files" popovertarget="add-menu" popovertargetaction="hide">Dati di un sensore (CSV, ZIP o file)</button>
@@ -31,186 +33,179 @@
   <input id="polar-folder" type="file" webkitdirectory multiple disabled hidden>
   <input id="sensor-files" type="file" multiple disabled hidden>
   <input id="sensor-folder" type="file" webkitdirectory multiple disabled hidden>
-  <main>
+  <main class="ap-pagina">
   <p id="status" role="status"></p>
-  <ul id="errors"></ul>
-  <fieldset id="sensor-preview" hidden>
-    <legend>Collegare i dati di un sensore</legend>
+  <ul id="errors" class="ap-avviso"></ul>
+  <fieldset class="ap-scheda" id="sensor-preview" hidden>
+    <legend class="ap-sezione">Collegare i dati di un sensore</legend>
     <p id="sensor-times"></p>
-    <ul id="sensor-warnings" class="warning"></ul>
+    <ul id="sensor-warnings" class="warning ap-avviso"></ul>
     <div class="filters">
-      <label id="sensor-zone-field">Fuso dell'orologio del ventilatore <input id="sensor-zone"></label>
-      <label id="sensor-start-field">Inizio sull'orologio del ventilatore <input id="sensor-start" type="datetime-local" step="1"></label>
-      <label id="sensor-rate-field">Campioni al secondo (vuoto: solo punti) <input id="sensor-rate" type="number" min="0" step="any"></label>
-      <label id="sensor-time-field">Colonna del tempo <select id="sensor-time"></select></label>
-      <label id="sensor-unit-field">Il tempo è <select id="sensor-time-unit">
+      <label class="ap-campo" id="sensor-zone-field">Fuso dell'orologio del ventilatore <input id="sensor-zone"></label>
+      <label class="ap-campo" id="sensor-start-field">Inizio sull'orologio del ventilatore <input id="sensor-start" type="datetime-local" step="1"></label>
+      <label class="ap-campo" id="sensor-rate-field">Campioni al secondo (vuoto: solo punti) <input id="sensor-rate" type="number" min="0" step="any"></label>
+      <label class="ap-campo" id="sensor-time-field">Colonna del tempo <select id="sensor-time"></select></label>
+      <label class="ap-campo" id="sensor-unit-field">Il tempo è <select id="sensor-time-unit">
         <option value="ns">Unix in nanosecondi</option><option value="ms">Unix in millisecondi</option><option value="s">Unix in secondi</option>
         <option value="rel-ms">millisecondi dall'inizio</option><option value="rel-s">secondi dall'inizio</option>
       </select></label>
     </div>
-    <table id="sensor-channels">
+    <table class="ap-tabella" id="sensor-channels">
       <thead><tr><th>Canale</th><th>Nome</th><th>Unità</th><th>Contenuto</th></tr></thead>
       <tbody></tbody>
     </table>
     <div class="filters">
-      <label id="sensor-clock-field" hidden>Al cambio d'ora l'orologio del ventilatore <select id="sensor-clock">
+      <label class="ap-campo" id="sensor-clock-field" hidden>Al cambio d'ora l'orologio del ventilatore <select id="sensor-clock">
         <option value="">scegli</option><option value="before">è rimasto sull'ora di prima</option><option value="after">era già sull'ora nuova</option><option value="follow">è cambiato durante la notte</option>
       </select></label>
-      <label>Scarto da sommare in secondi (positivo: verso destra) <input id="sensor-offset" type="number" step="any" value="0"></label>
-      <label>Notte <select id="sensor-night"></select></label>
-      <button id="sensor-confirm" type="button">Collega</button>
-      <button id="sensor-cancel" type="button">Annulla</button>
+      <label class="ap-campo">Scarto da sommare in secondi (positivo: verso destra) <input id="sensor-offset" type="number" step="any" value="0"></label>
+      <label class="ap-campo">Notte <select id="sensor-night"></select></label>
+      <button class="ap-btn ap-btn--contesto" id="sensor-confirm" type="button">Collega</button>
+      <button class="ap-btn" id="sensor-cancel" type="button">Annulla</button>
     </div>
   </fieldset>
-  <fieldset id="polar-preview" hidden>
-    <legend>Collegare la registrazione Polar</legend>
+  <fieldset class="ap-scheda" id="polar-preview" hidden>
+    <legend class="ap-sezione">Collegare la registrazione Polar</legend>
     <p id="polar-times"></p>
     <div class="filters">
-      <label>Fuso dell'orologio del ventilatore <input id="polar-zone"></label>
-      <label id="polar-clock-field" hidden>Al cambio d'ora l'orologio del ventilatore <select id="polar-clock">
+      <label class="ap-campo">Fuso dell'orologio del ventilatore <input id="polar-zone"></label>
+      <label class="ap-campo" id="polar-clock-field" hidden>Al cambio d'ora l'orologio del ventilatore <select id="polar-clock">
         <option value="">scegli</option><option value="before">è rimasto sull'ora di prima</option><option value="after">era già sull'ora nuova</option><option value="follow">è cambiato durante la notte</option>
       </select></label>
-      <label>Scarto da sommare in secondi (positivo: verso destra) <input id="polar-offset" type="number" step="any" value="0"></label>
-      <label>Notte <select id="polar-night"></select></label>
-      <button id="polar-confirm" type="button">Collega</button>
-      <button id="polar-cancel" type="button">Annulla</button>
+      <label class="ap-campo">Scarto da sommare in secondi (positivo: verso destra) <input id="polar-offset" type="number" step="any" value="0"></label>
+      <label class="ap-campo">Notte <select id="polar-night"></select></label>
+      <button class="ap-btn ap-btn--contesto" id="polar-confirm" type="button">Collega</button>
+      <button class="ap-btn" id="polar-cancel" type="button">Annulla</button>
     </div>
   </fieldset>
-  <section id="welcome" aria-labelledby="welcome-title" hidden>
-    <h2 id="welcome-title">Comincia dai dati del ventilatore</h2>
+  <section class="ap-scheda" id="welcome" aria-labelledby="welcome-title" hidden>
+    <h2 id="welcome-title" class="ap-titolo">Comincia dai dati del ventilatore</h2>
     <p>Inserisci la scheda SD ResMed o Philips e scegli la sua cartella. Ogni notte nasce da qui, e i file originali restano come sono.</p>
-    <button id="welcome-import" class="primary" type="button" data-file="folder" disabled><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 3v8m-3.5-3L9 11.5 12.5 8M3.5 15h11"/></svg>Importa dati PAP</button>
+    <button id="welcome-import" class="ap-btn ap-btn--principale" type="button" data-file="folder" disabled><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 3v8m-3.5-3L9 11.5 12.5 8M3.5 15h11"/></svg>Importa dati PAP</button>
     <p class="later">Dopo la prima notte potrai aggiungere la fascia Polar e altri sensori, anche settimane più tardi.</p>
   </section>
   <p id="all-excluded" hidden>Tutte le notti sono escluse: puoi ripristinarle da Impostazioni.</p>
   <section id="view-recap" class="view" aria-label="Recap">
-  <div id="backup-reminder" class="warning" hidden><p role="status"></p><button type="button">Fai il backup ora</button></div>
+  <div id="backup-reminder" class="warning ap-avviso" hidden><p role="status"></p><button class="ap-btn" type="button">Fai il backup ora</button></div>
   <section id="latest" aria-labelledby="latest-title" hidden>
-    <h2 id="latest-title"></h2>
+    <h2 id="latest-title" class="ap-sezione"></h2>
     <dl></dl>
   </section>
-  <details id="trend" open hidden>
-    <summary>Andamento</summary>
+  <details class="ap-scheda" id="trend" open hidden>
+    <summary class="ap-sezione">Andamento</summary>
     <fieldset id="metrics"></fieldset>
     <div class="filters">
-      <label>Dal <input id="from" type="date"></label>
-      <label>Al <input id="to" type="date"></label>
-      <label><input id="hide-short" type="checkbox"> Nascondi le notti sotto 4 ore</label>
-      <label>Media mobile
-        <select id="smoothing">
-          <option value="1">Nessuna</option>
-          <option value="3">3 giorni</option>
-          <option value="7">7 giorni</option>
-          <option value="14">14 giorni</option>
-        </select>
-      </label>
-      <label>Soglia di russamento <input id="snore-threshold" type="number" value="0" min="0" step="0.01"></label>
-      <label>Soglia di limitazione di flusso <input id="flow-threshold" type="number" value="0" min="0" step="0.01"></label>
-      <label><input id="exclude-zeros" type="checkbox"> Escludi gli zeri da frequenza respiratoria, volume e ventilazione</label>
+      <label class="ap-campo">Dal <input id="from" type="date"></label>
+      <label class="ap-campo">Al <input id="to" type="date"></label>
+      <label class="ap-casella"><input id="hide-short" type="checkbox"> Nascondi le notti sotto 4 ore</label>
+      <div class="choice">Media mobile <span id="smoothing"></span></div>
+      <label class="ap-campo">Soglia di russamento <input id="snore-threshold" type="number" value="0" min="0" step="0.01"></label>
+      <label class="ap-campo">Soglia di limitazione di flusso <input id="flow-threshold" type="number" value="0" min="0" step="0.01"></label>
+      <label class="ap-casella"><input id="exclude-zeros" type="checkbox"> Escludi gli zeri da frequenza respiratoria, volume e ventilazione</label>
     </div>
     <p id="empty"></p>
     <div id="chart" tabindex="0" role="group" aria-label="Barre per notte. Frecce, Inizio e Fine per scegliere la notte."></div>
     <p id="readout" aria-live="polite"></p>
-    <button id="open-night" type="button" disabled>Apri la notte</button>
+    <button class="ap-btn ap-btn--contesto" id="open-night" type="button" disabled>Apri la notte</button>
     <ul id="ranges"></ul>
     <p id="episodes" role="status"></p>
     <p id="glasgow-status" role="status"></p>
   </details>
   </section>
   <section id="view-notti" class="view" aria-label="Notti" hidden>
-  <details id="nights-list" open>
-    <summary>Notti</summary>
-    <table id="nights" hidden>
+  <details class="ap-scheda" id="nights-list" open>
+    <summary class="ap-sezione">Notti</summary>
+    <table class="ap-tabella" id="nights" hidden>
       <thead></thead>
       <tbody></tbody>
     </table>
   </details>
   <section id="night" aria-labelledby="night-title" hidden>
     <div class="bar">
-      <button id="night-close" type="button">Torna all'andamento</button>
-      <button id="night-previous" type="button">Notte precedente</button>
-      <button id="night-next" type="button">Notte successiva</button>
-      <button id="night-exclude" type="button">Escludi la notte</button>
+      <button class="ap-btn" id="night-close" type="button">Torna all'andamento</button>
+      <button id="night-previous" class="ap-btn ap-btn--icona" type="button" aria-label="Notte precedente"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 4 6 9l5 5"/></svg></button>
+      <button id="night-next" class="ap-btn ap-btn--icona" type="button" aria-label="Notte successiva"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4l5 5-5 5"/></svg></button>
+      <button class="ap-btn" id="night-exclude" type="button">Escludi la notte</button>
     </div>
-    <h2 id="night-title" tabindex="-1"></h2>
+    <h2 id="night-title" class="ap-titolo" tabindex="-1"></h2>
     <p id="night-summary"></p>
     <p id="night-status" role="status"></p>
-    <ul id="night-problems"></ul>
-    <details id="night-stats" hidden>
-      <summary>Statistiche della notte intera</summary>
-      <label><input id="stats-zeros" type="checkbox"> Escludi gli zeri da frequenza respiratoria, volume e ventilazione</label>
-      <table id="stats">
+    <ul id="night-problems" class="ap-avviso"></ul>
+    <details class="ap-scheda" id="night-stats" hidden>
+      <summary class="ap-sezione">Statistiche della notte intera</summary>
+      <label class="ap-casella"><input id="stats-zeros" type="checkbox"> Escludi gli zeri da frequenza respiratoria, volume e ventilazione</label>
+      <table class="ap-tabella" id="stats">
         <thead><tr><th>Segnale</th><th>Unità</th><th>Minimo</th><th>Mediana</th><th>95%</th><th>99,5%</th><th>Media</th></tr></thead>
         <tbody></tbody>
       </table>
     </details>
-    <details id="night-glasgow" open hidden>
-      <summary>Glasgow</summary>
+    <details class="ap-scheda" id="night-glasgow" open hidden>
+      <summary class="ap-sezione">Glasgow</summary>
       <p id="glasgow-note" role="status"></p>
       <p id="glasgow-breaths-note" role="status"></p>
       <div class="wide">
-        <table id="glasgow-breaths" hidden>
+        <table class="ap-tabella" id="glasgow-breaths" hidden>
           <thead><tr><th>Per respiro (0-9)</th><th>Minimo</th><th>Mediana</th><th>95%</th><th>99,5%</th><th>Media</th></tr></thead>
           <tbody></tbody>
         </table>
       </div>
       <details id="glasgow-parts">
-        <summary>Le nove componenti</summary>
-        <table id="glasgow">
+        <summary class="ap-sezione">Le nove componenti</summary>
+        <table class="ap-tabella" id="glasgow">
           <thead><tr><th>Componente</th><th>Frazione dei respiri</th></tr></thead>
           <tbody></tbody>
         </table>
       </details>
       <p>Indice sperimentale sulla forma del flusso: non è una diagnosi.</p>
     </details>
-    <fieldset id="align" hidden>
-      <legend id="align-legend">Correggere l'orario</legend>
+    <fieldset class="ap-scheda" id="align" hidden>
+      <legend class="ap-sezione" id="align-legend">Correggere l'orario</legend>
       <p id="align-times" role="status"></p>
       <div class="filters">
-        <label>Scarto da sommare in secondi (positivo: verso destra) <input id="align-offset" type="number" step="any"></label>
-        <label>Notte <select id="align-night"></select></label>
-        <button id="align-confirm" type="button">Conferma lo scarto</button>
-        <button id="align-cancel" type="button">Annulla</button>
+        <label class="ap-campo">Scarto da sommare in secondi (positivo: verso destra) <input id="align-offset" type="number" step="any"></label>
+        <label class="ap-campo">Notte <select id="align-night"></select></label>
+        <button class="ap-btn ap-btn--contesto" id="align-confirm" type="button">Conferma lo scarto</button>
+        <button class="ap-btn" id="align-cancel" type="button">Annulla</button>
       </div>
     </fieldset>
-    <details id="night-polar" open hidden>
-      <summary>Fascia Polar</summary>
+    <details class="ap-scheda" id="night-polar" open hidden>
+      <summary class="ap-sezione">Fascia Polar</summary>
       <ul id="polar-list"></ul>
       <p>Le medie valgono per l'intera registrazione: la FC senza i campioni senza contatto, l'RMSSD dalle sole finestre utilizzabili. Gli intervalli NN non sono verificati.</p>
     </details>
-    <details id="night-sensors" open hidden>
-      <summary>Sensori</summary>
+    <details class="ap-scheda" id="night-sensors" open hidden>
+      <summary class="ap-sezione">Sensori</summary>
       <ul id="sensor-list"></ul>
       <p>Le medie valgono per l'intera registrazione, senza i campioni che raggiungono i limiti dichiarati.</p>
     </details>
-    <details id="night-settings">
-      <summary>Impostazioni dell'apparecchio</summary>
+    <details class="ap-scheda" id="night-settings">
+      <summary class="ap-sezione">Impostazioni dell'apparecchio</summary>
       <p id="settings-note"></p>
-      <table id="settings"><tbody></tbody></table>
+      <table class="ap-tabella" id="settings"><tbody></tbody></table>
       <details id="raw-settings" hidden>
-        <summary>Tutti i campi</summary>
-        <table id="raw-table"><tbody></tbody></table>
+        <summary class="ap-sezione">Tutti i campi</summary>
+        <table class="ap-tabella" id="raw-table"><tbody></tbody></table>
       </details>
     </details>
-    <details id="night-notes" open hidden>
-      <summary>Note</summary>
-      <button id="note-add" type="button">Annota l'intervallo visibile</button>
+    <details class="ap-scheda" id="night-notes" open hidden>
+      <summary class="ap-sezione">Note</summary>
+      <button class="ap-btn ap-btn--contesto" id="note-add" type="button">Annota l'intervallo visibile</button>
       <p id="note-status" role="status"></p>
       <ul id="note-list"></ul>
     </details>
     <div id="night-body" hidden>
-      <details open>
-        <summary>Segnali</summary>
+      <details class="ap-scheda" open>
+        <summary class="ap-sezione">Segnali</summary>
         <fieldset id="signals"></fieldset>
       </details>
-      <details open>
-        <summary>Eventi</summary>
+      <details class="ap-scheda" open>
+        <summary class="ap-sezione">Eventi</summary>
         <p id="events-note"></p>
         <ul id="events"></ul>
       </details>
       <div class="bar">
-        <button id="earlier" type="button" aria-label="Indietro nel tempo">&larr;</button>
-        <label>Durata
+        <button id="earlier" class="ap-btn ap-btn--icona" type="button" aria-label="Indietro nel tempo"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 4 6 9l5 5"/></svg></button>
+        <label class="ap-campo">Durata
           <select id="span">
             <option value="all">Notte intera</option>
             <option value="3600">1 ora</option>
@@ -222,17 +217,17 @@
             <option value="custom" hidden disabled>A mano</option>
           </select>
         </label>
-        <button id="later" type="button" aria-label="Avanti nel tempo">&rarr;</button>
+        <button id="later" class="ap-btn ap-btn--icona" type="button" aria-label="Avanti nel tempo"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4l5 5-5 5"/></svg></button>
         <form id="goto">
-          <label>Vai all'ora <input id="goto-time" type="time" step="1" required></label>
-          <button type="submit">Vai</button>
+          <label class="ap-campo">Vai all'ora <input id="goto-time" type="time" step="1" required></label>
+          <button class="ap-btn" type="submit">Vai</button>
           <span id="goto-note" role="status"></span>
         </form>
-        <button id="undo-zoom" type="button">Annulla zoom</button>
+        <button class="ap-btn" id="undo-zoom" type="button">Annulla zoom</button>
         <span id="range"></span>
       </div>
       <p>Trascina su un grafico per ingrandire, con Maiusc per spostarti. Esc torna alla notte intera.</p>
-      <div id="plots"></div>
+      <div class="ap-scheda" id="plots"></div>
     </div>
   </section>
   </section>
@@ -240,30 +235,30 @@
     <p>Le note si leggono e si scrivono in ogni notte.</p>
   </section>
   <section id="view-impostazioni" class="view" aria-label="Impostazioni" hidden>
-  <fieldset id="sync" hidden>
-    <legend>Cartella sincronizzata</legend>
+  <fieldset class="ap-scheda" id="sync" hidden>
+    <legend class="ap-sezione">Cartella sincronizzata</legend>
     <p id="sync-status" role="status"></p>
     <ul id="sync-versions"></ul>
-    <ul id="sync-missing" class="warning"></ul>
+    <ul id="sync-missing" class="warning ap-avviso"></ul>
     <div id="sync-actions" class="filters"></div>
   </fieldset>
-  <fieldset id="migrate" hidden>
-    <legend>Dalla v1 (BreathPAPGuardian)</legend>
-    <label>Cartella sincronizzata della v1, dopo "Save and close" <input id="migrate-folder" type="file" webkitdirectory multiple></label>
-    <label>oppure un file di backup della v1 (ZIP o JSON) <input id="migrate-backup" type="file" accept=".zip,.json"></label>
+  <fieldset class="ap-scheda" id="migrate" hidden>
+    <legend class="ap-sezione">Dalla v1 (BreathPAPGuardian)</legend>
+    <label class="ap-campo">Cartella sincronizzata della v1, dopo "Save and close" <input id="migrate-folder" type="file" webkitdirectory multiple></label>
+    <label class="ap-campo">oppure un file di backup della v1 (ZIP o JSON) <input id="migrate-backup" type="file" accept=".zip,.json"></label>
     <p id="migrate-status" role="status"></p>
     <ul id="migrate-report"></ul>
     <div id="migrate-actions" class="filters"></div>
   </fieldset>
-  <fieldset id="backup" tabindex="-1">
-    <legend>Backup</legend>
+  <fieldset class="ap-scheda" id="backup" tabindex="-1">
+    <legend class="ap-sezione">Backup</legend>
     <p id="backup-status" role="status"></p>
     <ul id="backup-versions"></ul>
-    <ul id="backup-missing" class="warning"></ul>
+    <ul id="backup-missing" class="warning ap-avviso"></ul>
     <div id="backup-actions" class="filters"></div>
   </fieldset>
-  <fieldset id="excluded" hidden disabled>
-    <legend></legend>
+  <fieldset class="ap-scheda" id="excluded" hidden disabled>
+    <legend class="ap-sezione"></legend>
     <ul></ul>
   </fieldset>
   </section>
@@ -273,19 +268,19 @@
     <p id="where"></p>
   </footer>
   <dialog id="note-dialog" aria-labelledby="note-heading">
-    <h2 id="note-heading"></h2>
+    <h2 id="note-heading" class="ap-sezione"></h2>
     <form id="note-form">
     <fieldset id="note-fields">
-      <label>Titolo <input id="note-title"></label>
-      <label>Inizio <input id="note-start" type="datetime-local" step="0.001" required></label>
-      <label>Fine <input id="note-end" type="datetime-local" step="0.001" required></label>
-      <label>Testo <textarea id="note-text" rows="5"></textarea></label>
+      <label class="ap-campo">Titolo <input id="note-title"></label>
+      <label class="ap-campo">Inizio <input id="note-start" type="datetime-local" step="0.001" required></label>
+      <label class="ap-campo">Fine <input id="note-end" type="datetime-local" step="0.001" required></label>
+      <label class="ap-campo">Testo <textarea id="note-text" rows="5"></textarea></label>
       <ul id="note-attached"></ul>
-      <label>Aggiungi immagini, audio o video, fino a 200 MB ciascuno <input id="note-files" type="file" multiple accept="image/*,audio/*,video/*"></label>
-      <p id="note-error" role="alert"></p>
+      <label class="ap-campo">Aggiungi immagini, audio o video, fino a 200 MB ciascuno <input id="note-files" type="file" multiple accept="image/*,audio/*,video/*"></label>
+      <p id="note-error" class="ap-errore" role="alert"></p>
       <div class="bar">
-        <button id="note-save" type="submit">Salva</button>
-        <button id="note-cancel" type="button">Annulla</button>
+        <button class="ap-btn ap-btn--contesto" id="note-save" type="submit">Salva</button>
+        <button class="ap-btn" id="note-cancel" type="button">Annulla</button>
       </div>
     </fieldset>
     </form>
