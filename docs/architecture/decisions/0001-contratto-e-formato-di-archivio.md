@@ -3,7 +3,7 @@
 **Stato:** approvata
 **Sostituisce:** nessuna
 **Modificata da:** [0011](0011-senza-server-telefono-e-link.md), per cui il server UE è fuori dalla 2.0
-**Completata da:** [0005](0005-formato-pubblicato.md), [0006](0006-cartella-sincronizzata.md), [0007](0007-backup-e-ripristino.md), [0008](0008-migrazione-dalla-v1.md)
+**Completata da:** [0005](0005-formato-pubblicato.md), [0006](0006-cartella-sincronizzata.md), [0007](0007-backup-e-ripristino.md), [0008](0008-migrazione-dalla-v1.md), [0014](0014-eliminazione-definitiva.md)
 
 Chiavi, cifratura e minacce: [0002](0002-chiavi-e-modello-di-minaccia.md). Operazioni e invarianti dei dati: [specifica](../../superpowers/specs/2026-12-22-sleep-guardian-2.md).
 

@@ -111,7 +111,7 @@ Decisioni del 28 dicembre 2026:
 |---|---|---|---|
 | 38 | Esportare un PDF con selezione esplicita | 17, 18, 21, 47, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65 | Anteprima delle sole notti, finestre e serie scelte. Rispettare ordine e modalità Glasgow. Controllare anche titoli, indicatori disegnati e riepiloghi dell’intera notte con la prova di minimizzazione descritta nella specifica. |
 | 39 | Aprire un report HTML offline | 38 | Riutilizzare la selezione, mostrare zoom e cursore senza rete o accesso all'archivio. Una nota con markup viene resa come testo. Verificare le esclusioni anche nei dati incorporati. Il report usa lo stile di `docs/design/` (da SG-43). |
-| 41 | Verificare cancellazione e gestione incidenti | 37, 39 | Provare cancellazione, gestione di copia storica e risposta a un incidente su dati sintetici. |
+| 41 | Verificare cancellazione e gestione incidenti | 37, 39 | Eliminare per sempre una notte esclusa, con anteprima ([ADR 0014](../../architecture/decisions/0014-eliminazione-definitiva.md)). Provare cancellazione, gestione di copia storica e risposta a un incidente su dati sintetici. [Piano](2026-12-29-sg-41-cancellazione-definitiva.md). |
 
 ### M6 · Design e rilascio
 
