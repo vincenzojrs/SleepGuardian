@@ -7,11 +7,12 @@ import {createEventList} from './event-list.js';
 import {createStrip} from './strip.js';
 import {number,duration,clock,dateTitle,dateLong,datePrep,unitName,glasgowText,shiftText,sensorName,nightSummary,NAMES} from './format.js';
 import {createEventSymbol} from './symbols.js';
-import {iconSvg,createSelector} from './ui.js';
+import {iconSvg,createSelector,beside} from './ui.js';
 import {offsetText,clockText,milliseconds} from './alignment.js';
 import {settingRows,rawRows} from './settings.js';
 import {COMPONENTS} from '../engine/glasgow.js';
 import {removeEmpty} from '../engine/export.js';
+import {GROUPS,groupOf,groupNote} from './groups.js';
 
 const $=id=>document.getElementById(id);
 // Un grafico tra i segnali, ma calcolato dal flusso: non ha campioni né CSV.
@@ -26,6 +27,7 @@ const SENSOR_EVENTS={marcatore:'Marcatore',wifi_spento:'Wi-Fi spento'};
 const eventOf=({type})=>Object.hasOwn(SENSOR_EVENTS,type)?SENSOR_EVENTS[type]:type;
 const item=text=>{const li=document.createElement('li');li.append(text);return li;};
 export const row=(tag,values)=>{const tr=document.createElement('tr');tr.append(...values.map(v=>{const cell=document.createElement(tag);cell.textContent=v;return cell;}));return tr;};
+const GROUP_NAMES={respiro:'Respiro',cuore:'Cuore',sensori:'Sensori'};
 function button(text,label,onclick){const b=document.createElement('button');b.type='button';b.className='ap-btn';b.textContent=text;if(label)b.ariaLabel=label;b.onclick=onclick;return b;}
 
 function saved(){
@@ -67,6 +69,9 @@ export function createNight({archive,onClose,glasgow,onHide,onExclude,onAlign}){
  document.querySelector('.night-side').prepend(createSelector({id:'night-tabs',label:'Dettagli della notte',options:TABS,value:'eventi',onChange:showTab}));
  const ask=createClient(),{shown,order,choice}=saved(),cards=new Map();
  let keys=[],key=null,night=null,view=null,history=[],opening=new AbortController(),drawing=new AbortController(),cursor=null,answered=null,asking=false,figured,turn=0,dragged=null,width=0,marks=[];
+ // I gruppi chiusi: la scelta vale finché la pagina è aperta.
+ const closed=new Set();
+ let menus=0;
  // Un istante si guarda nei due minuti attorno, come un evento.
  const goNote=(start,end)=>{if(view)end>start?go(start,end-start):go(start-60000,120000);};
  const strip=createStrip({root:$('strip'),go:goNote});
@@ -76,14 +81,24 @@ export function createNight({archive,onClose,glasgow,onHide,onExclude,onAlign}){
  $('zoom-bar').prepend(createSelector({id:'span',label:'Durata',options:SPANS,value:'all',onChange:value=>go(view.start,value==='all'?Infinity:value*1000)}));
  const eventList=createEventList({go:time=>view&&go(time-60000,120000)});
 
- const labels=()=>[...night.channels.map(c=>c.label),...night.channels.some(c=>c.label==='Flow.40ms')?[GLASGOW]:[]];
+ const labels=()=>{
+  const list=[...new Set([...night.channels.map(c=>c.label),...Object.keys(night.stats)])];
+  return [...list,...list.includes('Flow.40ms')?[GLASGOW]:[]];
+ };
  const rank=label=>{const i=order.indexOf(label);return i<0?order.length:i;};
  const ordered=()=>labels().sort((a,b)=>rank(a)-rank(b));
- const visible=()=>ordered().filter(label=>shown.has(label));
+ const chosen=()=>ordered().filter(label=>shown.has(label));
+ const visible=()=>chosen().filter(label=>!closed.has(groupOf(label)));
+ // Da dove vengono i dati di un gruppo.
+ const SOURCES={respiro:()=>'scheda SD',cuore:()=>'fascia Polar',sensori:()=>[...new Set(night.sensors.map(r=>r.source.name))].join(', ')};
  const pressures=name=>PRESSURES[name]&&labels().includes(EPAP);
+ // Il nome sopra la curva: con l'EPAP sovrapposta è la pressione di tutte e due.
+ const heading=name=>pressures(name)?'Pressione':nameOf(name);
  // I segnali da chiedere: quelli scelti e l'EPAP da sovrapporre.
  const needed=list=>[...new Set([...list.filter(name=>name!==GLASGOW),...(list.some(pressures)?[EPAP]:[])])];
- const unitOf=name=>name===GLASGOW?'0-9':night.channels.find(c=>c.label===name).unit;
+ // Un segnale che c'era all'import e di cui ora non si legge nessun originale.
+ const lost=name=>name!==GLASGOW&&!night.channels.some(c=>c.label===name);
+ const unitOf=name=>name===GLASGOW?'0-9':(night.channels.find(c=>c.label===name)??night.stats[name]).unit;
  const save=()=>{try{localStorage.setItem(STORE,JSON.stringify({shown:[...shown],order,glasgow:choice}));}catch{}};
 
  // La registrazione che si sta correggendo: {id, from: il pulsante, turn}. held: lo zoom da ritrovare dopo.
@@ -141,8 +156,8 @@ export function createNight({archive,onClose,glasgow,onHide,onExclude,onAlign}){
   opening.abort();drawing.abort();closeAlignment();
   night=view=cursor=answered=null;history=[];
   notes.clear();$('night-notes').hidden=$('note-add').hidden=true;
-  for(const {plot,csv} of cards.values()){plot.clear();csv?.clear();}
-  $('night-body').hidden=true;$('night-summary').textContent='';$('night-problems').replaceChildren();
+  for(const {plot,csv,block} of cards.values()){block(null);plot.clear();csv?.clear();}
+  $('night-body').hidden=true;$('curve-legend').replaceChildren();$('night-summary').textContent='';$('night-problems').replaceChildren();
   $('night-stats').hidden=true;$('stats-empty').hidden=true;eventList.clear();strip.clear();$('night-glasgow').hidden=true;$('night-polar').hidden=true;$('night-sensors').hidden=true;clearSettings('');
  }
  async function open(wanted,focus=true,keep=null){
@@ -160,9 +175,9 @@ export function createNight({archive,onClose,glasgow,onHide,onExclude,onAlign}){
   sensors();
   eventList.show(night.events,night.partialEvents);
   $('night-notes').hidden=$('note-add').hidden=false;notes.open(night);
-  if(night.channels.length){
+  if(labels().length&&night.origin!==null){
    $('night-body').hidden=false;
-   meet();choices();arrange();strip.show(night);
+   meet();arrange();strip.show(night);
    (keep?go(keep.start,keep.end-keep.start,false):go(night.origin,night.end-night.origin,false)).then(()=>{settings(signal);breaths(signal);});
   }else settings(signal);
  }
@@ -280,24 +295,35 @@ export function createNight({archive,onClose,glasgow,onHide,onExclude,onAlign}){
   $('raw-settings').hidden=false;
  }
 
- function choices(){
-  $('signals').replaceChildren(...labels().map(name=>{
-   const label=document.createElement('label'),input=document.createElement('input');
-   label.className='ap-casella';
-   input.type='checkbox';input.value=name;input.checked=shown.has(name);
-   input.onchange=()=>{shown[input.checked?'add':'delete'](name);save();arrange();draw();};
-   label.append(input,nameOf(name));
-   return label;
+ // Mette o toglie una curva.
+ function toggle(name,on){
+  shown[on?'add':'delete'](name);
+  if(on)closed.delete(groupOf(name));
+  save();arrange();draw();
+ }
+ // "Aggiungi una curva": quelle spente, gruppo per gruppo.
+ function offer(){
+  const off=labels().filter(name=>!shown.has(name)),menu=$('curve-menu');
+  menu.replaceChildren(...GROUPS.flatMap(group=>{
+   const names=off.filter(name=>groupOf(name)===group);
+   if(!names.length)return [];
+   const heading=document.createElement('small');heading.textContent=GROUP_NAMES[group];
+   return [heading,...names.map(name=>{
+    const item=button(nameOf(name),'',()=>{menu.hidePopover();toggle(name,true);card(name).actions.focus();});
+    item.className='';item.value=name;item.removeAttribute('aria-label');
+    return item;
+   })];
   }));
+  $('curve-add').disabled=!off.length;
  }
  // source prende il posto di target. Restano al loro posto anche i segnali che questa notte non ha.
  function move(source,target){
-  if(!target||source===target)return;
+  if(!target||source===target||groupOf(source)!==groupOf(target))return;
   const all=[...new Set([...order,...ordered()])],to=all.indexOf(target);
   all.splice(all.indexOf(source),1);all.splice(to,0,source);order.splice(0,Infinity,...all);
   save();arrange();
  }
- // I due CSV di un grafico. L'esportazione finisce con la notte da cui è partita.
+ // I due CSV di un grafico: le voci per il menu e, sotto la curva, avanzamento ed esito. L'esportazione finisce con la notte da cui è partita.
  function exporter(name){
   const bar=document.createElement('p'),note=document.createElement('span');
   bar.className='export';note.role='status';
@@ -332,42 +358,74 @@ export function createNight({archive,onClose,glasgow,onHide,onExclude,onAlign}){
   const starters=[['CSV della finestra',false],['CSV del segnale intero',true]].map(([text,whole])=>button(text,`${text}: ${nameOf(name)}`,()=>run(whole)));
   const cancel=button('Annulla',`Annulla l'esportazione: ${nameOf(name)}`,()=>stop.abort());
   cancel.hidden=true;
-  bar.append(...starters,cancel,note);
-  return {bar,clear(){note.textContent='';}};
+  bar.append(cancel,note);
+  return {bar,starters,busy:()=>!cancel.hidden,clear(){note.textContent='';}};
  }
  function card(name){
   if(cards.has(name))return cards.get(name);
   const element=document.createElement('section'),header=document.createElement('header'),title=document.createElement('h3'),handle=document.createElement('span');
   const handlers={onZoom:(from,to)=>go(from,to-from),onPan:start=>go(start,view.end-view.start,false),onCursor:time=>{cursor=time;follow();},onNote:time=>notes.add(time,time)},plot=name===GLASGOW?createGlasgowPlot({...handlers,choice,onChoice(){save();drawGlasgow();}}):createPlot(handlers);
-  const step=(icon,label,by)=>{const b=button('',`${label}: ${nameOf(name)}`,()=>{const list=visible();move(name,list[list.indexOf(name)+by]);b.focus();});b.classList.add('ap-btn--icona');b.append(iconSvg(icon));return b;};
+  // La maniglia apre il menu e si trascina.
+  const actions=button('',`Azioni: ${nameOf(name)}`),menu=document.createElement('div'),csv=name===GLASGOW?null:exporter(name);
+  menu.className='ap-menu curve-menu';menu.popover='';menu.id=`curve-menu-${++menus}`;
+  actions.classList.add('ap-btn--icona');actions.append(iconSvg('grip'));actions.popoverTargetElement=menu;beside(actions,menu);
+  const step=(text,by)=>button(text,`${text}: ${nameOf(name)}`,()=>{const list=visible().filter(l=>groupOf(l)===groupOf(name));menu.hidePopover();move(name,list[list.indexOf(name)+by]);actions.focus();});
+  const up=step('Sposta su',-1),down=step('Sposta giù',1);
+  const remove=button('Togli',`Togli: ${nameOf(name)}`,()=>{menu.hidePopover();toggle(name,false);$('curve-add').focus();});
+  // La voce chiude il menu e poi esporta, nello stesso clic: "Salva con nome" lo richiede.
+  for(const starter of csv?.starters??[]){const run=starter.onclick;starter.onclick=()=>{menu.hidePopover();run();};}
+  menu.append(up,down,remove,...csv?.starters??[]);
+  for(const item of menu.children)item.className='';
   element.className='signal';element.dataset.signal=name;
-  handle.className='handle';handle.textContent='::';handle.ariaHidden='true';handle.title='Trascina per riordinare';handle.draggable=true;
+  handle.className='handle';handle.title='Trascina per riordinare';handle.draggable=true;handle.append(actions);
   handle.ondragstart=e=>{dragged=name;e.dataTransfer.setData('text/plain',name);e.dataTransfer.effectAllowed='move';};
   handle.ondragend=()=>{dragged=null;$('plots').querySelector('.target')?.classList.remove('target');};
-  element.ondragover=e=>{if(dragged){e.preventDefault();element.classList.add('target');}};
+  element.ondragover=e=>{if(dragged&&groupOf(dragged)===groupOf(name)){e.preventDefault();element.classList.add('target');}};
   element.ondragleave=e=>{if(!element.contains(e.relatedTarget))element.classList.remove('target');};
   element.ondrop=e=>{if(!dragged)return;e.preventDefault();element.classList.remove('target');move(dragged,name);};
-  header.append(handle,title,step('arrow-up','Sposta su',-1),step('arrow-down','Sposta giù',1));const csv=name===GLASGOW?null:exporter(name);element.append(header,plot.element,...csv?[csv.bar]:[]);
-  cards.set(name,{element,plot,title,csv});
+  const state=document.createElement('div');state.className='curve-state ap-avviso';state.hidden=true;
+  // 'ecg': vista troppo larga. 'lost': originale illeggibile, con il motivo se c'è. null: il grafico.
+  let failed=false;
+  function block(kind,detail){
+   failed=kind==='lost'&&!!detail;state.hidden=!kind;plot.element.hidden=!!kind;
+   if(!kind)return;
+   plot.clear();
+   const text=document.createElement('p');
+   text.textContent=kind==='ecg'?'L\'ECG si vede con una finestra di 10 minuti o meno.':'Il file originale di questa curva non si legge. Il resto della notte è visibile.';
+   const more=kind==='ecg'?[button('Passa a 10 minuti','',()=>{go((view.start+view.end)/2-ECG_LIMIT/2,ECG_LIMIT);actions.focus();})]:detail?[Object.assign(document.createElement('p'),{textContent:detail,className:'ap-nota'})]:[];
+   for(const b of more)b.removeAttribute('aria-label');
+   state.replaceChildren(text,...more);
+  }
+  header.append(handle,title);element.append(header,menu,state,plot.element,...csv?[csv.bar]:[]);
+  cards.set(name,{element,plot,title,csv,actions,up,down,block,get failed(){return failed;}});
   return cards.get(name);
  }
  function arrange(){
-  const list=visible();
-  $('plots').replaceChildren(...list.map(name=>{
-   const {element,title,plot}=card(name);
-   // Tornando visibile non mostra l'intervallo di quando era stato tolto.
-   if(!element.isConnected)plot.clear();
-   title.textContent=`${nameOf(name)} (${unitName(unitOf(name))})`;
-   element.querySelector('.legend')?.remove();
-   if(pressures(name)){
-    const legend=document.createElement('p');legend.className='legend';
-    legend.append(...[[PRESSURES[name],'curve'],['EPAP','epap']].map(([text,color])=>{const span=document.createElement('span');span.className=color;span.textContent=text;return span;}));
-    plot.element.before(legend);
-   }
-   return element;
-  }));
-  if(!list.length)$('plots').textContent='Scegli almeno un segnale.';
+  const list=visible(),all=labels(),on=chosen(),of=(labels,group)=>labels.filter(l=>groupOf(l)===group);
+  for(const group of GROUPS){
+   const box=$('group-'+group),total=of(all,group).length;
+   box.querySelector('.group-note').textContent=groupNote(total?SOURCES[group]():'',of(on,group).length,total);
+   box.querySelector('.group-toggle').ariaExpanded=String(!closed.has(group));
+   const add=box.querySelector('[data-file]');
+   if(add)add.hidden=!!total;
+   box.querySelector('.group-body').replaceChildren(...of(list,group).map(name=>{
+    const {element,title,plot}=card(name);
+    // Tornando visibile non mostra l'intervallo di quando era stato tolto.
+    if(!element.isConnected)plot.clear();
+    const unit=document.createElement('span');unit.textContent=unitName(unitOf(name));
+    title.replaceChildren(heading(name),' ',unit);
+    return element;
+   }));
+   const inGroup=of(list,group);
+   inGroup.forEach((name,i)=>{
+    const {up,down,csv}=card(name);up.disabled=!i;down.disabled=i===inGroup.length-1;
+    for(const starter of csv?.starters??[])starter.disabled=lost(name)||csv.busy();
+   });
+  }
+  offer();
  }
+ beside($('curve-add'),$('curve-menu'));
+ for(const group of GROUPS)$('group-'+group).querySelector('.group-toggle').onclick=()=>{closed[closed.has(group)?'delete':'add'](group);arrange();draw();};
 
  function go(start,span,remember=true){
   const total=night.end-night.origin;
@@ -394,17 +452,24 @@ export function createNight({archive,onClose,glasgow,onHide,onExclude,onAlign}){
   drawing.abort();
   width=$('plots').clientWidth;
   if(!view||!width)return;
-  const {signal}=drawing=new AbortController(),{start,end}=view,list=visible(),asked=needed(list),events=night.events??[];
+  const {signal}=drawing=new AbortController(),{start,end}=view,list=visible(),events=night.events??[];
+  // Al posto del grafico un riquadro, per ciò che non si può disegnare.
+  const blocked=name=>lost(name)?'lost':name==='polar:ecg'&&end-start>ECG_LIMIT?'ecg':null;
+  for(const name of list){
+   const kind=blocked(name);
+   if(kind||!card(name).failed)card(name).block(kind);
+  }
+  const drawn=list.filter(name=>!blocked(name)),asked=needed(drawn);
   // I grafici sono larghi uguali. L'EPAP sovrapposta può non averne uno suo.
-  const pixels=list.length?card(list[0]).plot.pixels:0;
+  const measured=drawn.find(name=>!card(name).failed)??drawn[0];
+  if(measured)card(measured).block(null);
+  const pixels=measured?card(measured).plot.pixels:0;
   let windows;
-  const none=note=>({lo:null,hi:null,segments:[],note});
   const read=name=>{
-   if(name==='polar:ecg'&&end-start>ECG_LIMIT)return none('Ingrandisci fino a 10 minuti per vedere l\'ECG.');
    const found=ask(signal,'getSignalWindow',key,name,start,end,pixels);
    // Un originale di fascia o sensore che non si legge non toglie gli altri grafici.
    const what=name.startsWith('polar:')?'Dati Polar':name.startsWith('sensor:')?'Dati del sensore':null;
-   return what?found.catch(e=>{if(signal.aborted)throw e;return none(`${what} non letti. ${e.message}`);}):found;
+   return what?found.catch(e=>{if(signal.aborted)throw e;return {failed:`${what} non letti. ${e.message}`};}):found;
   };
   try{windows=await Promise.all(asked.map(read));}
   catch(e){if(!signal.aborted)$('night-status').textContent=e.message;return;}
@@ -412,9 +477,25 @@ export function createNight({archive,onClose,glasgow,onHide,onExclude,onAlign}){
   if(signal.aborted)return;
   $('night-status').textContent='';
   const of=name=>windows[asked.indexOf(name)];
-  for(const name of list)if(name!==GLASGOW)card(name).plot.show({start,end,window:of(name),overlay:pressures(name)?of(EPAP):null,events:[...events,...marksOf(name)],notes:marks});
+  for(const name of drawn){
+   if(name===GLASGOW)continue;
+   const {plot,block}=card(name),found=of(name);
+   if(found.failed)block('lost',found.failed);
+   else{block(null);plot.show({start,end,window:found,overlay:pressures(name)?of(EPAP):null,events:[...events,...marksOf(name)],notes:marks});}
+  }
+  legend(drawn,of);
   answered=null;follow();
   drawGlasgow();
+ }
+ // In fondo, solo le voci di ciò che si vede.
+ function legend(drawn,of){
+  const windows=drawn.filter(name=>name!==GLASGOW).map(of).filter(found=>!found.failed),pressure=drawn.find(pressures);
+  const some=key=>windows.some(found=>found[key]?.length);
+  $('curve-legend').replaceChildren(...[
+   drawn.some(name=>(name==='Flow.40ms'||name==='PRS1.Flow')&&of(name).extremes)&&['Flusso: minimo e massimo',''],
+   pressure&&[PRESSURES[pressure],'ipap'],pressure&&['EPAP','epap'],
+   some('excluded')&&['Escluso dal controllo di qualità','dotted'],some('missing')&&['Nessun dato','hatched']
+  ].filter(Boolean).map(([text,kind])=>{const span=document.createElement('span');span.className=kind;span.textContent=text;return span;}));
  }
  // Dopo i segnali: la prima volta il dettaglio per respiro va calcolato, e non devono aspettarlo.
  async function drawGlasgow(){
@@ -438,7 +519,7 @@ export function createNight({archive,onClose,glasgow,onHide,onExclude,onAlign}){
   if(asking||cursor===answered)return;
   const time=answered=cursor,{signal}=opening;
   asking=true;
-  const list=visible(),long=view.end-view.start>ECG_LIMIT,asked=needed(list).filter(name=>!(long&&name==='polar:ecg'));
+  const list=visible().filter(name=>!card(name).plot.element.hidden),asked=needed(list);
   let samples=null;
   try{samples=await ask(signal,'getSamples',key,asked,time);}
   catch(e){if(!signal.aborted)$('night-status').textContent=e.message;}
@@ -446,11 +527,15 @@ export function createNight({archive,onClose,glasgow,onHide,onExclude,onAlign}){
   if(!signal.aborted&&cursor!==null&&samples){
    const at=clock(time,view.end-view.start<60000);
    const value=name=>{
-    const found=samples[asked.indexOf(name)],unit=unitOf(name);
-    if(!asked.includes(name))return 'ingrandisci per leggere';
-    return found?number(found.value)+(unit==='index'?'':' '+unitName(unit))+(found.excluded?' (escluso dal controllo di qualità)':''):'nessun dato';
+    const found=samples[asked.indexOf(name)];
+    return found?number(found.value)+(found.excluded?' (escluso dal controllo di qualità)':''):'nessun dato';
    };
-   for(const name of list)card(name).plot.cursor(time,name===GLASGOW?at:[at,...pressures(name)?[`${PRESSURES[name]} ${value(name)}`,`EPAP ${value(EPAP)}`]:[value(name)]].join(' · '));
+   const text=name=>{
+    if(!pressures(name))return `${heading(name)} ${value(name)}`;
+    const both=[value(name),value(EPAP)];
+    return `${PRESSURES[name]} / EPAP ${both.every(v=>v==='nessun dato')?both[0]:both.join(' / ')}`;
+   };
+   for(const name of list)card(name).plot.cursor(time,...name===GLASGOW?[at]:[text(name),at]);
   }
   follow();
  }

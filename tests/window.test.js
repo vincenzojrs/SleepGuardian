@@ -215,3 +215,40 @@ test('una vista larga fuori dai dati del sensore è vuota, senza errori', async 
     assert.deepEqual([got.lo, got.segments], [null, []]);
   }
 });
+
+// Ciò che serve al disegno: dove non ci sono campioni e dove sono esclusi. Larghi almeno un pixel.
+const rel = spans => spans.map(([a, b]) => [a - T, b - T]);
+
+test('i tratti senza campioni: lacune, valori assenti e bordi della vista; due file contigui non ne fanno', () => {
+  const ch = channel('cmH2O', [10, 1, [1, 2, NaN, NaN, 5]], [15, 1, [6]], [30, 1, [7]]);
+  assert.deepEqual(rel(signalWindow(ch, T, T + 40000, 400).missing), [[0, 10000], [12000, 14000], [16000, 30000], [31000, 40000]]);
+  // Più stretti di un pixel non si segnano.
+  assert.deepEqual(rel(signalWindow(ch, T, T + 40000, 10).missing), [[0, 10000], [16000, 30000], [31000, 40000]]);
+  assert.deepEqual(signalWindow(ch, T + 10000, T + 12000, 100).missing, []);
+  assert.deepEqual(rel(signalWindow(ch, T + 20000, T + 25000, 100).missing), [[20000, 25000]]);
+});
+
+test('con orari irregolari un buco oltre la tolleranza del cursore è senza dati, e le finestre HRV vuote lo sono', () => {
+  const hr = irregular('hr', [0, 1000, 2000, 30000], [50, 51, 52, 53]);
+  assert.deepEqual(signalWindow(hr, 0, 30000, 300).missing, [[4000, 28000]]);
+  const hrv = irregular('hrv', [0, 300000, 600000], [32, NaN, 40], {ends: Float64Array.from([300000, 600000, 900000]), step: true});
+  assert.deepEqual(signalWindow(hrv, 0, 900000, 300).missing, [[300000, 600000]]);
+});
+
+test('i campioni esclusi si dicono, con campioni, con riassunto e con gli orari veri, senza cambiare la scala', async () => {
+  const hr = irregular('hr', [0, 1000, 2000, 3000], [50, 51, 52, 53]);
+  hr.segments[0].quality.set([1, 0, 0, 1]);
+  const got = signalWindow(hr, 0, 3000, 300);
+  assert.deepEqual([got.excluded, got.lo, got.hi], [[[500, 2500]], 50, 53]);
+  const values = new Int16Array(100000).fill(10);
+  values.fill(3300, 50000, 50001);
+  const {samples, bins} = await regular(values, {range: [0, 3100]});
+  assert.deepEqual(rel(signalWindow(emg([samples]), T + 49999, T + 50002, 300).excluded), [[50000, 50001]]);
+  // In vista larga: almeno un pixel, sul gruppo che lo contiene.
+  for (const segment of [samples, bins]) {
+    const [[a, b], ...more] = signalWindow(emg([segment]), T, T + 100000, 100).excluded;
+    assert.equal(more.length, 0);
+    assert.ok(a - T <= 50000 && b - T >= 50000 && b - a >= 1000 && b - a <= 1200, `${a - T} ${b - T}`);
+  }
+  assert.deepEqual(signalWindow(channel('cmH2O', [0, 1, [1, 2]]), T, T + 2000, 100).excluded, []);
+});

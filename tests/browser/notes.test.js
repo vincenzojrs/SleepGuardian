@@ -69,7 +69,7 @@ async function save(page) {
   await settle(page);
 }
 // Posizione e larghezza dei segni, come frazioni della parte disegnata.
-const marks = page => page.locator('.signal .plot').evaluateAll(plots => plots.map(plot => [...plot.querySelectorAll('.note-mark')]
+const marks = page => page.locator('.signal .plot:visible').evaluateAll(plots => plots.map(plot => [...plot.querySelectorAll('.note-mark')]
   .map(m => [parseFloat(m.style.left) - 60, parseFloat(m.style.width)].map(v => Math.round(v / (plot.clientWidth - 72) * 1000) / 1000))));
 const at = async (page, fraction) => {
   const plot = page.locator('.signal[data-signal="Flow.40ms"] .plot');
@@ -107,7 +107,8 @@ both('doppio clic su un grafico annota l\'istante, il pulsante l\'intervallo vis
   await page.locator('#span button[value="all"]').click();
   await settle(page);
 
-  const shown = await marks(page), count = await page.locator('.signal').count();
+  // L'ECG oltre dieci minuti è un riquadro, senza grafico.
+  const shown = await marks(page), count = await page.locator('.signal .plot:visible').count();
   assert.ok(count > 4 && await page.locator('.signal[data-signal^="polar:"]').count() > 0);
   assert.equal(shown.length, count);
   for (const plot of shown) {

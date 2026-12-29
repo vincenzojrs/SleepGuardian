@@ -97,7 +97,7 @@ Per ogni app crea una pagina come `sleepguardian.md` con quattro cose: azione pr
 
 Chiedi al proprietario prima di disegnare queste parti:
 
-- come distinguere molte metriche insieme nell'andamento e le dieci curve Glasgow: per ora usano tinte spente fuori dai token, in `app/style.css`;
+- come distinguere molte metriche insieme nell'andamento: per ora usano tinte spente fuori dai token, in `app/style.css`;
 - logo o simbolo dell'app;
 - gesti sui grafici (cursore, zoom, trascinamenti) come regola comune: per ora vale il comportamento dell'app;
 - tablet: per ora vale la versione per computer, con la colonna laterale sotto;

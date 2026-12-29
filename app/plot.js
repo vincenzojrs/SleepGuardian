@@ -6,16 +6,43 @@ import {drawEventSymbol} from './symbols.js';
 export const LEFT=60;
 const RIGHT=12,TOP=10;
 
+// Il retino sui tratti senza campioni, con la scritta se ci sta.
+function hatch(ctx,spans,{xOf,width,css,top,base}){
+ for(const [from,to] of spans){
+  const a=Math.max(LEFT,xOf(from)),b=Math.min(LEFT+width,xOf(to));
+  ctx.save();ctx.beginPath();ctx.rect(a,top,b-a,base-top);ctx.clip();
+  ctx.strokeStyle=css.getPropertyValue('--empty');ctx.lineWidth=2;ctx.beginPath();
+  for(let x=a-(base-top);x<b;x+=10){ctx.moveTo(x,base);ctx.lineTo(x+base-top,top);}
+  ctx.stroke();
+  const text='Nessun dato',w=ctx.measureText(text).width+12;
+  if(b-a>w){
+   const middle=(a+b)/2,y=(top+base)/2;
+   ctx.fillStyle=css.getPropertyValue('--paper');ctx.fillRect(middle-w/2,y-11,w,22);
+   ctx.fillStyle=css.color;ctx.textAlign='center';ctx.fillText(text,middle,y+5);
+  }
+  ctx.restore();
+ }
+}
+// La curva più chiara e una riga punteggiata sotto dove i campioni sono esclusi.
+function veil(ctx,spans,{xOf,css,top,base}){
+ for(const [from,to] of spans){
+  const a=xOf(from),b=xOf(to);
+  ctx.globalAlpha=.6;ctx.fillStyle=css.getPropertyValue('--paper');ctx.fillRect(a,top-2,b-a,base-top+4);ctx.globalAlpha=1;
+  ctx.strokeStyle=css.color;ctx.lineWidth=2;ctx.setLineDash([2,3]);ctx.beginPath();ctx.moveTo(a,base-2);ctx.lineTo(b,base-2);ctx.stroke();ctx.setLineDash([]);
+ }
+}
+
 // Scala e curva di un segnale. Una scala sola per window e overlay, come li dà getSignalWindow.
 function curves(ctx,{view:{window,overlay},xOf,width,css,top,base}){
+ const space={xOf,width,css,top,base};
  const both=[window,overlay].filter(w=>w&&w.lo!==null);
  const lo=both.length?Math.min(...both.map(w=>w.lo)):null,hi=both.length?Math.max(...both.map(w=>w.hi)):null;
- if(lo===null){ctx.textAlign='left';ctx.fillText(window.note??'Nessun dato in questo intervallo.',LEFT+8,(top+base)/2);}
  const scale=niceScale(lo??0,hi??1),{min,max}=scale,y=v=>base-(v-min)/(max-min)*(base-top);
  if(lo!==null){
   ctx.textAlign='right';
   for(const v of scale.ticks){ctx.fillStyle=css.color;ctx.fillText(number(v),LEFT-6,y(v)+4,LEFT-6);ctx.fillStyle=css.getPropertyValue('--line');ctx.fillRect(LEFT,y(v),width,1);}
  }
+ hatch(ctx,window.missing??[],space);
  // La scala finisce sui valori tondi: un massimo o un minimo sul bordo non si taglia a metà.
  ctx.beginPath();ctx.rect(LEFT,top-2,width,base-top+4);ctx.clip();
  const curve=({extremes,segments},color)=>{
@@ -53,6 +80,7 @@ function curves(ctx,{view:{window,overlay},xOf,width,css,top,base}){
   }
  };
  curve(window,'--curve');if(overlay)curve(overlay,'--epap');
+ veil(ctx,window.excluded??[],space);
 }
 
 // onZoom(da, a), onPan(inizio), onCursor(istante|null), onNote(istante). Tempi in ms.
@@ -60,8 +88,8 @@ function curves(ctx,{view:{window,overlay},xOf,width,css,top,base}){
 export function createPlot({onZoom,onPan,onCursor,onNote,height=180,paint=curves}){
  const base=height-30;
  const element=document.createElement('div'),canvas=document.createElement('canvas'),ctx=canvas.getContext('2d');
- const line=document.createElement('div'),label=document.createElement('span'),zoom=document.createElement('div');
- element.className='plot';element.style.setProperty('--height',height+'px');line.className='cursor';zoom.className='zoom';line.append(label);line.hidden=zoom.hidden=true;
+ const line=document.createElement('div'),clockLabel=document.createElement('span'),label=document.createElement('span'),zoom=document.createElement('div');
+ element.className='plot';element.style.setProperty('--height',height+'px');line.className='cursor';clockLabel.className='cursor-time';zoom.className='zoom';line.append(clockLabel,label);line.hidden=zoom.hidden=true;
  element.append(canvas,line,zoom);
  let view=null,drag=null,mark=[null],marks=[];
  const width=()=>element.clientWidth-LEFT-RIGHT;
@@ -103,12 +131,14 @@ export function createPlot({onZoom,onPan,onCursor,onNote,height=180,paint=curves
   }
  }
  function notes(list){if(view){view.notes=list;place();}}
- function cursor(time,text=''){
-  mark=[time,text];
+ function cursor(time,text='',at=''){
+  mark=[time,text,at];
   line.hidden=!view||time===null||time<view.start||time>view.end;
   if(line.hidden)return;
   const x=xOf(time);
-  line.style.left=x+'px';line.classList.toggle('left',x>element.clientWidth/2);label.textContent=text;
+  line.style.left=x+'px';label.textContent=text;label.hidden=!text;clockLabel.textContent=at;
+  // Centrate sulla linea, ma dentro il grafico.
+  for(const chip of [clockLabel,label]){chip.style.maxWidth=element.clientWidth-2+'px';const w=chip.offsetWidth;chip.style.left=Math.max(-x,Math.min(element.clientWidth-w-x-1,-w/2))+'px';}
  }
  function clear(){view=drag=null;place();canvas.width=canvas.width;cursor(null);zoom.hidden=true;}
 

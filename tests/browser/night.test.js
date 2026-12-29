@@ -79,6 +79,21 @@ async function openNight(page, key) {
   await page.waitForFunction(() => document.getElementById('night-summary').textContent);
   await settle(page);
 }
+// Il menu di una curva, e le sue voci. "Aggiungi una curva" elenca quelle spente.
+const menu = (page, signal) => page.locator(`.signal[data-signal="${signal}"] .handle button`).click();
+async function action(page, signal, name) {
+  await menu(page, signal);
+  await page.locator(`.signal[data-signal="${signal}"] .curve-menu button`, {hasText: name}).click();
+}
+async function add(page, signal) {
+  await page.locator('#curve-add').click();
+  await page.locator(`#curve-menu button[value="${signal}"]`).click();
+}
+const offered = async page => {
+  if (await page.locator('#curve-add').isDisabled()) return [];
+  return page.locator('#curve-menu button').evaluateAll(list => list.map(b => b.value));
+};
+const legend = page => page.locator('#curve-legend span').allTextContents();
 const plot = (page, signal) => page.locator(`.signal[data-signal="${signal}"] .plot`);
 const signals = page => page.locator('.signal').evaluateAll(list => list.map(e => e.dataset.signal));
 // Il grafico va da 60 a larghezza-12 e da 10 a 150 px.
@@ -89,7 +104,7 @@ async function hover(page, signal, fraction) {
   await settle(page);
   return page.locator('.signal').evaluateAll(list => Object.fromEntries(list.map(e => {
     const line = e.querySelector('.cursor');
-    return [e.dataset.signal, line.hidden ? null : line.textContent];
+    return [e.dataset.signal, line.hidden ? null : [...line.children].map(c => c.textContent).join(' · ')];
   })));
 }
 async function drag(page, signal, from, to, shift) {
@@ -143,8 +158,7 @@ for (const scale of [1, 2]) both(`dalla barra al flusso, poi fino ai campioni, a
   for (const fraction of [0.1, 0.5, 0.95]) near(await curve(page, 'Press.2s', fraction, '--epap', 80), [150, 150], 'EPAP 4');
   assert.equal(await curve(page, 'Press.2s', 4000 / 12600, '--epap'), null);
   assert.equal(await curve(page, 'Flow.40ms', 0.1, '--epap'), null);
-  assert.equal(await page.locator('.signal[data-signal="Press.2s"] .legend').textContent(), 'IPAPEPAP');
-  assert.equal(await page.locator('.signal[data-signal="Flow.40ms"] .legend').count(), 0);
+  assert.deepEqual(await legend(page), ['Flusso: minimo e massimo', 'IPAP', 'EPAP', 'Nessun dato']);
   near(await curve(page, 'Press.2s', 0.95), [10, 10], 'pressione 10');
 
   // La linea dell'evento a 600 s sta sopra il flusso.
@@ -247,13 +261,13 @@ test('il cursore dice il campione, le curve non si ridisegnano, nelle lacune res
       // Il puntatore arriva alla pagina con la sua posizione, da cui si ricava l'istante.
       const seconds = (x - box.x - 60) / (box.width - 72) * 12600, tract = seconds < 3600 ? 0 : seconds < 9900 ? 4500 : 10800;
       const index = Math.round((seconds - tract) / 0.04);
-      assert.equal(value, index % 100 < 50 ? '30 L/min' : '-30 L/min', `${fraction} ${clock}`);
-      assert.equal(shown['Press.2s'], `${clock} · IPAP ${{0: 6, 4500: 8, 10800: 10}[tract]} cmH2O · EPAP 4 cmH2O`);
-      assert.match(shown['FlowLim.2s'], /· 0(,2)?$/);
+      assert.equal(value, index % 100 < 50 ? 'Flusso 30' : 'Flusso -30', `${fraction} ${clock}`);
+      assert.equal(shown['Press.2s'], `${clock} · IPAP / EPAP ${{0: 6, 4500: 8, 10800: 10}[tract]} / 4`);
+      assert.match(shown['FlowLim.2s'], /· Limitazione di flusso 0(,2)?$/);
     }
     // Lacuna tra le 23:00 e le 23:15.
     const gap = await hover(page, 'Press.2s', 4050 / 12600);
-    for (const signal of DEFAULTS) assert.match(gap[signal], signal === 'Press.2s' ? /^23:07:[23]\d · IPAP nessun dato · EPAP nessun dato$/ : signal === 'glasgow' ? /^23:07:[23]\d · nessuna inspirazione$/ : /^23:07:[23]\d · nessun dato$/);
+    for (const signal of DEFAULTS) assert.match(gap[signal], signal === 'Press.2s' ? /^23:07:[23]\d · IPAP \/ EPAP nessun dato$/ : signal === 'glasgow' ? /^23:07:[23]\d · nessuna inspirazione$/ : /^23:07:[23]\d · .+ nessun dato$/);
     const lines = await page.locator('.cursor').evaluateAll(list => new Set(list.map(e => e.style.left)).size);
     assert.equal(lines, 1);
 
@@ -277,18 +291,18 @@ test('una risposta in ritardo del cursore non mette il valore di prima nel punto
     await hover(page, 'Press.2s', 0.5);
     for (const fraction of [0.6, 0.7, 0.95]) await hover(page, 'Press.2s', fraction);
     // Finché non risponde, linea e valore restano insieme dov'erano.
-    const state = () => plot(page, 'Press.2s').locator('.cursor').evaluate(e => [parseFloat(e.style.left), e.textContent.split(' · ')[1]]);
+    const state = () => plot(page, 'Press.2s').locator('.cursor').evaluate(e => [parseFloat(e.style.left), e.lastElementChild.textContent]);
     const width = (await plot(page, 'Press.2s').boundingBox()).width - 72;
     let [left, value] = await state();
     assert.ok(Math.abs(left - 60 - 0.1 * width) < 1);
-    assert.equal(value, 'IPAP 6 cmH2O');
+    assert.equal(value, 'IPAP / EPAP 6 / 4');
     // Una sola domanda in corso, poi solo l'ultima posizione.
     const asked = await page.evaluate(() => { window.hold = null; const n = window.held.length; window.held.splice(0).forEach(f => f()); return n; });
     assert.equal(asked, 1);
     await settle(page);
     [left, value] = await state();
     assert.ok(Math.abs(left - 60 - 0.95 * width) < 1);
-    assert.equal(value, 'IPAP 10 cmH2O');
+    assert.equal(value, 'IPAP / EPAP 10 / 4');
   });
 });
 
@@ -309,7 +323,7 @@ both('cambiando notte i grafici si svuotano e la risposta di prima non entra', a
   await settle(page);
   assert.equal(await page.evaluate(() => window.draws), drawn);
   assert.equal(await text(page, 'range'), 'Dalle 22:00:00 alle 22:10:00');
-  assert.match((await hover(page, 'Press.2s', 0.5))['Press.2s'], / · IPAP 9 cmH2O · EPAP 4 cmH2O$/);
+  assert.match((await hover(page, 'Press.2s', 0.5))['Press.2s'], / · IPAP \/ EPAP 9 \/ 4$/);
   // Nella notte del 21 il flusso non c'è, quindi nemmeno Glasgow, e tornando indietro ricompare al suo posto.
   assert.deepEqual(await signals(page), DEFAULTS.slice(1, -1));
   assert.equal(await text(page, 'events-note'), 'Eventi non disponibili.');
@@ -341,22 +355,23 @@ both('segnali scelti e riordinati si ritrovano alla riapertura', async (page, en
   await page.locator('.signal[data-signal="Flow.40ms"]').evaluate(e => e.scrollIntoView());
   await page.locator('.signal[data-signal="FlowLim.2s"] .handle').dragTo(page.locator('.signal[data-signal="Flow.40ms"]'));
   assert.deepEqual(await signals(page), ['FlowLim.2s', 'Flow.40ms', 'Press.2s', 'Leak.2s', 'glasgow']);
-  // Con i pulsanti, senza perdere il fuoco.
-  const down = page.getByRole('button', {name: 'Sposta giù: Flusso', exact: true});
-  await down.press('Enter');
+  // Dal menu, senza perdere il fuoco.
+  await action(page, 'Flow.40ms', 'Sposta giù');
   assert.deepEqual(await signals(page), ['FlowLim.2s', 'Press.2s', 'Flow.40ms', 'Leak.2s', 'glasgow']);
-  assert.ok(await down.evaluate(e => e === document.activeElement));
-  await page.locator('#signals input[value="Leak.2s"]').uncheck();
-  await page.locator('#signals input[value="RespRate.2s"]').check();
+  assert.ok(await page.locator('.signal[data-signal="Flow.40ms"] .handle button').evaluate(e => e === document.activeElement));
+  await action(page, 'Leak.2s', 'Togli');
+  assert.ok(await page.locator('#curve-add').evaluate(e => e === document.activeElement));
+  await add(page, 'RespRate.2s');
+  assert.ok(await page.locator('.signal[data-signal="RespRate.2s"] .handle button').evaluate(e => e === document.activeElement));
   await settle(page);
   const chosen = ['FlowLim.2s', 'Press.2s', 'Flow.40ms', 'glasgow', 'RespRate.2s'];
   assert.deepEqual(await signals(page), chosen);
-  assert.match((await hover(page, 'RespRate.2s', 0.1))['RespRate.2s'], / · 15 bpm$/);
+  assert.match((await hover(page, 'RespRate.2s', 0.1))['RespRate.2s'], / · Frequenza respiratoria 15$/);
   // Un segnale tolto e rimesso dopo uno zoom mostra l'intervallo di adesso.
-  await page.locator('#signals input[value="Press.2s"]').uncheck();
+  await action(page, 'Press.2s', 'Togli');
   await page.locator('#night-title').press('Escape');
   await drag(page, 'Flow.40ms', 0.9, 1);
-  await page.locator('#signals input[value="Press.2s"]').check();
+  await add(page, 'Press.2s');
   await settle(page);
   near(await curve(page, 'Press.2s', 0.5), [10, 10], 'solo pressione 10');
 
@@ -364,7 +379,7 @@ both('segnali scelti e riordinati si ritrovano alla riapertura', async (page, en
   await page.locator('#night-next').click();
   await settle(page);
   assert.deepEqual(await signals(page), ['FlowLim.2s', 'Press.2s', 'RespRate.2s']);
-  await page.getByRole('button', {name: 'Sposta su: Frequenza respiratoria'}).click();
+  await action(page, 'RespRate.2s', 'Sposta su');
   await openApp(page, env);
   await openNight(page, '2026-12-20');
   assert.deepEqual(await signals(page), ['FlowLim.2s', 'RespRate.2s', 'Press.2s', 'Flow.40ms', 'glasgow']);
@@ -375,8 +390,9 @@ both('segnali scelti e riordinati si ritrovano alla riapertura', async (page, en
     await openNight(page, '2026-12-20');
     assert.deepEqual(await signals(page), DEFAULTS, broken);
   }
-  for (const signal of DEFAULTS) await page.locator(`#signals input[value="${signal}"]`).uncheck();
-  assert.equal(await text(page, 'plots'), 'Scegli almeno un segnale.');
+  for (const signal of DEFAULTS) await action(page, signal, 'Togli');
+  assert.deepEqual(await signals(page), []);
+  assert.match(await page.locator('#group-respiro .group-note').textContent(), /^scheda SD, 0 curve di \d+$/);
 });
 
 test('un originale perso è nominato e il resto si vede', async () => {
@@ -393,7 +409,8 @@ test('un originale perso è nominato e il resto si vede', async () => {
     assert.match(problems[1], /^Originale non letto: DATALOG\/20261220\/20261220_231500_BRP\.EDF\./);
     assert.equal(problems[2], 'Dati mancanti dalle 23:15:00 alle 00:45:00: all\'import c\'erano.');
     assert.equal(await text(page, 'events-note'), 'Eventi non disponibili.');
-    assert.equal(await curve(page, 'Flow.40ms', 0.5), null);
+    // Nel vuoto, ma fuori dalla scritta "Nessun dato" che sta al centro: il suo bordo ha il grigio della curva.
+    assert.equal(await curve(page, 'Flow.40ms', 0.4), null);
     near(await curve(page, 'Flow.40ms', 0.1), [28, 132], 'flusso rimasto');
     near(await curve(page, 'Press.2s', 0.5), [57, 57], 'pressione');
   });
@@ -414,7 +431,7 @@ test('se il server si ferma si dice, e quando torna la notte si apre', async () 
 both('dopo un import la notte aperta si rilegge', async page => {
   await openNight(page, '2026-12-21');
   await page.locator('#span button[value="120"]').click();
-  assert.match((await hover(page, 'Press.2s', 0.5))['Press.2s'], / · IPAP 9 cmH2O · EPAP 4 cmH2O$/);
+  assert.match((await hover(page, 'Press.2s', 0.5))['Press.2s'], / · IPAP \/ EPAP 9 \/ 4$/);
   const card = fs.mkdtempSync(path.join(os.tmpdir(), 'sg-sd-')), file = path.join(card, other().path);
   fs.mkdirSync(path.dirname(file), {recursive: true});
   fs.writeFileSync(file, therapyFile('PLD', 0, START + 86400000, 1200, {'Press.2s': 11}));
@@ -424,7 +441,7 @@ both('dopo un import la notte aperta si rilegge', async page => {
     await page.waitForFunction(() => /0 h 20/.test(document.getElementById('night-summary').textContent));
     await settle(page);
     assert.equal(await text(page, 'range'), 'Dalle 22:00:00 alle 22:20:00');
-    assert.match((await hover(page, 'Press.2s', 0.5))['Press.2s'], / · IPAP 11 cmH2O · EPAP 4 cmH2O$/);
+    assert.match((await hover(page, 'Press.2s', 0.5))['Press.2s'], / · IPAP \/ EPAP 11 \/ 4$/);
   } finally { fs.rmSync(card, {recursive: true, force: true}); }
 });
 
@@ -504,15 +521,15 @@ test('un import senza novità non sposta il fuoco, Esc vale anche dai comandi', 
       await page.waitForFunction(() => /Importate 0/.test(document.getElementById('status').textContent));
       await settle(page);
       assert.equal(await page.evaluate(() => document.activeElement.closest('#span')?.id), 'span');
-      // Una casella viene ricreata: il fuoco va al titolo. "Avanti" sparisce sulla notte intera: va sulla durata.
-      for (const control of ['#signals input[value="Press.2s"]', '#later']) {
+      // Il pulsante di una curva resta suo. "Avanti" sparisce sulla notte intera: va sulla durata.
+      for (const control of ['.signal[data-signal="Press.2s"] .handle button', '#later']) {
         await page.locator('#span button[value="120"]').click();
         await page.locator(control).focus();
         await page.evaluate(() => { document.getElementById('status').textContent = ''; });
         await page.locator('#folder:enabled').setInputFiles(card);
         await page.waitForFunction(() => /Importate 0/.test(document.getElementById('status').textContent));
         await settle(page);
-        assert.equal(await page.evaluate(() => document.activeElement.id || document.activeElement.closest('#span')?.id), control === '#later' ? 'span' : 'night-title', control);
+        assert.equal(await page.evaluate(() => document.activeElement.closest('#span')?.id ?? document.activeElement.ariaLabel), control === '#later' ? 'span' : 'Azioni: Pressione IPAP', control);
       }
     } finally { fs.rmSync(card, {recursive: true, force: true}); }
   });
@@ -536,15 +553,15 @@ test('senza EPAP la pressione resta sola, e l\'EPAP ha anche il suo grafico', as
     await page.waitForFunction(() => document.getElementById('night-summary').textContent);
     await settle(page);
     near(await curve(page, 'Press.2s', 0.5), [80, 80], 'solo IPAP');
-    assert.equal(await page.locator('.legend').count(), 0);
-    assert.match((await hover(page, 'Press.2s', 0.5))['Press.2s'], /^\S+ · 9 cmH2O$/);
+    assert.equal((await legend(page)).includes('EPAP'), false);
+    assert.match((await hover(page, 'Press.2s', 0.5))['Press.2s'], /^\S+ · Pressione IPAP 9$/);
     await page.locator('#night-previous').click();
-    await page.waitForFunction(() => /21 dicembre 2026/.test(document.getElementById('night-title').textContent) && document.querySelector('.legend'));
-    await page.locator('#signals input[value="EprPress.2s"]').check();
+    await page.waitForFunction(() => /21 dicembre 2026/.test(document.getElementById('night-title').textContent) && /EPAP/.test(document.getElementById('curve-legend').textContent));
+    await add(page, 'EprPress.2s');
     await settle(page);
     near(await curve(page, 'EprPress.2s', 0.5), [80, 80], 'EPAP da sola');
     near(await curve(page, 'Press.2s', 0.5, '--epap'), [150, 150], 'EPAP sovrapposta');
-    assert.match((await hover(page, 'Press.2s', 0.5))['EprPress.2s'], / · 4 cmH2O$/);
+    assert.match((await hover(page, 'Press.2s', 0.5))['EprPress.2s'], / · Pressione EPAP 4$/);
   }, {files: [...sample(), other(), alone]});
 });
 
@@ -679,7 +696,7 @@ both('una notte Philips: intervalli, eventi, statistiche e impostazioni', async 
   await page.locator('#later').click();
   await settle(page);
   near(await curve(page, 'PRS1.TotalLeak', 0.5), [80, 80], 'perdite 20');
-  assert.match((await hover(page, 'PRS1.TotalLeak', 0.9))['PRS1.TotalLeak'], / · 20 L\/min$/);
+  assert.match((await hover(page, 'PRS1.TotalLeak', 0.9))['PRS1.TotalLeak'], / · Perdite totali, sfiato compreso 20$/);
 
   await tab(page, 'numeri');
   assert.deepEqual((await statRows(page)).find(([name]) => /^Perdite totali/.test(name)).slice(1), ['L/min', '20', '20', '40', '40', '30']);
@@ -772,7 +789,7 @@ test('Philips: la notte dice perché non c\'è Glasgow', async () => {
   await withNights('browser', async page => {
     await openNight(page, '2024-01-01');
     assert.equal(await text(page, 'glasgow-note'), 'Glasgow non disponibile: richiede il flusso ResMed a 25 Hz, quello Philips è a 5 Hz.');
-    assert.equal(await page.locator('#signals input[value="glasgow"]').count(), 0);
+    assert.equal((await offered(page)).includes('glasgow'), false);
   }, {files: philipsCard()});
 });
 
@@ -845,7 +862,7 @@ both('il grafico Glasgow si nasconde, si sposta e si ritrova; chi aveva già sce
   await openNight(page, '2026-12-21');
   assert.deepEqual(await signals(page), ['Flow.40ms', 'glasgow']);
   assert.equal(await page.locator('.signal[data-signal="glasgow"] .export').count(), 0);
-  await page.getByRole('button', {name: 'Sposta su: Glasgow'}).click();
+  await action(page, 'glasgow', 'Sposta su');
   assert.deepEqual(await signals(page), ['glasgow', 'Flow.40ms']);
   await openApp(page, env);
   await openNight(page, '2026-12-21');
@@ -853,11 +870,11 @@ both('il grafico Glasgow si nasconde, si sposta e si ritrova; chi aveva già sce
   assert.deepEqual(await signals(page), ['glasgow', 'Flow.40ms']);
   assert.ok(await curve(page, 'Flow.40ms', 0.5));
   // Da solo: il cursore si vede lo stesso.
-  await page.locator('#signals input[value="Flow.40ms"]').uncheck();
+  await action(page, 'Flow.40ms', 'Togli');
   await settle(page);
   assert.match((await hover(page, 'glasgow', 0.5)).glasgow, /Glasgow medio/);
-  await page.locator('#signals input[value="Flow.40ms"]').check();
-  await page.locator('#signals input[value="glasgow"]').uncheck();
+  await add(page, 'Flow.40ms');
+  await action(page, 'glasgow', 'Togli');
   await openApp(page, env);
   await openNight(page, '2026-12-21');
   assert.deepEqual(await signals(page), ['Flow.40ms']);
@@ -871,16 +888,35 @@ both('le curve Glasgow si scelgono e si ritrovano, e si interrompono nella pausa
   await kind.getByRole('button', {name: 'Curve'}).click();
   await settle(page);
   assert.deepEqual(await series(), ['overall', 'flatTop', 'topHeavy']);
-  // Top Heavy a 1 e il totale a 3 su 9, da 270 px (zero) a 10 px (massimo). Nella pausa niente.
-  const at = (fraction, color) => curve(page, 'glasgow', fraction, color);
-  const reached = async (color, y, from, to) => { for (let f = from; f < to; f += 0.001) { const found = await at(f, color); if (found && Math.abs(found[0] - y) <= 4) return true; } return false; };
-  assert.ok(await reached('--glasgow-4', 10, 0.02, 0.04), 'Top Heavy');
-  assert.equal(await reached('--glasgow-3', 10, 0.02, 0.04), false, 'Flat Top ha gli stessi valori: sta sotto');
-  assert.ok(await reached('--glasgow-0', 183, 0.02, 0.04), 'totale');
-  for (const f of [0.2, 0.5, 0.8]) for (const color of ['--glasgow-0', '--glasgow-3', '--glasgow-4']) assert.equal(await at(f, color), null);
+  // Totale a 3 su 9 e Top Heavy a 1, da 270 px (zero) a 10 px (massimo). Nella pausa niente.
+  // covered: quante colonne di un tratto hanno la linea a quell'altezza.
+  const covered = (y, from = 0.02, to = 0.2) => plot(page, 'glasgow').evaluate((host, [y, from, to]) => {
+    const canvas = host.querySelector('canvas'), dpr = devicePixelRatio, x = f => Math.round((60 + f * (host.clientWidth - 72)) * dpr);
+    const probe = document.createElement('i');
+    probe.style.color = 'var(--testo)';
+    host.append(probe);
+    const [r, g, b] = getComputedStyle(probe).color.match(/\d+/g).map(Number);
+    probe.remove();
+    const width = x(to) - x(from), {data} = canvas.getContext('2d').getImageData(x(from), (y - 2) * dpr, width, 4 * dpr);
+    const columns = new Set();
+    for (let i = 0; i < data.length; i += 4) if (data[i + 3] > 128 && Math.abs(data[i] - r) + Math.abs(data[i + 1] - g) + Math.abs(data[i + 2] - b) < 60) columns.add(i / 4 % width);
+    return columns.size / width;
+  }, [y, from, to]);
+  const strokes = () => page.locator('.signal[data-signal="glasgow"] .series label').evaluateAll(list => Object.fromEntries(list.filter(l => l.querySelector('.stroke').dataset.stroke).map(l => [l.textContent, l.querySelector('.stroke').dataset.stroke])));
+  assert.deepEqual(await strokes(), {Totale: 'solid', 'Flat Top': 'dashed', 'Top Heavy': 'dotted'});
+  const solid = await covered(183, 0.01, 0.06);
+  assert.ok(solid > 0.95, `totale continuo ${solid}`);
+  for (const f of [0.2, 0.5, 0.8]) assert.equal(await covered(183, f, f + 0.005), 0, `pausa ${f}`);
+  // Tre è il massimo: le altre si spengono e si dice perché.
+  assert.ok(await page.getByLabel('No Pause').isDisabled());
+  const full = page.locator('.signal[data-signal="glasgow"] .full');
+  assert.match(await full.textContent(), /^Al massimo 3 curve insieme/);
   await page.getByLabel('Top Heavy').uncheck();
   await settle(page);
-  assert.ok(await reached('--glasgow-3', 10, 0.02, 0.04), 'Flat Top');
+  assert.equal(await page.getByLabel('No Pause').isDisabled(), false);
+  assert.equal(await full.isVisible(), false);
+  const dashed = await covered(10, 0.01, 0.06);
+  assert.ok(dashed > 0.4 && dashed < 0.85, `tratteggio ${dashed}`);
   await page.getByLabel('No Pause').check();
   await openApp(page, env);
   await openNight(page, '2026-12-20');
@@ -905,7 +941,7 @@ both('le statistiche per respiro sono della notte intera, anche con il grafico n
   // Onda a cima piatta: tre difetti in ogni inspirazione.
   assert.deepEqual(await rows(page, 'glasgow-breaths'), [['Difetti per inspirazione', '3', '3', '3', '3', '3']]);
   await page.locator('#span button[value="120"]').click();
-  await page.locator('#signals input[value="glasgow"]').uncheck();
+  await action(page, 'glasgow', 'Togli');
   await settle(page);
   assert.deepEqual(await rows(page, 'glasgow-breaths'), [['Difetti per inspirazione', '3', '3', '3', '3', '3']]);
   // Una notte di solo PLD non le ha.
@@ -1078,17 +1114,16 @@ both('la fascia si collega dalla pagina, si vede nella notte e si nasconde', asy
     return Array.from(c.getContext('2d').getImageData(x, 0, 1, c.height - 30 * devicePixelRatio).data);
   }, fraction);
   assert.notDeepEqual(await column(0.02), await column(0.5));
-  // Appena prima dell'avviso scritto nel grafico, che è grigio come la curva.
-  assert.equal(await curve(page, 'polar:ecg', 0.005), null);
-  assert.match((await hover(page, 'polar:hr', 0.02))['polar:ecg'], /ingrandisci per leggere$/);
+  assert.ok(await box(page, 'polar:ecg').isVisible());
+  assert.equal((await hover(page, 'polar:hr', 0.02))['polar:ecg'], null);
   await page.locator('#span button[value="120"]').click();
   await settle(page);
   assert.ok(await curve(page, 'polar:ecg', 0.5));
   const shown = await hover(page, 'polar:hr', 0.5);
-  assert.match(shown['polar:hr'], /^22:01:00 · 60 bpm$/);
-  assert.match(shown['polar:rr'], /· 1000 ms$|· 1\.000 ms$/);
-  assert.match(shown['polar:hrv'], /· 32 ms$/);
-  assert.match(shown['polar:ecg'], /· -?[\d.]+ µV$/);
+  assert.match(shown['polar:hr'], /^22:01:00 · Frequenza cardiaca 60$/);
+  assert.match(shown['polar:rr'], /· Intervalli R-R 1\.?000$/);
+  assert.match(shown['polar:hrv'], /· HRV \(RMSSD, candidato\) 32$/);
+  assert.match(shown['polar:ecg'], /· ECG -?[\d.]+$/);
 
   page.once('dialog', dialog => dialog.accept());
   await page.getByRole('button', {name: /^Nascondi la registrazione/}).click();
@@ -1118,13 +1153,13 @@ test('un originale della fascia perso si dice nel suo grafico, gli altri restano
     await page.locator('#span button[value="120"]').click();
     await settle(page);
     assert.ok(await curve(page, 'Press.2s', 0.5));
-    // Lontano dall'avviso scritto a sinistra nel grafico, che è grigio come la curva.
-    assert.equal(await curve(page, 'polar:ecg', 0.8), null);
+    assert.match(await box(page, 'polar:ecg').innerText(), /^Il file originale di questa curva non si legge\. Il resto della notte è visibile\.\s+Dati Polar non letti\./);
+    assert.equal(await plot(page, 'polar:ecg').isVisible(), false);
     // Il cursore degli altri segnali funziona ancora.
     const shown = await hover(page, 'Press.2s', 0.5);
-    assert.match(shown['Press.2s'], /IPAP 6 cmH2O/);
-    assert.match(shown['polar:hr'], /60 bpm$/);
-    assert.match(shown['polar:ecg'], /nessun dato$/);
+    assert.match(shown['Press.2s'], /IPAP \/ EPAP 6 \/ /);
+    assert.match(shown['polar:hr'], /Frequenza cardiaca 60$/);
+    assert.equal(shown['polar:ecg'], null);
     assert.equal(await text(page, 'night-status'), '');
   });
 });
@@ -1194,11 +1229,11 @@ both('da ogni grafico si scarica il CSV della finestra o del segnale intero', as
   await openNight(page, '2026-12-20');
   await fakePicker(page);
   await page.locator('#span button[value="30"]').click();
-  await card(page).getByRole('button', {name: 'CSV della finestra: Flusso'}).click();
+  await action(page, 'Flow.40ms', 'CSV della finestra');
   await exportNote(page, /CSV salvato/);
   assert.equal((await written(page)).split('\n').length, 750 + 2);
   assert.equal(await page.evaluate(() => window.suggested), '2026-12-20_Flusso_finestra.csv');
-  await card(page).getByRole('button', {name: 'CSV del segnale intero: Flusso'}).click();
+  await action(page, 'Flow.40ms', 'CSV del segnale intero');
   await exportNote(page, /CSV salvato: [\d.]{6,} righe/);
   assert.ok((await written(page)).split('\n').length > 100000);
   assert.equal(await page.evaluate(() => window.suggested), '2026-12-20_Flusso_intero.csv');
@@ -1208,7 +1243,7 @@ both('senza "Salva con nome" il file si scarica dal browser', async page => {
   await openNight(page, '2026-12-20');
   await page.evaluate(() => { delete window.showSaveFilePicker; });
   await page.locator('#span button[value="30"]').click();
-  const [download] = await Promise.all([page.waitForEvent('download'), card(page).getByRole('button', {name: 'CSV della finestra: Flusso'}).click()]);
+  const [download] = await Promise.all([page.waitForEvent('download'), action(page, 'Flow.40ms', 'CSV della finestra')]);
   assert.equal(download.suggestedFilename(), '2026-12-20_Flusso_finestra.csv');
   assert.equal(fs.readFileSync(await download.path(), 'utf8').split('\n').length, 750 + 2);
 });
@@ -1220,12 +1255,12 @@ both('l\'esportazione si annulla e non resta un file vuoto', async page => {
   await page.evaluate(() => { window.hold = m => m.method === 'exportSignal'; });
   const cancel = card(page).getByRole('button', {name: 'Annulla l\'esportazione: Flusso'});
   assert.equal(await cancel.isVisible(), false);
-  await card(page).getByRole('button', {name: 'CSV del segnale intero: Flusso'}).click();
+  await action(page, 'Flow.40ms', 'CSV del segnale intero');
   await cancel.click();
   await exportNote(page, /Esportazione annullata/);
   assert.ok((await page.evaluate(() => window.posted)).some(m => m.cancel));
   assert.equal(await cancel.isVisible(), false);
-  assert.ok(await card(page).getByRole('button', {name: 'CSV della finestra: Flusso'}).isEnabled());
+  assert.ok(await card(page).locator('.curve-menu button', {hasText: 'CSV della finestra'}).isEnabled());
   // La risposta è trattenuta, il worker va avanti per conto suo: si aspetta che il file sparisca.
   const there = () => page.evaluate(async () => (await navigator.storage.getDirectory()).getFileHandle('uscita.csv').then(() => true, () => false));
   for (let i = 0; i < 100 && await there(); i++) await page.waitForTimeout(50);
@@ -1242,7 +1277,7 @@ test('senza "Salva con nome" oltre due milioni di righe non si scarica', () => w
   await openNight(page, '2026-12-20');
   await page.evaluate(() => { delete window.showSaveFilePicker; });
   const sensor = page.locator('.signal[data-signal="sensor:mV:EMG massetere"]');
-  await sensor.getByRole('button', {name: 'CSV del segnale intero: EMG massetere'}).click();
+  await action(page, 'sensor:mV:EMG massetere', 'CSV del segnale intero');
   await sensor.locator('.export [role=status]').filter({hasText: 'Chrome o Edge'}).waitFor();
 }));
 
@@ -1451,4 +1486,212 @@ for (const [what, events, presses, count, focus] of [
   for (let i = 0; i < presses; i++) { await page.keyboard.press('Enter'); await settle(page); }
   assert.equal(await text(page, 'event-count'), count);
   assert.equal(await page.evaluate(() => document.activeElement.id || document.activeElement.className), focus);
+}));
+
+test('le curve stanno in tre gruppi apribili; uno vuoto lo dice e propone come riempirlo', () => withNights('browser', async page => {
+  await openNight(page, '2026-12-20');
+  const head = name => page.locator(`#group-${name} .group-head`).innerText().then(t => t.replace(/\s+/g, ' ').trim());
+  assert.equal(await head('respiro'), 'Respiro scheda SD, 5 curve di 12');
+  assert.equal(await head('cuore'), 'Cuore nessun dato in questa notte Aggiungi dati Polar');
+  assert.equal(await head('sensori'), 'Sensori nessun dato in questa notte Aggiungi un sensore');
+  for (const name of ['Aggiungi dati Polar', 'Aggiungi un sensore']) {
+    const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.getByRole('button', {name}).click()]);
+    assert.ok(chooser);
+  }
+  // Un gruppo chiuso non mostra curve e non le chiede.
+  const toggle = page.locator('#group-respiro .group-toggle');
+  assert.equal(await toggle.getAttribute('aria-expanded'), 'true');
+  await toggle.press('Enter');
+  assert.equal(await toggle.getAttribute('aria-expanded'), 'false');
+  await settle(page);
+  assert.deepEqual(await signals(page), []);
+  const asked = () => page.evaluate(() => window.posted.filter(m => m.method === 'getSignalWindow').length);
+  const before = await asked();
+  await page.locator('#span button[value="600"]').click();
+  await settle(page);
+  assert.equal(await asked(), before);
+  await toggle.press('Enter');
+  await settle(page);
+  assert.deepEqual(await signals(page), DEFAULTS);
+  assert.ok(await curve(page, 'Press.2s', 0.5));
+}));
+
+test('il menu di una curva: sposta, togli e CSV; "Aggiungi una curva" elenca quelle spente per gruppo', () => withNights('browser', async page => {
+  await openNight(page, '2026-12-20');
+  const button = signal => page.locator(`.signal[data-signal="${signal}"] .handle button`);
+  const items = signal => page.locator(`.signal[data-signal="${signal}"] .curve-menu button`).evaluateAll(list => list.map(b => b.textContent + (b.disabled ? ' (spento)' : '')));
+  assert.equal(await button('Flow.40ms').getAttribute('aria-label'), 'Azioni: Flusso');
+  assert.deepEqual(await items('Flow.40ms'), ['Sposta su (spento)', 'Sposta giù', 'Togli', 'CSV della finestra', 'CSV del segnale intero']);
+  assert.deepEqual(await items('glasgow'), ['Sposta su', 'Sposta giù (spento)', 'Togli']);
+  await menu(page, 'Leak.2s');
+  await settle(page);
+  const opened = page.locator('.signal[data-signal="Leak.2s"] .curve-menu');
+  assert.ok(await opened.isVisible());
+  // Il menu sta vicino al suo pulsante.
+  const [near_, box] = [await button('Leak.2s').boundingBox(), await opened.boundingBox()];
+  assert.ok(Math.abs(box.x - near_.x) < 20 && (Math.abs(box.y - near_.y - near_.height) < 20 || Math.abs(box.y + box.height - near_.y) < 20), JSON.stringify([near_, box]));
+  await page.keyboard.press('Escape');
+  assert.equal(await opened.isVisible(), false);
+  assert.ok(await button('Leak.2s').evaluate(e => e === document.activeElement));
+  await action(page, 'Leak.2s', 'Togli');
+  assert.ok((await offered(page)).includes('MaskPress.2s'));
+  assert.ok((await offered(page)).includes('Leak.2s'));
+  assert.equal(await page.locator('#curve-menu small').first().textContent(), 'Respiro');
+  for (const signal of await offered(page)) await add(page, signal);
+  assert.ok(await page.locator('#curve-add').isDisabled());
+  assert.equal((await signals(page)).length, 12);
+}));
+
+// Quanti pixel di un colore, in sei colonne attorno a un punto del grafico: il retino, o la riga dei campioni esclusi.
+const ink = (page, signal, fraction, color) => plot(page, signal).evaluate((host, [fraction, color]) => {
+  const canvas = host.querySelector('canvas'), dpr = devicePixelRatio, x = Math.round((60 + fraction * (host.clientWidth - 72)) * dpr);
+  const probe = document.createElement('i');
+  probe.style.color = `var(${color})`;
+  host.append(probe);
+  const [r, g, b] = getComputedStyle(probe).color.match(/\d+/g).map(Number);
+  probe.remove();
+  const {data} = canvas.getContext('2d').getImageData(x, 10 * dpr, 6, canvas.height - 40 * dpr);
+  let count = 0;
+  for (let i = 0; i < data.length; i += 4) if (data[i + 3] && Math.abs(data[i] - r) + Math.abs(data[i + 1] - g) + Math.abs(data[i + 2] - b) < 24) count++;
+  return count;
+}, [fraction, color]);
+const box = (page, signal) => page.locator(`.signal[data-signal="${signal}"] .curve-state`);
+
+test('dove mancano i dati c\'è il retino; i campioni esclusi hanno la riga punteggiata', () => withNights('portatile', async (page, env) => {
+  await page.evaluate(async ([module, files]) => {
+    const archive = await (await import(module)).openArchive();
+    await archive.importSensor(files.map(({path, data}) => new File([Uint8Array.from(atob(data), c => c.charCodeAt(0))], path)), {night: '2026-12-20'});
+    archive.close();
+  }, [env.module, encode(writeRegular({start: START, seconds: 2100, range: [0, 900]}))]);
+  await openApp(page, env);
+  await openNight(page, '2026-12-20');
+  const sensor = 'sensor:mV:EMG massetere';
+  // Il vuoto del flusso tra le 23:00 e le 23:15.
+  assert.ok(await ink(page, 'Flow.40ms', 4000 / 12600, '--empty') > 20);
+  assert.ok(await ink(page, 'Flow.40ms', 0.1, '--empty') < 5);
+  // Il sensore va dalle 23:00 alle 23:35: prima è tutto retino, dentro c'è la riga degli esclusi.
+  assert.ok(await ink(page, sensor, 0.1, '--empty') > 20);
+  assert.ok(await ink(page, sensor, 0.35, '--testo-secondario') > 0);
+  assert.equal(await ink(page, 'Press.2s', 0.35, '--testo-secondario'), 0);
+}));
+
+test('un segnale senza più il suo originale resta in elenco e lo dice; gli altri si leggono', () => withNights('portatile', async (page, env) => {
+  const {DatabaseSync} = require('node:sqlite');
+  const db = new DatabaseSync(path.join(env.server.dir, 'archive.sqlite'), {readOnly: true, timeout: 5000});
+  for (const {sha256} of db.prepare("SELECT sha256 FROM sources WHERE path LIKE '%20261220%_BRP.EDF'").all()) fs.rmSync(path.join(env.server.dir, 'sources', sha256));
+  db.close();
+  await openNight(page, '2026-12-20');
+  assert.ok((await signals(page)).includes('Flow.40ms'));
+  assert.equal(await box(page, 'Flow.40ms').innerText(), 'Il file originale di questa curva non si legge. Il resto della notte è visibile.');
+  assert.equal(await plot(page, 'Flow.40ms').isVisible(), false);
+  assert.equal(await box(page, 'Press.2s').isVisible(), false);
+  assert.ok(await curve(page, 'Press.2s', 0.5));
+  assert.match((await hover(page, 'Press.2s', 0.5))['Press.2s'], /IPAP \/ EPAP 8 \/ 4/);
+  assert.equal(await page.locator('.signal[data-signal="Flow.40ms"] .curve-menu button', {hasText: 'CSV della finestra'}).isDisabled(), true);
+}));
+
+test('oltre dieci minuti al posto dell\'ECG c\'è il pulsante che ci porta', () => withNights('browser', async (page, env) => {
+  await storeBand(page, env.module);
+  await openApp(page, env);
+  await openNight(page, '2026-12-20');
+  assert.match(await box(page, 'polar:ecg').innerText(), /^L'ECG si vede con una finestra di 10 minuti o meno\./);
+  assert.equal(await plot(page, 'polar:ecg').isVisible(), false);
+  await page.getByRole('button', {name: 'Passa a 10 minuti'}).click();
+  await settle(page);
+  assert.equal(await page.evaluate(() => document.querySelector('#span [aria-pressed="true"]').value), '600');
+  assert.equal(await box(page, 'polar:ecg').isVisible(), false);
+  assert.ok(await plot(page, 'polar:ecg').isVisible());
+}));
+
+test('nome e unità a sinistra di ogni curva; il cursore mette nome e valore sopra, l\'ora sotto', () => withNights('browser', async page => {
+  await openNight(page, '2026-12-20');
+  const title = signal => page.locator(`.signal[data-signal="${signal}"] h3`);
+  assert.equal(await title('Flow.40ms').textContent(), 'Flusso L/min');
+  assert.equal(await title('Press.2s').textContent(), 'Pressione cmH2O');
+  const boxes = async () => [await title('Flow.40ms').boundingBox(), await plot(page, 'Flow.40ms').boundingBox()];
+  let [name, graph] = await boxes();
+  assert.ok(name.x + name.width <= graph.x, 'nome a sinistra');
+  await hover(page, 'Flow.40ms', 0.1);
+  const chips = await plot(page, 'Flow.40ms').locator('.cursor span').all();
+  const [clock, value] = await Promise.all(chips.map(c => c.boundingBox()));
+  assert.match(await chips[1].textContent(), /^Flusso -?\d+$/);
+  assert.ok(value.y + value.height <= clock.y - 100, 'valore sopra, ora sotto');
+  // Ai bordi le etichette restano dentro la finestra del grafico.
+  for (const fraction of [0, 1]) {
+    await hover(page, 'Flow.40ms', fraction);
+    for (const chip of chips) { const b = await chip.boundingBox(), p = await plot(page, 'Flow.40ms').boundingBox(); assert.ok(b.x >= p.x - 1 && b.x + b.width <= p.x + p.width + 1, `bordo ${fraction}`); }
+  }
+  await page.setViewportSize({width: 800, height: 900});
+  await settle(page);
+  [name, graph] = await boxes();
+  assert.ok(name.y + name.height <= graph.y, 'nome sopra');
+}));
+
+test('più di tre curve Glasgow salvate: restano le prime tre dell\'elenco', () => withNights('browser', async page => {
+  await page.evaluate(() => localStorage.setItem('sleep-guardian:night', '{"shown":["glasgow"],"order":["glasgow"],"glasgow":{"mode":"curves","series":["noPause","overall","variableAmp","skew","spike"]}}'));
+  await openApp(page, {origin: new URL(page.url()).origin});
+  await glasgowDone(page);
+  await openNight(page, '2026-12-21');
+  assert.deepEqual(await page.locator('.signal[data-signal="glasgow"] .series input:checked').evaluateAll(list => list.map(e => e.value)), ['overall', 'skew', 'spike']);
+}, {files: [brp(21, 1)]}));
+
+test('a esportazione in corso i CSV di quella curva restano spenti, anche se le curve si spostano', () => withNights('browser', async page => {
+  await openNight(page, '2026-12-20');
+  await fakePicker(page);
+  await page.evaluate(() => { window.hold = m => m.method === 'exportSignal'; });
+  await action(page, 'Flow.40ms', 'CSV del segnale intero');
+  await card(page).getByRole('button', {name: 'Annulla l\'esportazione: Flusso'}).waitFor();
+  await action(page, 'Leak.2s', 'Sposta su');
+  await settle(page);
+  assert.ok(await page.locator('.signal[data-signal="Flow.40ms"] .curve-menu button', {hasText: 'CSV della finestra'}).isDisabled());
+  await card(page).getByRole('button', {name: 'Annulla l\'esportazione: Flusso'}).click();
+  await exportNote(page, /Esportazione annullata/);
+  assert.equal(await page.locator('.signal[data-signal="Flow.40ms"] .curve-menu button', {hasText: 'CSV della finestra'}).isDisabled(), false);
+}));
+
+test('a 390 px un valore lungo sotto il cursore va a capo e non allarga la pagina', () => withNights('browser', async page => {
+  await page.setViewportSize({width: 390, height: 800});
+  const found = await page.evaluate(async () => {
+    const {createPlot} = await import('/app/plot.js'), plot = createPlot({onZoom() {}, onPan() {}, onCursor() {}, onNote() {}});
+    document.querySelector('main').append(plot.element);
+    plot.show({start: 0, end: 1000, window: {lo: 0, hi: 1, segments: []}, overlay: null, events: [], notes: []});
+    plot.cursor(500, 'HRV (RMSSD, candidato) 32 (escluso dal controllo di qualità)', '22:00:00');
+    const chip = plot.element.querySelector('.cursor span:last-child').getBoundingClientRect(), box = plot.element.getBoundingClientRect();
+    return {out: Math.max(box.left - chip.left, chip.right - box.right), page: document.documentElement.scrollWidth};
+  });
+  assert.ok(found.out <= 1 && found.page <= 390, JSON.stringify(found));
+}));
+
+test('con un originale della fascia perso il suo riquadro resta mentre la vista si sposta', () => withNights('portatile', async (page, env) => {
+  await storeBand(page, env.module);
+  const read = url => page.evaluate(u => fetch(u, {headers: {'X-Sleep-Guardian': '1'}}).then(r => r.json()), url);
+  const hr = band.find(f => f.path.endsWith('000_hr.csv')), rows = await read('/api/polar'), sources = await read('/api/sources');
+  const file = rows[0].files.find(f => f.name === path.basename(hr.path));
+  fs.rmSync(path.join(env.server.dir, 'sources', sources.find(s => s.operation === file.operation && s.path.endsWith('/000_hr.csv')).sha256));
+  await openApp(page, env);
+  await openNight(page, '2026-12-20');
+  await page.locator('#span button[value="600"]').click();
+  await settle(page);
+  assert.ok(await box(page, 'polar:hr').isVisible());
+  await page.evaluate(() => { window.hold = m => m.method === 'getSignalWindow'; });
+  await page.locator('#later').click();
+  assert.ok(await box(page, 'polar:hr').isVisible(), 'il riquadro resta in attesa della risposta');
+  await page.evaluate(() => { window.hold = null; window.held.splice(0).forEach(f => f()); });
+  await settle(page);
+  assert.ok(await box(page, 'polar:hr').isVisible());
+  assert.ok(await curve(page, 'Press.2s', 0.5));
+}));
+
+test('senza orari e senza originali restano il riepilogo e la nota al mezzogiorno di quel giorno', () => withNights('portatile', async (page, env) => {
+  const {DatabaseSync} = require('node:sqlite');
+  const db = new DatabaseSync(path.join(env.server.dir, 'archive.sqlite'), {timeout: 5000});
+  const {payload} = db.prepare("SELECT payload FROM catalog WHERE key = '2026-12-20'").get();
+  db.prepare("UPDATE catalog SET payload = ? WHERE key = '2026-12-20'").run(JSON.stringify({...JSON.parse(payload), intervals: [], usage: 0}));
+  for (const {sha256} of db.prepare("SELECT sha256 FROM sources WHERE path LIKE '%20261220%'").all()) fs.rmSync(path.join(env.server.dir, 'sources', sha256), {force: true});
+  db.close();
+  await openApp(page, env);
+  await openNight(page, '2026-12-20');
+  assert.equal(await page.locator('#night-body').isVisible(), false);
+  await page.locator('#note-add').click();
+  assert.match(await page.locator('#note-start').inputValue(), /^2026-12-20T12:00/);
 }));

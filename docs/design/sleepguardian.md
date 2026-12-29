@@ -56,6 +56,8 @@ I `dato-*` sono tutti grigi: qui conta quale grigio, non la tinta.
 | Sensori esterni, per esempio EMG | `dato-verde` |
 | Indice Glasgow | `dato-ardesia` |
 
+Curve Glasgow: al massimo 3 insieme, in `testo`, distinte dal tratto (continuo, tratteggiato, punteggiato).
+
 ## Simboli degli eventi
 
 | Evento | Forma | Colore |
