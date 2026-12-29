@@ -2029,3 +2029,13 @@ test('server fermo a metà: ci si ferma e la pagina si sblocca', async () => {
     remove();
   }, {files: threeNights});
 });
+
+both('la notte usa tutta la finestra, le altre viste restano a 1296 px', async page => {
+  await page.setViewportSize({width: 1920, height: 900});
+  await openNight(page, '2026-12-20');
+  const widths = () => page.evaluate(() => ['main', '.ap-testata > div'].map(s => document.querySelector(s).clientWidth));
+  assert.deepEqual(await widths(), [1920, 1920]);
+  await page.evaluate(() => { location.hash = 'recap'; });
+  await page.locator('#view-recap').waitFor();
+  assert.deepEqual(await widths(), [1296, 1296]);
+});
