@@ -4,12 +4,11 @@ import {eventGroups} from './events.js';
 import {number,clock,clockAxis} from './format.js';
 import {timeAxis} from './axes.js';
 import {createEventSymbol} from './symbols.js';
-import {iconSvg} from './ui.js';
+import {iconSvg,noteIcon} from './ui.js';
 
 const LABELS={'Obstructive apnea':'Apnee ostruttive','Central apnea':'Apnee centrali'};
 const element=(tag,className,...content)=>{const e=document.createElement(tag);e.className=className;e.append(...content);return e;};
 const hidden=e=>{e.ariaHidden='true';return e;};
-const iconOf=media=>media.some(m=>m.type.startsWith('audio/'))?'audio':media.length?'image':'text';
 
 // go(da, a): porta i grafici sulla nota.
 export function createStrip({root,go}){
@@ -24,8 +23,8 @@ export function createStrip({root,go}){
  // shortcut: note vicine si coprono e col mouse si raggiunge l'ultima; le altre dalla scheda Note. Raggrupparle se succede spesso.
  function pins(){
   notesTrack?.replaceChildren(...notes.filter(n=>n.end>=night.origin&&n.start<=night.end).map(({start,end,title,media})=>{
-   const b=element('button','ap-btn ap-btn--icona strip-note',iconSvg(iconOf(media)));
-   b.type='button';b.dataset.icon=iconOf(media);b.ariaLabel=`Vai alla nota delle ${clock(start)}: ${title||'senza titolo'}`;
+   const b=element('button','ap-btn ap-btn--icona strip-note',iconSvg(noteIcon(media)));
+   b.type='button';b.dataset.icon=noteIcon(media);b.ariaLabel=`Vai alla nota delle ${clock(start)}: ${title||'senza titolo'}`;
    b.onclick=()=>go(start,end);
    b.style.left=`clamp(22px, ${at(start)}%, 100% - 22px)`;
    return b;

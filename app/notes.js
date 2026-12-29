@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Note della notte aperta: elenco, modulo per scriverle nel pannello e loro allegati.
-import {clock} from './format.js';
+import {clock,timeSpan,mediaKinds} from './format.js';
+import {createSelector,iconSvg,noteIcon} from './ui.js';
 
 const $=id=>document.getElementById(id);
 function button(text,label,onclick){const b=document.createElement('button');b.type='button';b.className='ap-btn';b.textContent=text;b.ariaLabel=label;b.onclick=onclick;return b;}
 // Gli orari sono quelli dell'apparecchio: nei campi si scrivono senza fuso.
 const toField=time=>new Date(time).toISOString().slice(0,23);
 const fromField=value=>Date.parse(value+'Z');
-const span=({start,end})=>end>start?`${clock(start)} - ${clock(end)}`:clock(start);
 
 // archive(): l'archivio aperto. go(da, a): porta i grafici sulla nota. onChange(note): sono cambiate quelle della notte.
 // onOpen(): il modulo si è aperto e va mostrato.
@@ -34,18 +34,26 @@ export function createNotes({archive,go,onChange,onOpen}){
   release();loading=new AbortController();
   $('note-status').textContent=list.length?'':'Nessuna nota. Doppio clic su un grafico per aggiungerne una.';
   $('note-list').replaceChildren(...list.map(note=>{
-   const li=document.createElement('li'),title=document.createElement('strong'),details=document.createElement('details'),summary=document.createElement('summary'),name=note.title||'senza titolo';
-   title.textContent=`${span(note)} · ${name}`;
-   const about=`la nota delle ${clock(note.start)}: ${name}`;
-   li.append(title,' ',button('Vai','Vai al'+about,()=>go(note.start,note.end)),' ',button('Modifica','Modifica '+about,()=>edit(note,note.revision)),
-    ' ',button('Rimuovi','Rimuovi '+about,()=>remove(note)));
+   const li=document.createElement('li'),head=document.createElement('p'),title=document.createElement('strong'),text=document.createElement('p');
+   li.className='note-card';head.className='note-head';
+   title.textContent=note.title?`${timeSpan(note)} · ${note.title}`:timeSpan(note);
+   head.append(iconSvg(noteIcon(note.media)),title);
+   text.className='note-text';text.textContent=note.text;
+   li.append(head,text);
    if(outside(note)){const p=document.createElement('p');p.className='warning ap-avviso';p.textContent='Fuori dai tratti registrati: controlla l\'orario.';li.append(p);}
-   summary.textContent='Testo'+(note.media.length?` e ${note.media.length} ${note.media.length===1?'allegato':'allegati'}`:'');
-   const text=document.createElement('p');text.className='note-text';text.textContent=note.text;
-   details.append(summary,text);
-   // Gli allegati si leggono solo aprendo la nota.
-   details.ontoggle=()=>{if(details.open&&!details.dataset.loaded){details.dataset.loaded='yes';show(note.media,details);}};
-   li.append(details);
+   if(note.media.length){
+    const details=document.createElement('details'),summary=document.createElement('summary');
+    summary.textContent='Apri '+mediaKinds(note.media).join(', ');
+    details.append(summary);
+    // Gli allegati si leggono solo aprendo la nota.
+    details.ontoggle=()=>{if(details.open&&!details.dataset.loaded){details.dataset.loaded='yes';show(note.media,details);}};
+    li.append(details);
+   }
+   const bar=document.createElement('div'),about=`la nota delle ${clock(note.start)}: ${note.title||'senza titolo'}`;
+   bar.className='note-actions';
+   bar.append(button('Vedi','Vedi '+about,()=>go(note.start,note.end)),button('Modifica','Modifica '+about,()=>edit(note,note.revision)),
+    button('Rimuovi','Rimuovi '+about,()=>remove(note)));
+   li.append(bar);
    return li;
   }));
  }
@@ -68,6 +76,25 @@ export function createNotes({archive,go,onChange,onOpen}){
   }
  }
 
+ const kind=createSelector({id:'note-kind',label:'Istante o intervallo',options:[['point','Istante'],['range','Intervallo']],value:'range',onChange:value=>{setKind(value);dirty=true;}});
+ $('note-heading').after(kind);
+ // Un istante ha un solo orario: la fine resta nel campo, spento, per ritrovarla.
+ function setKind(value){
+  const point=value==='point';
+  kind.value=value;
+  $('note-end-field').hidden=$('note-end').disabled=point;
+  $('note-start-label').textContent=point?'Quando':'Dalle';
+  if(!point&&!($('note-end').value>=$('note-start').value))$('note-end').value=$('note-start').value;
+ }
+ document.querySelector('.note-attach').append(...[['Foto','image'],['Audio','audio'],['Video','video']].map(([text,type])=>{
+  const b=button(text,'',()=>{$('note-files').accept=type+'/*';$('note-files').click();});
+  b.removeAttribute('aria-label');b.prepend(iconSvg(type));
+  return b;
+ }));
+ $('note-files').onchange=()=>{
+  form.media=[...form.media,...$('note-files').files];
+  $('note-files').value='';dirty=true;attached();
+ };
  // Chiude il modulo senza domande; il fuoco che era lì torna da dove è partito.
  function close(){
   if(!form)return;
@@ -85,6 +112,7 @@ export function createNotes({archive,go,onChange,onOpen}){
   $('note-heading').textContent=expected?'Modifica la nota':'Nuova nota';
   $('note-title').value=note.title;$('note-text').value=note.text;
   $('note-start').value=toField(note.start);$('note-end').value=toField(note.end);
+  setKind(note.end>note.start?'range':'point');
   $('note-error').textContent='';$('note-fields').disabled=false;
   attached();
   $('note-form').hidden=false;onOpen();
@@ -93,9 +121,10 @@ export function createNotes({archive,go,onChange,onOpen}){
  }
  function attached(){
   $('note-attached').replaceChildren(...form.media.map(item=>{
-   const li=document.createElement('li');
+   const li=document.createElement('li'),name=document.createElement('span');
+   name.textContent=item.name;
    // Il pulsante sparisce: il fuoco resta nel modulo, e con lui i tasti.
-   li.append(item.name+' ',button('Togli','Togli '+item.name,()=>{form.media=form.media.filter(m=>m!==item);dirty=true;attached();$('note-files').focus();}));
+   li.append(iconSvg(noteIcon([item])),name,button('Togli','Togli '+item.name,()=>{form.media=form.media.filter(m=>m!==item);dirty=true;attached();$('note-text').focus();}));
    return li;
   }));
  }
@@ -115,11 +144,11 @@ export function createNotes({archive,go,onChange,onOpen}){
  $('note-form').onkeydown=e=>{if(e.key==='Escape'){e.preventDefault();cancel();}};
  $('note-form').onsubmit=async e=>{
   e.preventDefault();
-  const saving=form,files=[...$('note-files').files];
+  const saving=form,start=fromField($('note-start').value);
   $('note-fields').disabled=true;$('note-error').textContent='';
   try{
-   await archive().saveAnnotation({id:saving.id,night:saving.night,start:fromField($('note-start').value),end:fromField($('note-end').value),
-    title:$('note-title').value,text:$('note-text').value,media:[...saving.media,...files]},saving.expected);
+   await archive().saveAnnotation({id:saving.id,night:saving.night,start,end:kind.value==='point'?start:fromField($('note-end').value),
+    title:$('note-title').value,text:$('note-text').value,media:saving.media},saving.expected);
    $('note-fields').disabled=false;
    if(form===saving)close();
   }catch(error){

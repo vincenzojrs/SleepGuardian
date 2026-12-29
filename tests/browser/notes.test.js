@@ -129,7 +129,7 @@ both('una nota si modifica, si raggiunge e si rimuove solo dopo la conferma', as
   assert.deepEqual(await titles(page), ['23:00:00 · <b>Titolo</b>']);
   assert.equal(await page.locator('.note-text').textContent(), '<img src=x onerror=alert(1)>\nseconda riga');
   assert.equal(await page.locator('#note-list b, #note-list img').count(), 0);
-  await page.locator('#note-list').getByRole('button', {name: /^Vai alla nota/}).click();
+  await page.locator('#note-list').getByRole('button', {name: /^Vedi la nota/}).click();
   await settle(page);
   assert.equal(await range(page), 'Dalle 22:59:00 alle 23:01:00');
 
@@ -423,4 +423,56 @@ both('il testo non salvato si lascia solo dopo una conferma: altra notte, chiusu
   await page.locator('#night-previous').click();
   await page.waitForFunction(() => /Nessuna nota/.test(document.getElementById('note-status').textContent));
   assert.equal(await dialog(page).isVisible(), false);
+});
+
+both('un istante ha un solo orario e si salva con inizio e fine uguali; tornando a intervallo la fine si ritrova', async page => {
+  await page.locator('#span button[value="600"]').click();
+  await page.locator('#note-add').click();
+  const kind = value => page.locator(`#note-kind button[value="${value}"]`);
+  assert.equal(await kind('range').getAttribute('aria-pressed'), 'true');
+  await kind('point').click();
+  assert.equal(await page.locator('#note-end').isVisible(), false);
+  await kind('range').click();
+  assert.equal(await page.locator('#note-end').inputValue(), '2026-12-20T22:10');
+  await kind('point').click();
+  await fill(page, {title: 'Qui', start: '2026-12-20T23:00:00'});
+  await save(page);
+  assert.deepEqual(await titles(page), ['23:00:00 · Qui']);
+  await page.getByRole('button', {name: /^Modifica la nota/}).click();
+  assert.equal(await kind('point').getAttribute('aria-pressed'), 'true');
+});
+
+both('Foto, Audio e Video aggiungono file diversi, che si tolgono anche prima di salvare', async (page, env, asked) => {
+  const [first, second] = markers();
+  const [photo, audio, video] = [...first.media, second.media[1]].map(m => ({name: m.name, mimeType: m.type, buffer: m.data}));
+  await page.locator('#note-add').click();
+  for (const [kind, accept, file] of [['Foto', 'image/*', photo], ['Audio', 'audio/*', audio], ['Video', 'video/*', video]]) {
+    const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.locator('#note-form').getByRole('button', {name: kind, exact: true}).click()]);
+    assert.equal(await chooser.element().getAttribute('accept'), accept);
+    await chooser.setFiles(file);
+  }
+  const names = () => page.locator('#note-attached li span').allTextContents();
+  assert.deepEqual(await names(), [photo.name, audio.name, video.name]);
+  await page.getByRole('button', {name: `Togli ${photo.name}`}).click();
+  assert.deepEqual(await names(), [audio.name, video.name]);
+  await fill(page, {title: 'Due allegati'});
+  await save(page);
+  assert.equal(await page.locator('#note-list summary').textContent(), 'Apri audio, video');
+  asked.length = 0;
+  await open(page, env);
+  assert.deepEqual(asked, []);
+  await page.locator('#note-list summary').click();
+  await page.waitForFunction(() => document.querySelectorAll('#note-list figure').length === 2);
+});
+
+both('ogni nota in elenco è una scheda con il testo in vista e Vedi, Modifica, Rimuovi', async page => {
+  await page.locator('#note-add').click();
+  await fill(page, {text: 'Soffio dalla maschera', start: '2026-12-20T23:00:00', end: '2026-12-20T23:00:00'});
+  await save(page);
+  const card = page.locator('#note-list li.note-card');
+  assert.equal(await card.locator('.note-text').isVisible(), true);
+  assert.equal(await card.locator('.note-head svg').count(), 1);
+  assert.deepEqual(await titles(page), ['23:00:00']);
+  assert.deepEqual(await card.getByRole('button').allTextContents(), ['Vedi', 'Modifica', 'Rimuovi']);
+  assert.equal(await card.locator('details').count(), 0);
 });

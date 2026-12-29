@@ -60,6 +60,10 @@ export function polarText(message){
 const EVENTS={'Obstructive apnea':'Apnea ostruttiva','Central apnea':'Apnea centrale','Apnea':'Apnea','Hypopnea':'Ipopnea',
  'RERA':'RERA','Clear airway apnea':'Apnea a vie aperte','Flow limitation':'Limitazione di flusso','Vibratory snore':'Russamento vibratorio','Variable breathing':'Respiro variabile','Periodic breathing':'Respiro periodico','Large leak':'Perdita elevata','Pressure pulse':'Impulso di pressione'};
 export const eventName=text=>Object.hasOwn(EVENTS,text)?EVENTS[text]:text;
+export const timeSpan=({start,end})=>end>start?`${clock(start)} - ${clock(end)}`:clock(start);
+// Che cosa c'è allegato a una nota, senza ripetizioni.
+const MEDIA={image:'foto',audio:'audio',video:'video'};
+export const mediaKinds=media=>[...new Set(media.map(m=>MEDIA[m.type.split('/')[0]]??'file'))];
 const COUNTS=['','un','due','tre','quattro','cinque','sei','sette','otto','nove'];
 // La riga sotto la data della notte.
 export function nightSummary({usage,estimated,origin,end,intervals,polar,sensors}){

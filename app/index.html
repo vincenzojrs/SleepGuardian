@@ -249,11 +249,15 @@
       <fieldset id="note-fields">
         <h3 id="note-heading"></h3>
         <label class="ap-campo">Titolo <input id="note-title"></label>
-        <label class="ap-campo">Inizio <input id="note-start" type="datetime-local" step="0.001" required></label>
-        <label class="ap-campo">Fine <input id="note-end" type="datetime-local" step="0.001" required></label>
-        <label class="ap-campo">Testo <textarea id="note-text" rows="5"></textarea></label>
+        <label class="ap-campo"><span id="note-start-label"></span> <input id="note-start" type="datetime-local" step="0.001" required></label>
+        <label class="ap-campo" id="note-end-field">Alle <input id="note-end" type="datetime-local" step="0.001" required></label>
+        <label class="ap-campo">Che cosa è successo <textarea id="note-text" rows="5"></textarea></label>
+        <div role="group" aria-labelledby="note-attach-label">
+          <p id="note-attach-label" class="ap-nota">Allega (fino a 200 MB ciascuno)</p>
+          <div class="note-attach"></div>
+        </div>
+        <input id="note-files" type="file" multiple hidden>
         <ul id="note-attached"></ul>
-        <label class="ap-campo">Aggiungi immagini, audio o video, fino a 200 MB ciascuno <input id="note-files" type="file" multiple accept="image/*,audio/*,video/*"></label>
         <p id="note-error" class="ap-errore" role="alert"></p>
         <div class="bar">
           <button class="ap-btn ap-btn--contesto" id="note-save" type="submit">Salva</button>

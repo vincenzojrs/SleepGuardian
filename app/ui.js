@@ -18,7 +18,8 @@ export function createSelector({label,options,value,onChange,id}){
 }
 
 const ICONS={grip:'M7 4.5h.1M11 4.5h.1M7 9h.1M11 9h.1M7 13.5h.1M11 13.5h.1',
- text:'M3 4h12v8H8l-3 3v-3H3zM6 7h6M6 9.5h4',audio:'M7 4.5a2 2 0 0 1 4 0V9a2 2 0 0 1-4 0zM4.5 8.5a4.5 4.5 0 0 0 9 0M9 13v2.5',image:'M3 4h12v10H3zM3 12l3.5-3.5 3 3L12 9l3 3M11.5 6.8h.1'};
+ text:'M3 4h12v8H8l-3 3v-3H3zM6 7h6M6 9.5h4',audio:'M7 4.5a2 2 0 0 1 4 0V9a2 2 0 0 1-4 0zM4.5 8.5a4.5 4.5 0 0 0 9 0M9 13v2.5',image:'M3 4h12v10H3zM3 12l3.5-3.5 3 3L12 9l3 3M11.5 6.8h.1',video:'M3 5h8v8H3zM11 8l4-2.5v7L11 10'};
+export const noteIcon=media=>['audio','video'].find(kind=>media.some(m=>m.type.startsWith(kind+'/')))??(media.length?'image':'text');
 export function iconSvg(name){
  const make=tag=>document.createElementNS('http://www.w3.org/2000/svg',tag),svg=make('svg'),path=make('path');
  for(const [key,value] of Object.entries({width:18,height:18,viewBox:'0 0 18 18',fill:'none',stroke:'currentColor','stroke-width':1.7,'stroke-linecap':'round','stroke-linejoin':'round','aria-hidden':'true'}))svg.setAttribute(key,value);
