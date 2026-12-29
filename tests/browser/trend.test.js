@@ -22,7 +22,7 @@ after(async () => { await browser?.close(); });
 const spy = () => {
   window.draws = 0;
   const clear = CanvasRenderingContext2D.prototype.clearRect;
-  CanvasRenderingContext2D.prototype.clearRect = function (...args) { window.draws++; return clear.apply(this, args); };
+  CanvasRenderingContext2D.prototype.clearRect = function (...args) { if (this.canvas.className === 'chart-axis') window.draws++; return clear.apply(this, args); };
 };
 const channel = (mean, unit, withoutZeros) => ({unit, all: {mean}, ...(withoutZeros !== undefined && {withoutZeros: withoutZeros && {mean: withoutZeros}})});
 const night = (key, usage, {events = null, channels = {}} = {}) => ({key, usage, intervals: [], events, channels});
@@ -66,8 +66,26 @@ async function openApp(page, origin) {
 // Il tempo di ogni disegno già chiesto.
 const settle = page => page.evaluate(async () => { for (let i = 0; i < 5; i++) await new Promise(requestAnimationFrame); });
 const draws = page => page.evaluate(() => window.draws);
-const readout = page => page.locator('#readout').textContent();
-const pick = (page, metric, on = true) => page.locator(`#metrics input[value="${metric}"]`).setChecked(on);
+// La riga dei valori senza le medie mobili, che hanno le loro prove.
+const plain = text => text.replace(/, media [^·]+?(?= ·|$)/g, '');
+const readout = async page => plain(await page.locator('#readout').textContent());
+// Le caselle stanno nel menu dell'ingranaggio: un clic vale anche a menu chiuso.
+const tick = (page, selector, on = true) => page.locator(selector).evaluate((input, on) => { if (input.checked !== on) input.click(); }, on);
+const pick = (page, metric, on = true) => tick(page, `#metrics input[value="${metric}"]`, on);
+// Accese solo queste, in quest'ordine.
+const only = async (page, ...metrics) => {
+  for (const value of await chosen(page)) await pick(page, value, false);
+  for (const metric of metrics) await pick(page, metric);
+};
+const titles = page => page.locator('.metric-chart h3').allTextContents();
+const period = page => page.locator('#period').textContent();
+const slide = (page, from) => page.locator('#overview input').evaluate((input, from) => { input.value = from; input.dispatchEvent(new Event('input')); }, from);
+const away = async page => { await page.evaluate(() => { location.hash = 'note'; }); await settle(page); };
+const back = async page => {
+  await page.evaluate(() => { location.hash = 'recap'; });
+  await page.locator('#chart').evaluate(chart => chart.scrollIntoView({block: 'center'}));
+  await settle(page);
+};
 async function press(page, key) { await page.locator('#chart').press(key); await settle(page); return readout(page); }
 // Le notti nel grafico, dalla prima, scorse con la tastiera.
 async function shown(page) {
@@ -94,117 +112,121 @@ const cardOf = async (page, name) => (await latest(page)).cards.find(card => car
 const YEARS = Array.from({length: 1825}, (_, i) => night(keyOf(1824 - i), 4 + i % 5,
   {events: {apnea: i % 3, hypopnea: 1}, channels: {'Press.2s': channel(6 + i % 4, 'cmH2O'), 'Leak.2s': channel(i % 7, 'L/min')}}));
 
-for (const deviceScaleFactor of [1, 2]) test(`cinque anni a densità ${deviceScaleFactor}×: canvas entro la vista, prima e ultima barra selezionabili`, async () => {
+for (const deviceScaleFactor of [1, 2]) test(`cinque anni a densità ${deviceScaleFactor}×: un canvas per metrica, prima e ultima notte selezionabili`, async () => {
   await withCatalog(YEARS, async page => {
-    // Canvas largo quanto la vista e, alla notte scelta, la barra della prima metrica del colore giusto.
-    const check = async () => {
-      const size = await page.evaluate(() => {
-        const canvas = document.querySelector('#chart canvas'), host = document.getElementById('chart'), dpr = devicePixelRatio;
-        return {css: canvas.getBoundingClientRect().width, view: host.clientWidth, pixels: canvas.width, expected: Math.round(host.clientWidth * dpr),
-          offset: canvas.getBoundingClientRect().left - host.getBoundingClientRect().left};
-      });
-      assert.equal(size.css, size.view);
-      assert.equal(size.pixels, size.expected);
-      assert.equal(size.offset, 0);
-    };
-    const colours = () => page.evaluate(() => {
-      const canvas = document.querySelector('#chart canvas'), {data} = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height), found = new Set();
-      for (let i = 0; i < data.length; i += 4) found.add(`rgb(${data[i]}, ${data[i + 1]}, ${data[i + 2]})`);
-      return [...document.querySelectorAll('#metrics label')].filter(l => found.has(getComputedStyle(l.querySelector('.swatch')).backgroundColor)).map(l => l.querySelector('input').value);
-    });
-    const ends = async metrics => {
-      await check();
-      assert.deepEqual(await colours(), metrics);
+    // pointer: con un anno a 390 px una notte è meno di un pixel, e il clic va sulla più vicina.
+    const check = async (metrics, pointer = true) => {
+      assert.equal((await titles(page)).length, metrics);
+      for (const size of await page.locator('#chart canvas').evaluateAll(list => list.map(c => {
+        const host = document.getElementById('chart');
+        return {css: c.getBoundingClientRect().width, view: host.clientWidth, pixels: c.width, expected: Math.round(host.clientWidth * devicePixelRatio)};
+      }))) { assert.equal(size.css, size.view); assert.equal(size.pixels, size.expected); }
       for (const [key, i, side] of [['Home', 0, 'left'], ['End', 1824, 'right']]) {
         assert.ok((await press(page, key)).startsWith(dateLong(YEARS[i].key)), key);
-        assert.deepEqual(await colours(), metrics);
+        if (!pointer) continue;
         // Con il puntatore: si sceglie una notte vicina, poi quella sul bordo.
         await press(page, side === 'left' ? 'ArrowRight' : 'ArrowLeft');
-        const box = await page.locator('#chart canvas').boundingBox();
-        await page.mouse.click(side === 'left' ? box.x + 3 : box.x + box.width - 3, box.y + 100);
+        const box = await page.locator('#chart canvas').first().boundingBox();
+        await page.mouse.click(side === 'left' ? box.x + 48.2 : box.x + box.width - 1, box.y + 80);
         await page.mouse.move(0, 0);
-        assert.ok((await readout(page)).startsWith(dateLong(YEARS[i].key)), side);
+        assert.equal((await readout(page)).split(' · ')[0], dateLong(YEARS[i].key), side + ' ' + JSON.stringify(box));
       }
     };
-    // Si apre sulle notti più recenti.
-    assert.ok(await page.evaluate(() => { const c = document.getElementById('chart'); return c.scrollWidth - c.clientWidth - c.scrollLeft < 1; }));
-    await ends(['usage']);
-    for (const metric of ['hypopnea', 'mean:Press.2s', 'mean:Leak.2s']) await pick(page, metric);
+    // Si apre sulle 90 notti più recenti.
+    assert.equal(await period(page), `Dal ${dateLong(keyOf(89))} al ${dateLong(keyOf(0))}, una barra per notte`);
+    await check(3);
+    await pick(page, 'mean:Press.2s');
+    await page.setViewportSize({width: 390, height: 900});
+    await page.getByRole('button', {name: '1 anno'}).click();
     await settle(page);
-    await ends(['usage', 'hypopnea', 'mean:Press.2s', 'mean:Leak.2s']);
-    await pick(page, 'usage', false);
-    await page.setViewportSize({width: 600, height: 900});
-    await settle(page);
-    await ends(['hypopnea', 'mean:Press.2s', 'mean:Leak.2s']);
+    await check(4, false);
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
 
     // Il cursore cambia solo il testo.
-    const box = await page.locator('#chart canvas').boundingBox(), before_ = await draws(page);
+    const box = await page.locator('#chart canvas').first().boundingBox(), before_ = await draws(page);
     const text = new Set();
-    for (let x = 10; x < box.width; x += 60) { await page.mouse.move(box.x + x, box.y + 50); text.add(await readout(page)); }
+    for (let x = 50; x < box.width; x += 40) { await page.mouse.move(box.x + x, box.y + 50); text.add(await readout(page)); }
     await settle(page);
     assert.ok(text.size > 3);
     assert.equal(await draws(page), before_);
+
+    // Cambiare periodo e scorrere: ben sotto il tempo massimo.
+    const time = await page.evaluate(async () => {
+      const frame = () => new Promise(requestAnimationFrame);
+      await frame();
+      const start = performance.now();
+      document.querySelector('#period-span button[value="30"]').click();
+      const range = document.querySelector('#overview input');
+      range.value = 0;
+      range.dispatchEvent(new Event('input'));
+      await frame();
+      return performance.now() - start;
+    });
+    assert.ok(time < 200, time + ' ms');
   }, {deviceScaleFactor, viewport: {width: 1200, height: 900}});
 });
 
-test('scorrere e cambiare metrica conservano la posizione, con un disegno per fotogramma', async () => {
+test('periodo e barra di scorrimento: si scorre, si ritrova il periodo e un disegno per fotogramma', async () => {
   await withCatalog(YEARS, async page => {
-    const last = () => page.evaluate(() => { const c = document.getElementById('chart'); return (c.scrollLeft + c.clientWidth) / c.scrollWidth; });
-    await page.evaluate(() => { document.getElementById('chart').scrollLeft = 40000; });
+    assert.equal(await page.locator('#overview-count').textContent(), 'Scorri 1.825 notti');
+    assert.ok(await page.locator('#last-night').isDisabled());
+    await slide(page, 100);
     await settle(page);
-    const at = await last(), count = await draws(page);
-    await pick(page, 'apnea');
+    const at = `Dal ${dateLong(keyOf(1724))} al ${dateLong(keyOf(1635))}, una barra per notte`;
+    assert.equal(await period(page), at);
+    // Tre scelte nello stesso istante: un disegno solo, e il periodo resta.
+    const count = await draws(page);
+    await page.evaluate(() => { for (const m of ['hypopnea', 'mean:Press.2s', 'apnea']) document.querySelector(`#metrics input[value="${m}"]`).click(); });
     await settle(page);
     assert.equal(await draws(page) - count, 1);
-    // Tre scelte nello stesso istante: un disegno solo.
-    await page.evaluate(() => { for (const m of ['hypopnea', 'mean:Press.2s', 'mean:Leak.2s']) document.querySelector(`#metrics input[value="${m}"]`).click(); });
-    await settle(page);
-    assert.equal(await draws(page) - count, 2);
-    assert.ok(Math.abs(await last() - at) < 0.0002);
+    assert.equal(await period(page), at);
+    // Cambiando durata resta fermo il bordo destro.
+    await page.getByRole('button', {name: '30 notti'}).click();
+    assert.equal(await period(page), `Dal ${dateLong(keyOf(1664))} al ${dateLong(keyOf(1635))}, una barra per notte`);
+    await page.locator('#first-night').click();
+    assert.ok((await period(page)).startsWith(`Dal ${dateLong(keyOf(1824))}`));
+    assert.ok(await page.locator('#first-night').isDisabled());
+    await page.locator('#last-night').click();
+    await openApp(page, ORIGIN);
+    assert.equal(await page.locator('#period-span button[aria-pressed="true"]').textContent(), '30 notti');
+    assert.ok((await period(page)).includes(`al ${dateLong(keyOf(0))}`));
+  });
+  // Un archivio più corto del periodo non scorre.
+  await withCatalog(YEARS.slice(-1), async page => {
+    assert.ok(await page.locator('#overview input').isDisabled());
+    assert.equal(await page.locator('#overview-count').textContent(), '1 notte');
+    assert.ok((await press(page, 'ArrowLeft')).startsWith(dateLong(keyOf(0))));
   });
 });
 
-test('i filtri della v1 cambiano notti e valori', async () => {
+test('nel grafico: giorni di calendario, media di 14 giorni, sotto 4 ore e zeri', async () => {
   const resp = (mean, without) => ({channels: {'RespRate.2s': channel(mean, 'bpm', without)}});
   await withCatalog([night('2026-12-10', 6, resp(10, 12)), night('2026-12-11', 3, resp(0, null)), night('2026-12-13', 9),
     night('2026-12-20', 5, resp(20, 20))], async page => {
-    await pick(page, 'mean:RespRate.2s');
-    const rate = v => 'Frequenza respiratoria - media: ' + (v ? v + ' bpm' : 'non disponibile');
+    await only(page, 'usage', 'mean:RespRate.2s');
+    const rate = v => 'Frequenza del respiro: ' + (v ? v + ' bpm' : 'non disponibile');
     assert.deepEqual(await shown(page), [`10 dicembre 2026 · Uso: 6 h 00 · ${rate(10)}`, `11 dicembre 2026 · Uso: 3 h 00 · ${rate('0')}`,
       `13 dicembre 2026 · Uso: 9 h 00 · ${rate()}`, `20 dicembre 2026 · Uso: 5 h 00 · ${rate(20)}`]);
-    assert.deepEqual(await page.locator('#ranges li').allTextContents(), ['Uso: da 0 h 00 a 9 h 00', 'Frequenza respiratoria - media: da 0 bpm a 20 bpm']);
+    assert.equal(await page.locator('#readout').textContent(), `20 dicembre 2026 · Uso: 5 h 00, media 5 h 45 · ${rate(20)}, media 10 bpm`);
 
     await press(page, 'Home');
-    await page.locator('#exclude-zeros').check();
+    await tick(page, '#exclude-zeros');
     await page.waitForFunction(() => /12 bpm/.test(document.getElementById('readout').textContent));
     assert.deepEqual((await shown(page)).map(t => t.split(' · ')[2]), [rate(12), rate(), rate(), rate(20)]);
-    await page.locator('#exclude-zeros').uncheck();
-    await pick(page, 'mean:RespRate.2s', false);
+    await tick(page, '#exclude-zeros', false);
 
-    // Tre giorni di calendario: il 13 vede l'11 ma non il 10, il 20 nessun altro.
-    await page.locator('#smoothing').getByRole('button', {name: '3 giorni'}).click();
-    assert.deepEqual(await shown(page), ['10 dicembre 2026 · Uso: 6 h 00', '11 dicembre 2026 · Uso: 4 h 30', '13 dicembre 2026 · Uso: 6 h 00', '20 dicembre 2026 · Uso: 5 h 00']);
-    // La media si calcola dopo i filtri.
-    await page.locator('#hide-short').check();
-    assert.deepEqual(await shown(page), ['10 dicembre 2026 · Uso: 6 h 00', '13 dicembre 2026 · Uso: 9 h 00', '20 dicembre 2026 · Uso: 5 h 00']);
-    await page.locator('#from').fill('2026-12-11');
-    await page.locator('#to').fill('2026-12-19');
-    // La notte scelta, il 20, è uscita dai filtri.
-    assert.equal(await readout(page), '');
-    assert.deepEqual(await shown(page), ['13 dicembre 2026 · Uso: 9 h 00']);
-
-    await page.locator('#to').fill('2026-12-01');
-    assert.equal(await page.locator('#empty').textContent(), 'Nessuna notte con questi filtri.');
-    assert.equal(await page.locator('#chart').isVisible(), false);
-    assert.equal(await page.locator('#ranges li').count(), 0);
-    assert.equal(await readout(page), '');
-    await page.locator('#from').fill('');
-    await page.locator('#to').fill('');
-    assert.equal(await page.locator('#chart').isVisible(), true);
-    await settle(page);
-    assert.equal(await readout(page), '');
+    await tick(page, '#hide-short');
+    assert.deepEqual((await shown(page)).map(t => t.split(' · ')[0]), ['10 dicembre 2026', '13 dicembre 2026', '20 dicembre 2026']);
+    assert.equal(await page.locator('#gap-legend').textContent(), 'Spazio vuoto: nessun dato o notte sotto 4 ore');
+    // La media non conta la notte nascosta.
+    assert.match(await page.locator('#readout').textContent(), /Uso: 5 h 00, media 6 h 40/);
     // La tabella non segue i filtri.
     assert.equal(await page.locator('#nights tbody tr').count(), 4);
+
+    await only(page);
+    assert.equal(await page.locator('#empty').textContent(), 'Scegli almeno una metrica.');
+    assert.equal(await page.locator('#chart').isVisible(), false);
+    assert.equal(await readout(page), '');
   });
 });
 
@@ -225,8 +247,7 @@ test('in cima al Recap: la frase, il periodo e le medie con il confronto, qualun
         ['Uso', '6 h 00', 'prima 6 h 00, come al solito', '14 notti con dati su 14'],
         ['Pressione', '9,0 cmH2O', 'prima 9,0, come al solito', '14 notti con dati su 14']]};
     assert.deepEqual(await latest(page), expected);
-    await page.locator('#from').fill(keyOf(1));
-    await page.locator('#hide-short').check();
+    await tick(page, '#hide-short');
     await settle(page);
     assert.deepEqual(await latest(page), expected);
     await page.setViewportSize({width: 390, height: 844});
@@ -266,20 +287,45 @@ test('dall\'ingranaggio si scelgono le medie, anche da tastiera, e la scelta res
   });
 });
 
-test('le metriche scelte si ritrovano alla riapertura', async () => {
+test('ingranaggio: al massimo 5 metriche, in ordine, ritrovate alla riapertura', async () => {
   await withCatalog(YEARS.slice(-3), async page => {
-    const chosen = () => page.locator('#metrics input:checked').evaluateAll(list => list.map(i => i.value));
-    assert.deepEqual(await chosen(), ['usage']);
-    await pick(page, 'usage', false);
-    assert.equal(await page.locator('#empty').textContent(), 'Scegli almeno una metrica.');
-    await pick(page, 'apnea');
-    await pick(page, 'mean:Leak.2s');
+    assert.deepEqual(await titles(page), ['Eventi per ora', 'Perdite L/min', 'Uso']);
+    for (const metric of ['mean:Press.2s', 'apnea']) await pick(page, metric);
+    await page.setViewportSize({width: 1280, height: 1600});
+    assert.equal(await page.locator('#metrics-count').textContent(), "5 di 5. Per aggiungerne una, toglierne un'altra.");
+    assert.ok(await page.locator('#metrics input[value="hypopnea"]').isDisabled());
+    const order = ['Eventi per ora', 'Perdite L/min', 'Uso', 'Pressione cmH2O', 'Apnee eventi'];
+    assert.deepEqual(await titles(page), order);
+
+    // Da tastiera: la maniglia apre il menu, lo spostamento lascia il fuoco sulla maniglia.
+    await page.getByRole('button', {name: 'Sposta o togli: Uso'}).press('Enter');
+    await page.getByRole('button', {name: 'Sposta su'}).press('Enter');
+    assert.deepEqual(await titles(page), ['Eventi per ora', 'Uso', 'Perdite L/min', 'Pressione cmH2O', 'Apnee eventi']);
+    assert.equal(await page.evaluate(() => document.activeElement.ariaLabel), 'Sposta o togli: Uso');
+    // Trascinando.
+    await page.locator('.metric-chart[data-metric="apnea"] .handle').dragTo(page.locator('.metric-chart[data-metric="events"]'));
+    assert.deepEqual(await titles(page), ['Apnee eventi', 'Eventi per ora', 'Uso', 'Perdite L/min', 'Pressione cmH2O']);
+    await page.getByRole('button', {name: 'Sposta o togli: Apnee'}).click();
+    await page.getByRole('button', {name: 'Togli', exact: true}).click();
     await openApp(page, ORIGIN);
-    assert.deepEqual(await chosen(), ['apnea', 'mean:Leak.2s']);
-    for (const broken of ['{', 'null', '{"metrics":3}']) {
+    assert.deepEqual(await titles(page), ['Eventi per ora', 'Uso', 'Perdite L/min', 'Pressione cmH2O']);
+
+    // Il menu si apre e si chiude da tastiera.
+    await page.locator('#metrics-choose').press('Enter');
+    assert.ok(await page.locator('#metrics-menu').isVisible());
+    await page.keyboard.press('Escape');
+    assert.equal(await page.locator('#metrics-menu').isVisible(), false);
+    assert.equal(await page.evaluate(() => document.activeElement.id), 'metrics-choose');
+
+    // Una scelta salvata prima del limite: restano le prime 5.
+    await page.evaluate(() => localStorage.setItem('sleep-guardian:trend', JSON.stringify({metrics: ['usage', 'glasgow', 'apnea', 'hypopnea', 'events', 'mean:Press.2s', 'mean:Leak.2s']})));
+    await openApp(page, ORIGIN);
+    assert.deepEqual(await titles(page), ['Uso', 'Apnee eventi', 'Ipopnee eventi', 'Eventi per ora', 'Pressione cmH2O']);
+    for (const broken of ['{', 'null', '{"metrics":3,"span":7}']) {
       await page.evaluate(value => localStorage.setItem('sleep-guardian:trend', value), broken);
       await openApp(page, ORIGIN);
-      assert.deepEqual(await chosen(), ['usage'], broken);
+      assert.deepEqual(await titles(page), ['Eventi per ora', 'Perdite L/min', 'Uso'], broken);
+      assert.equal(await page.locator('#period-span button[aria-pressed="true"]').textContent(), '90 notti');
     }
   });
 });
@@ -310,14 +356,14 @@ const threshold = (page, value) => page.locator('#flow-threshold').evaluate((inp
   input.value = value;
   input.dispatchEvent(new Event('change'));
   return document.getElementById('readout').textContent;
-}, value);
+}, value).then(plain);
 const counted = page => page.waitForFunction(() => document.getElementById('episodes').textContent === '');
 const EPISODES = 'Episodi di limitazione di flusso: ';
 
 for (const name of Object.keys(BACKENDS)) test(`${name}: gli episodi arrivano a gruppi, senza disegni a vista chiusa né valori di un'altra soglia`, async () => {
   await withNights(name, async page => {
     await threshold(page, '0.1');
-    await pick(page, 'usage', false);
+    await only(page);
     await settle(page);
     let start = await draws(page), time = Date.now();
     await pick(page, 'flowLim');
@@ -349,17 +395,13 @@ for (const name of Object.keys(BACKENDS)) test(`${name}: gli episodi arrivano a 
     assert.equal(page.workers().length, 0);
 
     // A vista chiusa i risultati arrivano senza disegnare; riaprendo si vedono.
-    await page.locator('#trend > summary').click();
-    await settle(page);
+    await away(page);
     start = await draws(page);
     await threshold(page, '0.15');
     await counted(page);
     await settle(page);
     assert.equal(await draws(page) - start, 0);
-    await page.locator('#trend > summary').click();
-    // Il grafico nello schermo: fuori non si disegna.
-    await page.locator('#chart').evaluate(chart => chart.scrollIntoView({block: 'center'}));
-    await settle(page);
+    await back(page);
     assert.equal(await draws(page) - start, 1);
     assert.equal(await readout(page), `${dateLong(keyOf(0))} · ${EPISODES}1 episodi`);
   });
@@ -384,7 +426,7 @@ test('un import azzera i risultati, anche a calcolo in corso', async () => {
         await counted(page);
       };
       await threshold(page, '0.1');
-      await pick(page, 'usage', false);
+      await only(page);
       await pick(page, 'flowLim');
       await counted(page);
       await reimport(420);
@@ -411,7 +453,7 @@ test('una notte con originale illeggibile è nominata, le altre hanno il valore'
       };
     }), pld(0).path.toUpperCase());
     await threshold(page, '0.1');
-    await pick(page, 'usage', false);
+    await only(page);
     await pick(page, 'flowLim');
     await page.waitForFunction(key => document.getElementById('episodes').textContent === `Episodi non calcolati, originale non letto, per 1 notti: ${key}.`, dateLong(keyOf(0)));
     assert.equal(await press(page, 'End'), `${dateLong(keyOf(0))} · ${EPISODES}non disponibile`);
@@ -419,48 +461,61 @@ test('una notte con originale illeggibile è nominata, le altre hanno il valore'
   });
 });
 
-// Il colore in un punto del grafico, in pixel CSS dal bordo della vista.
+// Il colore in un punto del primo grafico, in pixel CSS.
 const pixel = (page, x, y) => page.evaluate(([x, y]) => {
   const canvas = document.querySelector('#chart canvas');
   return [...canvas.getContext('2d').getImageData(Math.round(x * devicePixelRatio), Math.round(y * devicePixelRatio), 1, 1).data].join();
 }, [x, y]);
 
-for (const deviceScaleFactor of [1, 2]) test(`barre al posto giusto a densità ${deviceScaleFactor}×: metà altezza, assente e zero sono diversi`, async () => {
+for (const deviceScaleFactor of [1, 2]) test(`colonne al posto giusto a densità ${deviceScaleFactor}×: metà altezza, assente e zero sono diversi`, async () => {
   const pressure = mean => ({channels: {'Press.2s': channel(mean, 'cmH2O')}});
   await withCatalog([night('2026-12-17', 1, pressure(10)), night('2026-12-18', 1, pressure(5)), night('2026-12-19', 1), night('2026-12-20', 1, pressure(0))], async page => {
-    await pick(page, 'usage', false);
-    await pick(page, 'mean:Press.2s');
+    await only(page, 'mean:Press.2s');
+    await page.getByRole('button', {name: '30 notti'}).click();
+    // Fuori dalla vista non si disegna.
+    await page.locator('#chart').evaluate(chart => chart.scrollIntoView({block: 'center'}));
     await settle(page);
-    // Quattro notti affiancate riempiono la vista: una ogni quarto. L'area del grafico va da 16 a 262 px.
-    const width = await page.locator('#chart').evaluate(e => e.clientWidth), centre = i => width * (i + 0.5) / 4;
-    const column = async i => Promise.all([30, 130, 150, 255, 263].map(y => pixel(page, centre(i), y)));
-    const bar = await pixel(page, centre(0), 255), empty = await pixel(page, centre(2), 255);
+    // Trenta posti dopo i 48 px dell'asse. L'area del grafico va da 8 a 108 px.
+    const width = await page.locator('#chart').evaluate(e => e.clientWidth), centre = i => 48 + (width - 48) * (i + 0.5) / 30;
+    const column = i => Promise.all([20, 45, 80, 100, 109].map(y => pixel(page, centre(i) - 4, y)));
+    const bar = await pixel(page, centre(0) - 4, 80), empty = await pixel(page, centre(2), 80);
     assert.notEqual(bar, empty);
     assert.deepEqual(await column(0), [bar, bar, bar, bar, empty]);
     assert.deepEqual(await column(1), [empty, empty, bar, bar, empty]);
     assert.deepEqual(await column(2), [empty, empty, empty, empty, empty]);
     assert.deepEqual(await column(3), [empty, empty, empty, empty, bar]);
-    // La notte scelta ha lo sfondo evidenziato, le altre no.
+    // La notte scelta ha il riquadro, le altre no.
     await press(page, 'Home');
-    assert.notEqual(await pixel(page, 5, 5), empty);
-    assert.equal(await pixel(page, centre(1), 5), empty);
+    assert.notEqual(await pixel(page, 48, 60), empty);
+    assert.equal(await pixel(page, centre(5), 60), empty);
   }, {deviceScaleFactor});
 });
 
-test('il testo segue le frecce e lo scorrimento anche a mouse fermo', async () => {
-  await withCatalog(YEARS, async page => {
-    const box = await page.locator('#chart canvas').boundingBox();
-    await page.mouse.click(box.x + box.width - 3, box.y + 100);
+test('le ultime 14 notti hanno un altro colore, la notte esclusa è un contorno e non si sceglie', async () => {
+  await withCatalog([night(keyOf(20), 8), night(keyOf(2), 8), night(keyOf(0), 8)], async page => {
+    await page.evaluate(async key => (await (await import('/archive/browser.js')).openArchive()).saveExcluded?.([key]), keyOf(1));
+    await only(page, 'usage');
+    await page.getByRole('button', {name: '30 notti'}).click();
+    await page.locator('#chart').evaluate(chart => chart.scrollIntoView({block: 'center'}));
+    await settle(page);
+    const width = await page.locator('#chart').evaluate(e => e.clientWidth), centre = i => 48 + (width - 48) * (i + 0.5) / 30;
+    assert.notEqual(await pixel(page, centre(0) - 4, 100), await pixel(page, centre(18) - 4, 100));
+    assert.deepEqual((await shown(page)).map(t => t.split(' · ')[0]), [keyOf(20), keyOf(2), keyOf(0)].map(dateLong));
+  });
+});
+
+test('il testo segue le frecce, e il mouse fermo su un giorno vuoto lo dice', async () => {
+  await withCatalog(YEARS.filter(n => n.key !== keyOf(2)), async page => {
+    const box = await page.locator('#chart canvas').first().boundingBox();
+    await page.mouse.click(box.x + box.width - 1, box.y + 80);
     assert.ok((await readout(page)).startsWith(dateLong(keyOf(0))));
     for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowLeft');
-    assert.ok((await readout(page)).startsWith(dateLong(keyOf(3))));
+    // Il giorno senza dati si salta.
+    assert.ok((await readout(page)).startsWith(dateLong(keyOf(4))));
     // Alt con una freccia è del browser.
     assert.equal(await page.locator('#chart').evaluate(e => e.dispatchEvent(new KeyboardEvent('keydown', {key: 'ArrowLeft', altKey: true, cancelable: true}))), true);
-    await page.mouse.move(box.x + 100, box.y + 100);
-    assert.ok(!(await readout(page)).startsWith(dateLong(keyOf(3))));
-    await page.evaluate(() => { document.getElementById('chart').scrollLeft -= 1000; });
-    await settle(page);
-    assert.ok((await readout(page)).startsWith(dateLong(keyOf(3))));
+    await page.mouse.move(box.x + 48 + (box.width - 48) * 87.5 / 90, box.y + 80);
+    assert.equal(await readout(page), `${dateLong(keyOf(2))} · nessun dato`);
   });
 });
 
@@ -468,9 +523,9 @@ test('escludi zeri: vale l\'ultima scelta, anche se le risposte arrivano in diso
   await withNights('portatile', async page => {
     const held = [];
     await page.route('**/api/catalog*', route => { held.push(route); });
-    await pick(page, 'mean:RespRate.2s');
-    await page.locator('#exclude-zeros').check();
-    await page.locator('#exclude-zeros').uncheck();
+    await only(page, 'usage', 'mean:RespRate.2s');
+    await tick(page, '#exclude-zeros');
+    await tick(page, '#exclude-zeros', false);
     while (held.length < 2) await page.waitForTimeout(10);
     // Le due risposte si distinguono dalla media; la prima arriva per ultima.
     const answer = async (route, mean) => {
@@ -480,11 +535,12 @@ test('escludi zeri: vale l\'ultima scelta, anche se le risposte arrivano in diso
       await route.fulfill({json: [{...rows[0], key: '2020-01-01', usage: 1}, ...rows]});
     };
     await answer(held[1], 10);
-    await page.waitForFunction(() => /a 10 bpm/.test(document.getElementById('ranges').textContent));
+    await page.waitForFunction(() => document.getElementById('nights').tBodies[0].rows.length === 90);
+    await page.waitForTimeout(200);
+    await press(page, 'End');
     await answer(held[0], 12);
     await page.waitForTimeout(200);
-    assert.match(await page.locator('#ranges').textContent(), /a 10 bpm/);
-    assert.ok((await press(page, 'Home')).startsWith(dateLong(keyOf(89))));
+    assert.match(await readout(page), /Frequenza del respiro: 10 bpm/);
     // Se la lettura non riesce la casella torna com'era.
     // Anche con due scelte ravvicinate, torna all'ultima applicata.
     await page.locator('#exclude-zeros').evaluate(e => e.click());
@@ -500,7 +556,7 @@ test('soglie separate per russamento e flusso, con i minuti', async () => {
   await withNights('browser', async page => {
     await page.locator('#snore-threshold').evaluate(input => { input.value = '0.5'; input.dispatchEvent(new Event('change')); });
     await threshold(page, '0.1');
-    await pick(page, 'usage', false);
+    await only(page);
     for (const metric of ['snore', 'snoreMinutes', 'flowLim', 'flowLimMinutes']) await pick(page, metric);
     await counted(page);
     const values = flow => `${dateLong(keyOf(0))} · Episodi di russamento: 0 episodi · Russamento sopra soglia: 0 min · ${EPISODES}${flow[0]} episodi · Limitazione di flusso sopra soglia: ${flow[1]} min`;
@@ -517,17 +573,17 @@ test('un errore del server si dice e i filtri fanno ripartire il calcolo', async
     let broken = route => route.abort();
     await env.context.route('**/api/import/**', route => broken ? broken(route) : route.continue());
     await threshold(page, '0.1');
-    await pick(page, 'usage', false);
+    await only(page);
     const stopped = message => page.waitForFunction(text => document.getElementById('episodes').textContent === text, message);
     await pick(page, 'flowLim');
     await stopped('Il server di Sleep Guardian non risponde: controlla che sia avviato.');
     broken = route => route.fulfill({status: 500, body: ''});
-    await page.locator('#hide-short').check();
-    await page.locator('#hide-short').uncheck();
+    await tick(page, '#hide-short');
+    await tick(page, '#hide-short', false);
     await stopped(`Episodi non calcolati, originale non letto, per 90 notti: ${[0, 1, 2, 3, 4].map(i => dateLong(keyOf(i))).join(', ')} e altre.`);
     broken = null;
-    await page.locator('#smoothing').getByRole('button', {name: '3 giorni'}).click();
-    await page.locator('#smoothing').getByRole('button', {name: 'Nessuna'}).click();
+    await tick(page, '#hide-short');
+    await tick(page, '#hide-short', false);
     await counted(page);
     assert.equal(await press(page, 'End'), `${dateLong(keyOf(0))} · ${EPISODES}1 episodi`);
   });
@@ -543,7 +599,7 @@ test('una notte fallita si ritenta anche cambiando metrica a calcolo in corso', 
       return route.continue().catch(() => {});
     });
     await threshold(page, '0.1');
-    await pick(page, 'flowLim');
+    await only(page, 'usage', 'flowLim');
     await page.waitForFunction(() => /originale non letto/.test(document.getElementById('episodes').textContent));
     await pick(page, 'apnea');
     hold = false;
@@ -561,7 +617,7 @@ test('un import non riuscito fa ripartire il calcolo fermato', async () => {
       let hold = true;
       await env.context.route('**/api/import/**', async route => { while (hold) await new Promise(r => setTimeout(r, 20)); await route.continue().catch(() => {}); });
       await threshold(page, '0.1');
-      await pick(page, 'usage', false);
+      await only(page);
       await pick(page, 'flowLim');
       await page.locator('#folder').setInputFiles(card);
       await page.waitForFunction(() => /Philips/.test(document.getElementById('status').textContent));
@@ -591,8 +647,8 @@ const day = (page, key) => press(page, key).then(t => t.split(' · '));
 for (const name of Object.keys(BACKENDS)) test(`${name}: Glasgow è nel grafico dalla prima apertura e alla riapertura non rilegge il flusso`, async () => {
   await withNights(name, async (page, env) => {
     await analyzed(page);
+    await only(page, 'usage', 'glasgow');
     await settle(page);
-    assert.deepEqual(await chosen(page), ['usage', 'glasgow']);
     assert.equal((await day(page, 'Home'))[2], `Glasgow: ${gi(brp(20))} su 9`);
     assert.equal((await day(page, 'ArrowRight'))[2], `Glasgow: ${gi(brp(21, 1))} su 9`);
     // Una notte senza flusso non ha barra: mai zero.
@@ -617,14 +673,14 @@ test('finché Glasgow si calcola lo dice, poi compare senza disegnare a vista ch
       await env.context.addInitScript(() => { window.hold = true; });
       await openApp(page, env.origin);
       await showCards(page, 'Glasgow');
+      await only(page, 'usage', 'glasgow');
       await page.locator('#chart').evaluate(chart => chart.scrollIntoView({block: 'center'}));
       // Un flusso nuovo per la notte più recente: il risultato di prima non vale più.
       write(brp(20, 2));
       await page.locator('#folder').setInputFiles(card);
       await page.waitForFunction(() => window.held.length > 0);
       await settle(page);
-      await page.locator('#trend > summary').click();
-      await settle(page);
+      await away(page);
       const before_ = await draws(page);
       assert.match(await page.locator('#glasgow-status').textContent(), /mancano 1 notti/);
       assert.deepEqual(await cardOf(page, 'Glasgow'), ['Glasgow', expected(brp(19)).overall.toLocaleString('it-IT', {useGrouping: 'always', minimumFractionDigits: 1, maximumFractionDigits: 2}), 'in calcolo', '1 notte con dati su 14. Indice sperimentale.']);
@@ -634,10 +690,8 @@ test('finché Glasgow si calcola lo dice, poi compare senza disegnare a vista ch
       assert.equal(await draws(page), before_);
       const mean = (expected(brp(19)).overall + expected(brp(20, 2)).overall) / 2;
       assert.deepEqual(await cardOf(page, 'Glasgow'), ['Glasgow', mean.toLocaleString('it-IT', {useGrouping: 'always', minimumFractionDigits: 1, maximumFractionDigits: 2}), 'poche notti per il confronto', '2 notti con dati su 14. Indice sperimentale.']);
-      await page.locator('#trend > summary').click();
-      // Le barre si disegnano quando si vedono.
-      await page.locator('#chart').scrollIntoViewIfNeeded();
-      await settle(page);
+      // Le colonne si disegnano quando si vedono.
+      await back(page);
       assert.equal(await draws(page), before_ + 1);
       assert.equal((await day(page, 'End'))[2], `Glasgow: ${gi(brp(20, 2))} su 9`);
     }, [brp(19), brp(20)]);
@@ -648,6 +702,7 @@ test('90 risultati Glasgow arrivano a gruppi', async () => {
   const nights = Array.from({length: 90}, (_, i) => brp(20 - i));
   await withNights('browser', async page => {
     const start = Date.now();
+    await only(page, 'usage', 'glasgow');
     await analyzed(page);
     await settle(page);
     assert.ok(await draws(page) <= 3 + (Date.now() - start) / 250 + 5, 'disegni ' + (await draws(page)));
@@ -683,6 +738,7 @@ test('un originale del flusso perso si dice nella pagina e nella notte', async (
     await page.waitForFunction(() => /non calcolato/.test(document.getElementById('glasgow-status').textContent));
     assert.equal(await page.locator('#glasgow-status').textContent(), 'Glasgow non calcolato per 1 notti, originale non letto: 20 dicembre 2026.');
     await showCards(page, 'Glasgow');
+    await only(page, 'usage', 'glasgow');
     assert.deepEqual(await cardOf(page, 'Glasgow'), ['Glasgow', '-', 'nessun dato', '0 notti con dati su 14. Indice sperimentale.']);
     assert.equal((await day(page, 'End'))[2], 'Glasgow: non disponibile');
     await page.locator('#open-night').click();
@@ -708,10 +764,10 @@ test('FC e RMSSD Polar sono nel trend senza leggere originali', async () => {
     env.context.on('request', request => { // Glasgow rilegge il flusso: qui contano solo quelli della fascia.
       if (/source\?path=POLAR/.test(request.url())) originals++; });
     await openApp(page, env.origin);
-    await pick(page, 'polar:hr');
+    await only(page, 'usage', 'polar:hr');
     await pick(page, 'polar:rmssd');
-    assert.deepEqual((await press(page, 'End')).split(' · ').slice(-2), ['FC media (Polar): 60 bpm', 'RMSSD media (Polar): 32 ms']);
-    assert.deepEqual((await press(page, 'Home')).split(' · ').slice(-2), ['FC media (Polar): non disponibile', 'RMSSD media (Polar): non disponibile']);
+    assert.deepEqual((await press(page, 'End')).split(' · ').slice(-2), ['Frequenza cardiaca: 60 bpm', 'HRV: 32 ms']);
+    assert.deepEqual((await press(page, 'Home')).split(' · ').slice(-2), ['Frequenza cardiaca: non disponibile', 'HRV: non disponibile']);
     assert.equal(originals, 0);
   } finally { await env.close(); }
 });

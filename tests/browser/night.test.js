@@ -1074,8 +1074,6 @@ test('a calcolo in corso la media mobile di Glasgow è detta provvisoria', async
     await store(page, env.module, [brp(20), brp(21, 1)]);
     await openApp(page, env);
     await page.waitForFunction(() => window.held.length >= 3);
-    assert.equal(await text(page, 'glasgow-status'), 'Calcolo di Glasgow: mancano 2 notti.');
-    await page.locator('#smoothing').getByRole('button', {name: '7 giorni'}).click();
     assert.equal(await text(page, 'glasgow-status'), 'Calcolo di Glasgow: mancano 2 notti. Le medie mobili sono provvisorie.');
   } finally { await env.close(); }
 });
@@ -1323,8 +1321,10 @@ test('al cambio di tema i grafici della notte e dell\'andamento si ridisegnano',
   await page.emulateMedia({colorScheme: 'dark'});
   await painted(page, '.signal[data-signal="Flow.40ms"] canvas', '#curve-colour', 'color');
   await page.locator('#night-close').click();
-  await page.locator('#chart canvas').scrollIntoViewIfNeeded();
-  await painted(page, '#chart canvas', '#metrics input:checked + .swatch', 'backgroundColor');
+  await page.locator('#chart canvas').first().scrollIntoViewIfNeeded();
+  // Le ultime 14 notti, nel colore del tema nuovo.
+  await page.evaluate(() => { document.getElementById('curve-colour').style.color = 'var(--accento)'; });
+  await painted(page, '#chart canvas', '#curve-colour', 'color');
 }));
 
 test('pannello a destra con quattro schede, Glasgow sotto i grafici', () => withNights('browser', async page => {

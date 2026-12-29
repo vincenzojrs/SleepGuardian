@@ -693,3 +693,25 @@ test('rifiutando di lasciare la nota dal Recap, il fuoco va sul titolo della not
   assert.equal(await page.evaluate(() => document.activeElement.id), 'night-title');
   assert.equal((await fields(page))[3], 'Da non perdere');
 }));
+
+both('il grafico del Recap segna le notti con note, senza il mouse e anche dopo una modifica', async page => {
+  const toRecap = async () => {
+    await page.locator('nav a[href="#recap"]').click();
+    await page.locator('#chart').evaluate(chart => chart.scrollIntoView({block: 'center'}));
+    await page.locator('#chart').press('End');
+    await settle(page);
+  };
+  const shown = () => page.locator('.chart-note').evaluateAll(list => list.map(m => `${m.dataset.night} ${m.title}`));
+  await toRecap();
+  assert.deepEqual(await shown(), []);
+  assert.doesNotMatch(await page.locator('#readout').textContent(), /nota|note/);
+
+  await page.locator('#open-night').click();
+  await page.locator('#note-add').click();
+  await fill(page, {text: 'Prima'});
+  await save(page);
+  await toRecap();
+  await page.waitForFunction(() => document.querySelector('.chart-note'));
+  assert.deepEqual(await shown(), ['2026-12-20 20 dic 2026: 1 nota']);
+  assert.match(await page.locator('#readout').textContent(), / · 1 nota$/);
+});

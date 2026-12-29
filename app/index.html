@@ -103,26 +103,43 @@
     </div>
     <dl id="cards"></dl>
   </section>
-  <details class="ap-scheda" id="trend" open hidden>
-    <summary class="ap-sezione">Andamento</summary>
-    <fieldset id="metrics"></fieldset>
-    <div class="filters">
-      <label class="ap-campo">Dal <input id="from" type="date"></label>
-      <label class="ap-campo">Al <input id="to" type="date"></label>
-      <label class="ap-casella"><input id="hide-short" type="checkbox"> Nascondi le notti sotto 4 ore</label>
-      <div class="choice">Media mobile <span id="smoothing"></span></div>
-      <label class="ap-campo">Soglia di russamento <input id="snore-threshold" type="number" value="0" min="0" step="0.01"></label>
-      <label class="ap-campo">Soglia di limitazione di flusso <input id="flow-threshold" type="number" value="0" min="0" step="0.01"></label>
-      <label class="ap-casella"><input id="exclude-zeros" type="checkbox"> Escludi gli zeri da frequenza respiratoria, volume e ventilazione</label>
+  <section class="ap-scheda" id="trend" aria-label="Andamento" hidden>
+    <div class="trend-head">
+      <button id="metrics-choose" class="ap-btn ap-btn--icona" type="button" aria-label="Scegli le metriche del grafico" popovertarget="metrics-menu"></button>
+    </div>
+    <div id="metrics-menu" class="ap-menu" popover>
+      <fieldset class="menu-body"><legend>Metriche nel grafico</legend>
+        <p id="metrics-count" class="ap-nota"></p>
+        <div id="metrics"></div>
+        <label class="ap-casella"><input id="hide-short" type="checkbox"> Nascondi le notti sotto 4 ore</label>
+        <label class="ap-campo" id="snore-field" hidden>Soglia di russamento <input id="snore-threshold" type="number" value="0" min="0" step="0.01"></label>
+        <label class="ap-campo" id="flow-field" hidden>Soglia di limitazione di flusso <input id="flow-threshold" type="number" value="0" min="0" step="0.01"></label>
+        <label class="ap-casella" id="zeros-field" hidden><input id="exclude-zeros" type="checkbox"> Escludi gli zeri da frequenza respiratoria, volume e ventilazione</label>
+      </fieldset>
+      <button type="button" popovertarget="metrics-menu" popovertargetaction="hide">Fatto</button>
+    </div>
+    <div class="span-row" id="span-row">
+      <p id="period" class="ap-nota"></p>
+      <span id="span-selector"></span>
     </div>
     <p id="empty"></p>
-    <div id="chart" tabindex="0" role="group" aria-label="Barre per notte. Frecce, Inizio e Fine per scegliere la notte."></div>
+    <div id="chart" tabindex="0" role="group" aria-label="Grafici per notte. Frecce, Inizio e Fine per scegliere la notte."></div>
+    <p class="legend"><span class="recent">Ultime 14 notti</span><span class="past">Notti precedenti</span><span class="average">Media mobile, 14 notti</span><span class="left-out">Notte esclusa</span><span class="" id="gap-legend"></span></p>
+    <div id="overview">
+      <button class="ap-btn" id="first-night" type="button">Prima notte</button>
+      <div class="overview-track">
+        <canvas aria-hidden="true"></canvas>
+        <p class="ap-nota"><span id="overview-first"></span><span id="overview-count"></span><span id="overview-last"></span></p>
+        <input type="range" min="0" step="1" aria-label="Scorri l'archivio">
+      </div>
+      <button class="ap-btn" id="last-night" type="button">Ultima notte</button>
+    </div>
     <p id="readout" aria-live="polite"></p>
     <button class="ap-btn ap-btn--contesto" id="open-night" type="button" disabled>Apri la notte</button>
-    <ul id="ranges"></ul>
+    <p id="notes-status" role="status"></p>
     <p id="episodes" role="status"></p>
     <p id="glasgow-status" role="status"></p>
-  </details>
+  </section>
   </section>
   <section id="view-notti" class="view" aria-label="Notti" hidden>
   <details class="ap-scheda" id="nights-list" open>
