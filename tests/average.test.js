@@ -53,6 +53,13 @@ test('due registrazioni negli stessi istanti non coprono il doppio', () => {
   assert.deepEqual(of('hrv', [hrv(0, [10, 20, 30], [0, 1, 0]), hrv(0, [10, 20, 30], [0, 1, 0])], 900000).flat().filter(Number.isFinite), []);
 });
 
+test('battiti non esattamente a un secondo non tolgono la linea ai bordi', () => {
+  // Intervalli alternati di 1,2 e 0,8 s: in media uno al secondo.
+  const beats = hr(0, Array(200).fill(60));
+  beats.times = beats.times.map((t, i) => t + (i % 2 ? 100 : -100));
+  assert.ok(of('hr', [beats], 60000)[0].every(Number.isFinite));
+});
+
 test('gli originali restano intatti e la media è tutta valida', () => {
   const original = hr(0, [10, 20], [1, 0]), channel = {unit: 'bpm', polarType: 'hr', segments: [original]};
   const found = movingAverage(channel, 2000);

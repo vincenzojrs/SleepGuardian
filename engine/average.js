@@ -26,13 +26,14 @@ function average(segments,ms){
   .sort((a,b)=>a.from-b.from);
  for(let start=0,end=1;start<all.length;start=end++){
   for(let reach=all[start].to;end<all.length&&all[end].from-reach<=GAP;end++)reach=Math.max(reach,all[end].to);
-  // Quanto tempo copre ogni campione valido: fino al successivo, al massimo il suo periodo. Due registrazioni
-  // negli stessi istanti non contano doppio.
+  // Quanto tempo copre ogni campione valido: fino al successivo, altrimenti il suo periodo. Due registrazioni
+  // negli stessi istanti non contano doppio. La FC non arriva esattamente ogni secondo: vale fino a mezzo periodo in più.
   for(let at=end-1,next=Infinity;at>=start;at--){
    const sample=all[at],s=segments[sample.n];
    sample.value=s.quality[sample.i]?s.values[sample.i]:NaN;
    if(!Number.isFinite(sample.value))continue;
-   sample.cover=Math.min(s.dt*1000,next-sample.from);next=sample.from;
+   const period=s.dt*1000,gap=next-sample.from;
+   sample.cover=gap<=(s.ends?1:1.5)*period?gap:period;next=sample.from;
   }
   let low=start,high=start,sum=0,count=0,covered=0;
   const add=({value,cover},sign)=>{if(Number.isFinite(value)){sum+=sign*value;count+=sign;covered+=sign*cover;}};
