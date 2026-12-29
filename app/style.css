@@ -51,7 +51,7 @@ nav a[href="#impostazioni"] { margin-left: auto; }
 #cards-menu fieldset { border: 0; margin: 0; padding: var(--spazio-2) var(--spazio-4); }
 .wide { overflow-x: auto; }
 
-/* Collegare un sensore: una pagina al posto delle viste. */
+/* Collegare un sensore o le registrazioni Polar: una pagina al posto delle viste. */
 .linking > .view, .linking > #welcome, .linking > #all-excluded { display: none; }
 /* L'errore di import prende il posto di tutto. */
 .ap-pagina:has(> #import-failed:not([hidden])) > :is(.view, #welcome, #all-excluded, #sensor-preview, #polar-preview) { display: none; }
@@ -74,6 +74,8 @@ nav a[href="#impostazioni"] { margin-left: auto; }
 .ap-tabella { width: auto; }
 td { white-space: nowrap; }
 #sensor-channels th, #sensor-channels td { vertical-align: top; white-space: normal; }
+#polar-list-preview { width: 100%; }
+#polar-list-preview td:last-child { min-width: 14rem; white-space: normal; }
 .series, .filters, .bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--spazio-2) var(--spazio-4); border: 0; padding: 0; margin-inline: 0; min-width: 0; }
 .filters { align-items: flex-end; }
 .filters label { max-width: 100%; }

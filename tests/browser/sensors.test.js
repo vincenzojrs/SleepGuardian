@@ -269,25 +269,25 @@ both('al cambio d\'ora le due anteprime chiedono prima di collegare', async (pag
   try {
     for (const f of band) fs.writeFileSync(path.join(dir, f.path), f.data);
     await page.locator('#polar-files').setInputFiles(band.map(f => path.join(dir, f.path)));
-    await shows(page, 'polar-times', /l'ora cambia/);
+    await shows(page, 'polar-rows', /l'ora cambia/);
     assert.ok(await page.locator('#polar-confirm').isDisabled());
-    await page.locator('#polar-clock').selectOption('follow');
-    await status(page, /tornano indietro/);
+    await page.locator('.polar-clock').selectOption('follow');
+    await shows(page, 'polar-rows', /tornano indietro/);
     assert.ok(await page.locator('#polar-confirm').isDisabled());
-    await page.locator('#polar-clock').selectOption('after');
+    await page.locator('.polar-clock').selectOption('after');
     await page.locator('#polar-confirm:enabled').waitFor();
     await page.locator('#polar-confirm').click();
     await status(page, /collegata/);
     // Reimportando con un altro fuso la correzione di prima si azzera e lo si legge.
     await page.locator('#polar-files').setInputFiles(band.map(f => path.join(dir, f.path)));
-    await shows(page, 'polar-times', /l'ora cambia/);
+    await shows(page, 'polar-rows', /l'ora cambia/);
     await type(page, 'polar-offset', '19');
-    await page.locator('#polar-clock').selectOption('after');
+    await page.locator('.polar-clock').selectOption('after');
     await page.locator('#polar-confirm:enabled').click();
     await status(page, /collegata/);
     await page.locator('#polar-files').setInputFiles(band.map(f => path.join(dir, f.path)));
-    await page.locator('#polar-clock').selectOption('before');
-    await shows(page, 'polar-times', /correzione di 19 s è azzerata/);
+    await page.locator('.polar-clock').selectOption('before');
+    await shows(page, 'polar-rows', /correzione di 19 s è azzerata/);
     assert.equal(await page.locator('#polar-offset').inputValue(), '0');
   } finally { fs.rmSync(dir, {recursive: true, force: true}); }
 }, autumn);

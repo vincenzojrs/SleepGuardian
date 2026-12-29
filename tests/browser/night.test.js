@@ -9,7 +9,7 @@ const path = require('node:path');
 const {DatabaseSync} = require('node:sqlite');
 const {chromium} = require('playwright');
 const {encode, settle, BACKENDS} = require('./helpers.js');
-const {sampleNight, therapyFile, stamp} = require('../synthetic/sample-night.js');
+const {sampleNight, dstSession, therapyFile, stamp} = require('../synthetic/sample-night.js');
 const {writeEDF} = require('../synthetic/edf.js');
 const {writePolar} = require('../synthetic/polar.js');
 const {writeRegular} = require('../synthetic/sensor.js');
@@ -1095,6 +1095,9 @@ test('a calcolo in corso la media mobile di Glasgow è detta provvisoria', async
   } finally { await env.close(); }
 });
 
+// Le righe dell'elenco Polar: cartella, orari, notte, tempo in comune, esito.
+const polarRows = page => page.locator('#polar-rows tr').evaluateAll(rows => rows.map(tr => [...tr.cells].map(td => td.textContent)));
+const polarChecks = page => page.locator('#polar-rows input[type=checkbox]').evaluateAll(list => list.map(e => [e.checked, e.disabled]));
 // Nove minuti di fascia dalle 22 sulla notte del 20, importati dalla pagina.
 const band = sampleNight().filter(f => f.path.startsWith('polar/'));
 async function attachBand(page, env) {
@@ -1109,12 +1112,12 @@ const linked = page => page.waitForFunction(() => /collegata/.test(document.getE
 
 both('la fascia si collega dalla pagina, si vede nella notte e si nasconde', async (page, env) => {
   const remove = await attachBand(page, env);
-  assert.equal(await text(page, 'polar-times'), 'Orologio del ventilatore: dalle 22:00:00 alle 22:09:00 · nessuno scarto applicato dall\'esportatore');
+  assert.deepEqual(await polarRows(page), [['File scelti', '22:00 - 22:09', '20 dic', '0 h 09', 'Nuova']]);
   assert.equal(await page.locator('#polar-zone').inputValue(), 'Europe/Rome');
   assert.equal(await page.locator('#polar-night').inputValue(), '2026-12-20');
   await page.locator('#polar-zone').fill('Nessuno/Qui');
   await page.locator('#polar-zone').blur();
-  await page.waitForFunction(() => /fuso non valido/.test(document.getElementById('status').textContent));
+  await page.waitForFunction(() => /fuso non valido/.test(document.getElementById('polar-rows').textContent));
   assert.ok(await page.locator('#polar-confirm').isDisabled());
   await page.locator('#polar-zone').fill('Europe/Rome');
   await page.locator('#polar-zone').blur();
@@ -1824,4 +1827,205 @@ test('con le notti sotto 4 ore nascoste si esclude l\'unica visibile senza error
     await page.evaluate(() => { location.hash = 'recap'; });
     await column.locator('h3', {hasText: '21 dicembre'}).waitFor();
   }, {files: [...sample().filter(f => !f.path.endsWith('STR.edf')), other(), long]});
+});
+
+// Una cartella scelta dalla pagina, con una sottocartella per registrazione.
+async function chooseFolder(page, recordings) {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'sg-polar-'));
+  for (const [name, files] of Object.entries(recordings)) {
+    fs.mkdirSync(path.join(root, name));
+    for (const f of files) fs.writeFileSync(path.join(root, name, path.basename(f.path)), f.data);
+  }
+  await page.locator('#polar-folder').setInputFiles(root);
+  return () => fs.rmSync(root, {recursive: true, force: true});
+}
+// Nove minuti dalle 22 sull'orologio di Roma, il giorno di dicembre scelto.
+const session = day => writePolar({night: 0, start: Date.UTC(2026, 11, day, 21), fragments: 9, fragmentSeconds: 60, timeZone: 'Europe/Rome'});
+const read = page => page.waitForFunction(() => document.getElementById('polar-preview').dataset.reading === 'false');
+const linkedTo = page => page.evaluate(async () => {
+  const archive = await (await import('/archive/open.js')).openArchive(), rows = await archive.getPolar();
+  archive.close();
+  return rows.map(r => r.night);
+});
+
+both('la cartella con più registrazioni si legge in un elenco', async (page, env) => {
+  await storeBand(page, env.module);
+  await openApp(page, env);
+  const remove = await chooseFolder(page, {'polar-07': session(7), 'polar-20': band, 'polar-21': session(21), 'polar-21-copia': session(21), rotta: [session(21)[0]]});
+  await read(page);
+  assert.deepEqual(await polarRows(page), [
+    ['polar-07', '22:00 - 22:09', 'Nessuna', '0 h 00', 'Non si importa: per quella notte non c\'è il PAP, o è esclusa dai calcoli'],
+    ['polar-20', '22:00 - 22:09', '20 dic', '0 h 09', 'Già collegata: si aggiorna'],
+    ['polar-21', '22:00 - 22:09', '21 dic', '0 h 09', 'Nuova'],
+    ['polar-21-copia', '22:00 - 22:09', '21 dic', '0 h 09', 'Doppione di polar-21: non si importa'],
+    ['rotta', '-', '-', '-', 'Registrazione Polar: manca il file ecg.']]);
+  assert.deepEqual(await polarChecks(page), [[false, true], [true, false], [true, false], [false, true], [false, true]]);
+  assert.equal(await text(page, 'polar-found'), 'Trovate 5 registrazioni. La notte PAP è proposta in base agli orari.');
+  assert.equal(await text(page, 'polar-confirm'), 'Collega 2 registrazioni');
+  // Con più registrazioni notte e scarto non si scrivono.
+  assert.equal(await page.locator('#polar-offset').isVisible(), false);
+  assert.equal(await page.locator('#polar-night').isVisible(), false);
+  await page.getByRole('checkbox', {name: 'polar-20'}).uncheck();
+  assert.equal(await text(page, 'polar-confirm'), 'Collega 1 registrazione');
+  await page.locator('#polar-cancel').click();
+  assert.equal(await page.locator('#polar-preview').isVisible(), false);
+  remove();
+});
+
+both('una registrazione nascosta parte non selezionata', async (page, env) => {
+  await storeBand(page, env.module);
+  await page.evaluate(async module => {
+    const archive = await (await import(module)).openArchive();
+    await archive.hidePolar((await archive.getPolar())[0].id);
+    archive.close();
+  }, env.module);
+  await openApp(page, env);
+  const remove = await chooseFolder(page, {'polar-20': band, 'polar-21': session(21)});
+  await read(page);
+  assert.equal((await polarRows(page))[0][4], 'Nascosta: selezionala per rimetterla');
+  assert.deepEqual(await polarChecks(page), [[false, false], [true, false]]);
+  remove();
+});
+
+test('il cambio d\'ora si chiede nella sua riga', async () => {
+  const autumn = Date.UTC(2026, 9, 25, 1);
+  const pap = {path: `DATALOG/20261024/${stamp(autumn)}_PLD.edf`, data: therapyFile('PLD', 0, autumn, 7200, {'Press.2s': 9})};
+  await withNights('browser', async page => {
+    const remove = await chooseFolder(page, {autunno: dstSession(), dicembre: session(21)});
+    await read(page);
+    assert.deepEqual(await polarChecks(page), [[false, true], [true, false]]);
+    const question = page.getByRole('combobox', {name: 'Orologio del ventilatore per autunno'});
+    await question.focus();
+    await question.selectOption('after');
+    await read(page);
+    assert.deepEqual(await polarChecks(page), [[true, false], [true, false]]);
+    assert.equal(await focused(page), 'Orologio del ventilatore per autunno');
+    assert.equal(await text(page, 'status'), 'Lettura finita: 2 registrazioni da collegare.');
+    // Il fuoco resta sulla casella anche quando l'elenco si ridisegna per un'altra riga.
+    await page.getByRole('checkbox', {name: 'dicembre'}).focus();
+    await question.evaluate(e => { e.value = 'before'; e.dispatchEvent(new Event('change')); });
+    await read(page);
+    assert.equal(await focused(page), 'dicembre');
+    remove();
+  }, {files: [...sample(), other(), pap]});
+});
+
+test('annullare durante la lettura non lascia righe della scelta di prima', async () => {
+  await withNights('browser', async page => {
+    const remove = await chooseFolder(page, {a: session(20), b: session(21)});
+    await page.locator('#polar-cancel').click();
+    const again = await chooseFolder(page, {c: session(7)});
+    await read(page);
+    await page.waitForTimeout(500);
+    assert.deepEqual((await polarRows(page)).map(r => r[0]), ['c']);
+    remove(); again();
+  });
+});
+
+// Una registrazione che l'anteprima accetta e l'import no: un valore illeggibile nella FC.
+const unreadable = day => session(day).map(f => f.path === '000_hr.csv'
+  ? {path: f.path, data: Buffer.from(f.data.toString().replace(',60,', ',x,'))} : f);
+const outcomes = async page => (await polarRows(page)).map(r => r[4]);
+const confirmImport = async (page, pattern) => {
+  await page.locator('#polar-confirm:enabled').click();
+  await page.waitForFunction(source => new RegExp(source).test(document.getElementById('status').textContent), pattern.source);
+};
+// Il PAP anche la sera del 22: tre notti per tre registrazioni.
+const threeNights = [...sample(), other(), {path: `DATALOG/20261222/${stamp(START + 2 * 86400000)}_PLD.edf`, data: therapyFile('PLD', 0, START + 2 * 86400000, 600, {'Press.2s': 9})}];
+
+both('le registrazioni selezionate si collegano insieme, e rifarlo non le duplica', async (page) => {
+  const folder = {a: session(20), b: session(21), c: session(22)};
+  const remove = await chooseFolder(page, folder);
+  await read(page);
+  await confirmImport(page, /^Collegate 3 registrazioni Polar\.$/);
+  assert.equal(await page.locator('#polar-preview').isVisible(), false);
+  assert.deepEqual(await linkedTo(page), ['2026-12-20', '2026-12-21', '2026-12-22']);
+  remove();
+  const again = await chooseFolder(page, folder);
+  await read(page);
+  assert.deepEqual(await outcomes(page), Array(3).fill('Già collegata: si aggiorna'));
+  await confirmImport(page, /^Collegate 3 registrazioni Polar\.$/);
+  assert.equal((await linkedTo(page)).length, 3);
+  again();
+}, {files: threeNights});
+
+test('se una registrazione non si legge, le altre si collegano e la pagina lo dice', async () => {
+  await withNights('browser', async page => {
+    const remove = await chooseFolder(page, {a: session(20), b: unreadable(21), c: session(22)});
+    await read(page);
+    await confirmImport(page, /^Collegate 2 di 3 registrazioni/);
+    assert.deepEqual(await outcomes(page), ['Collegata', 'Invalid Polar heart rate value', 'Collegata']);
+    assert.deepEqual(await linkedTo(page), ['2026-12-20', '2026-12-22']);
+    // Resta selezionata solo quella da riprovare.
+    assert.deepEqual(await polarChecks(page), [[false, true], [true, false], [false, true]]);
+    assert.ok(await page.locator('#polar-cancel').isEnabled());
+    assert.equal(await focused(page), 'polar-title');
+    // Con un altro fuso le righe si rileggono: anche quelle appena collegate si possono aggiornare.
+    await page.locator('#polar-zone').fill('Europe/Paris');
+    await page.locator('#polar-zone').blur();
+    await read(page);
+    assert.deepEqual(await polarChecks(page), [[true, false], [true, false], [true, false]]);
+    remove();
+  }, {files: threeNights});
+});
+
+test('a spazio finito le registrazioni che restano non si provano', async () => {
+  await withNights('browser', async page => {
+    const remove = await chooseFolder(page, {a: session(20), b: session(21), c: session(22)});
+    await read(page);
+    await page.evaluate(() => {
+      const send = window.Worker.prototype.postMessage;
+      window.Worker.prototype.postMessage = function (message, ...rest) {
+        if (message.method !== 'importPolar') return send.call(this, message, ...rest);
+        this.dispatchEvent(new MessageEvent('message', {data: {error: {code: 'NO_SPACE', message: 'Spazio insufficiente nel browser.'}}}));
+      };
+    });
+    await confirmImport(page, /Spazio insufficiente/);
+    assert.deepEqual(await outcomes(page), ['Spazio insufficiente nel browser.', 'Non provata', 'Non provata']);
+    assert.deepEqual(await linkedTo(page), []);
+    remove();
+  }, {files: threeNights});
+});
+
+// Il nome di ciò che ha il fuoco: l'id, o l'etichetta del controllo nella riga.
+const focused = page => page.evaluate(() => { const e = document.activeElement; return e.id || e.ariaLabel || e.parentElement.textContent; });
+
+test('con una registrazione sola la notte proposta segue lo scarto', async () => {
+  // Due notti a cavallo di mezzogiorno: 11:50-12:00 del 21 è ancora il 20, dalle 12:01 è il 21.
+  const pld = (day, start) => ({path: `DATALOG/202612${day}/${stamp(start)}_PLD.edf`, data: therapyFile('PLD', 0, start, 600, {'Press.2s': 9})});
+  const files = [pld(20, Date.UTC(2026, 11, 21, 11, 50)), pld(21, Date.UTC(2026, 11, 21, 12, 1))];
+  await withNights('browser', async page => {
+    const remove = await chooseFolder(page, {fascia: writePolar({night: 0, start: Date.UTC(2026, 11, 21, 10, 53), fragments: 9, fragmentSeconds: 60, timeZone: 'Europe/Rome'})});
+    await read(page);
+    assert.equal(await page.locator('#polar-night').inputValue(), '2026-12-20');
+    await page.locator('#polar-offset').fill('240');
+    await page.locator('#polar-offset').blur();
+    await read(page);
+    assert.equal(await page.locator('#polar-night').inputValue(), '2026-12-21');
+    remove();
+  }, {files});
+});
+
+test('server fermo a metà: ci si ferma e la pagina si sblocca', async () => {
+  await withNights('portatile', async (page, env) => {
+    const remove = await chooseFolder(page, {a: session(20), b: session(21), c: session(22)});
+    await read(page);
+    await page.exposeFunction('stopServer', () => env.server.stop('SIGKILL'));
+    await page.evaluate(() => {
+      const send = window.Worker.prototype.postMessage;
+      let imports = 0;
+      window.Worker.prototype.postMessage = function (message, ...rest) {
+        if (message.method !== 'importPolar' || ++imports !== 2) return send.call(this, message, ...rest);
+        window.stopServer().then(() => send.call(this, message, ...rest));
+      };
+    });
+    await page.locator('#polar-confirm:enabled').click();
+    await page.locator('#polar-cancel:enabled').waitFor();
+    const found = await outcomes(page);
+    assert.equal(found[0], 'Collegata');
+    assert.equal(found[2], 'Non provata');
+    assert.ok(await page.locator('#add').isEnabled());
+    assert.doesNotMatch(await text(page, 'status'), /Tieni aperta/);
+    remove();
+  }, {files: threeNights});
 });

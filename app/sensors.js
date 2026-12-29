@@ -116,6 +116,7 @@ export function createSensorImport({run,status,busy,done,failed,intervals}){
  }
  for(const input of inputs)input.onchange=()=>{
   if(!input.files.length)return;
+  if(!$('polar-preview').hidden)$('polar-cancel').click();
   if($('sensor-preview').hidden)opener=document.activeElement;
   files=[...input.files];input.value='';found=null;current=false;edits=new Map();lock(false);
   for(const id of ['sensor-zone','sensor-start','sensor-rate'])$(id).value='';
