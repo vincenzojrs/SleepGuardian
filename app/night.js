@@ -22,6 +22,9 @@ const STORE='sleep-guardian:night',FIRST=['Flow.40ms','Press.2s','Leak.2s','Flow
 const ECG_LIMIT=600000;
 // Sopra la pressione si disegna l'EPAP, come nella v1.
 const EPAP='EprPress.2s',PRESSURES={'Press.2s':'IPAP','Press.40ms':'Pressione'};
+// Le finestre della media mobile. Un valore RMSSD copre già 5 minuti: le sue sono più lunghe.
+const AVERAGES={'polar:hr':[[0,'Nessuna'],[60000,'1 minuto'],[300000,'5 minuti']],'polar:hrv':[[0,'Nessuna'],[900000,'15 minuti'],[1500000,'25 minuti']]};
+const averages=saved=>Object.fromEntries(Object.entries(AVERAGES).map(([name,list])=>[name,list.some(([ms])=>ms===saved?.[name])?saved[name]:0]));
 const nameOf=label=>NAMES[label]??(label.startsWith('sensor:')?sensorName(label):label);
 const item=text=>{const li=document.createElement('li');li.append(text);return li;};
 export const row=(tag,values)=>{const tr=document.createElement('tr');tr.append(...values.map(v=>{const cell=document.createElement(tag);cell.textContent=v;return cell;}));return tr;};
@@ -30,11 +33,11 @@ function button(text,label,onclick){const b=document.createElement('button');b.t
 
 function saved(){
  try{
-  const {shown,order,glasgow}=JSON.parse(localStorage.getItem(STORE));
+  const {shown,order,glasgow,average}=JSON.parse(localStorage.getItem(STORE));
   // Le scelte salvate possono non conoscere i segnali iniziali dell'altra marca.
-  if(Array.isArray(shown)&&Array.isArray(order)){const added=FIRST.filter(l=>!order.includes(l));return {shown:new Set([...shown,...added]),order:[...order,...added],choice:chosen(glasgow)};}
+  if(Array.isArray(shown)&&Array.isArray(order)){const added=FIRST.filter(l=>!order.includes(l));return {shown:new Set([...shown,...added]),order:[...order,...added],choice:chosen(glasgow),average:averages(average)};}
  }catch{}
- return {shown:new Set(FIRST),order:[...FIRST],choice:chosen()};
+ return {shown:new Set(FIRST),order:[...FIRST],choice:chosen(),average:averages()};
 }
 
 // Domande al worker. Una annullata non risponde più, neanche se la risposta era già in viaggio.
@@ -66,7 +69,7 @@ export function createNight({archive,onClose,glasgow,onHide,onExclude,onAlign}){
  const showTab=chosen=>{for(const [name] of TABS)$('panel-'+name).hidden=name!==chosen;};
  const tabs=createSelector({id:'night-tabs',label:'Dettagli della notte',options:TABS,value:'eventi',onChange:showTab});
  document.querySelector('.night-side').prepend(tabs);
- const ask=createClient(),{shown,order,choice}=saved(),cards=new Map();
+ const ask=createClient(),{shown,order,choice,average}=saved(),cards=new Map();
  let keys=[],key=null,night=null,view=null,history=[],opening=new AbortController(),drawing=new AbortController(),cursor=null,answered=null,asking=false,figured,turn=0,dragged=null,width=0,marks=[];
  // I gruppi chiusi: la scelta vale finché la pagina è aperta.
  const closed=new Set();
@@ -104,12 +107,14 @@ export function createNight({archive,onClose,glasgow,onHide,onExclude,onAlign}){
  const pressures=name=>PRESSURES[name]&&labels().includes(EPAP);
  // Il nome sopra la curva: con l'EPAP sovrapposta è la pressione di tutte e due.
  const heading=name=>pressures(name)?'Pressione':nameOf(name);
- // I segnali da chiedere: quelli scelti e l'EPAP da sovrapporre.
- const needed=list=>[...new Set([...list.filter(name=>name!==GLASGOW),...(list.some(pressures)?[EPAP]:[])])];
+ // L'etichetta con cui l'archivio dà la media scelta per una curva, o null.
+ const averaged=name=>average[name]?`${name}~${average[name]}`:null;
+ // I segnali da chiedere: quelli scelti, l'EPAP da sovrapporre e le medie.
+ const needed=list=>[...new Set([...list.filter(name=>name!==GLASGOW),...(list.some(pressures)?[EPAP]:[]),...list.map(averaged).filter(Boolean)])];
  // Un segnale che c'era all'import e di cui ora non si legge nessun originale.
  const lost=name=>name!==GLASGOW&&!night.channels.some(c=>c.label===name);
  const unitOf=name=>name===GLASGOW?'0-9':(night.channels.find(c=>c.label===name)??night.stats[name]).unit;
- const save=()=>{try{localStorage.setItem(STORE,JSON.stringify({shown:[...shown],order,glasgow:choice}));}catch{}};
+ const save=()=>{try{localStorage.setItem(STORE,JSON.stringify({shown:[...shown],order,glasgow:choice,average}));}catch{}};
 
  // La registrazione che si sta correggendo: {id, from: il pulsante, turn}. held: lo zoom da ritrovare dopo.
  let aligning=null,held=null;
@@ -391,6 +396,19 @@ export function createNight({archive,onClose,glasgow,onHide,onExclude,onAlign}){
   // La voce chiude il menu e poi esporta, nello stesso clic: "Salva con nome" lo richiede.
   for(const starter of csv?.starters??[]){const run=starter.onclick;starter.onclick=()=>{menu.hidePopover();run();};}
   menu.append(up,down,remove,...csv?.starters??[]);
+  if(AVERAGES[name]){
+   const heading=document.createElement('small');heading.textContent='Media mobile';
+   const options=AVERAGES[name].map(([ms,text])=>{
+    const option=button(text,`Media mobile ${text}: ${nameOf(name)}`,()=>{
+     average[name]=ms;save();
+     for(const other of options)other.ariaPressed=String(other===option);
+     menu.hidePopover();actions.focus();draw();
+    });
+    option.ariaPressed=String(average[name]===ms);
+    return option;
+   });
+   menu.append(heading,...options);
+  }
   for(const item of menu.children)item.className='';
   element.className='signal';element.dataset.signal=name;
   handle.className='handle';handle.title='Trascina per riordinare';handle.draggable=true;handle.append(actions);
@@ -498,7 +516,7 @@ export function createNight({archive,onClose,glasgow,onHide,onExclude,onAlign}){
    if(name===GLASGOW)continue;
    const {plot,block}=card(name),found=of(name);
    if(found.failed)block('lost',found.failed);
-   else{block(null);plot.show({start,end,window:found,overlay:pressures(name)?of(EPAP):null,events:[...events,...marksOf(name)],notes:marks});}
+   else{block(null);plot.show({start,end,window:found,overlay:pressures(name)?of(EPAP):null,average:averaged(name)?of(averaged(name)):null,events:[...events,...marksOf(name)],notes:marks});}
   }
   legend(drawn,of);
   answered=null;follow();
@@ -511,6 +529,7 @@ export function createNight({archive,onClose,glasgow,onHide,onExclude,onAlign}){
   $('curve-legend').replaceChildren(...[
    drawn.some(name=>(name==='Flow.40ms'||name==='PRS1.Flow')&&of(name).extremes)&&['Flusso: minimo e massimo',''],
    pressure&&[PRESSURES[pressure],'ipap'],pressure&&['EPAP','epap'],
+   drawn.some(averaged)&&['Media mobile','average'],
    some('excluded')&&['Escluso dal controllo di qualità','dotted'],some('missing')&&['Nessun dato','hatched']
   ].filter(Boolean).map(([text,kind])=>{const span=document.createElement('span');span.className=kind;span.textContent=text;return span;}));
  }
@@ -548,7 +567,10 @@ export function createNight({archive,onClose,glasgow,onHide,onExclude,onAlign}){
     return found?number(found.value)+(found.excluded?' (escluso dal controllo di qualità)':''):'nessun dato';
    };
    const text=name=>{
-    if(!pressures(name))return `${heading(name)} ${value(name)}`;
+    if(!pressures(name)){
+     const mean=samples[asked.indexOf(averaged(name))];
+     return `${heading(name)} ${value(name)}${mean?`, media ${number(mean.value,1)}`:''}`;
+    }
     const both=[value(name),value(EPAP)];
     return `${PRESSURES[name]} / EPAP ${both.every(v=>v==='nessun dato')?both[0]:both.join(' / ')}`;
    };
