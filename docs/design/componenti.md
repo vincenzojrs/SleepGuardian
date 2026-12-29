@@ -17,7 +17,7 @@ Classi: `ap-testata`, `ap-nome`, `ap-voci`, `ap-voce`, `ap-comandi`.
 
 Il contenitore bianco di ogni gruppo di contenuti, anche per un singolo numero.
 
-- `ap-scheda` per i gruppi grandi (rientro 28 px); aggiungi `ap-metrica` per un numero con il suo confronto.
+- `ap-scheda` per i gruppi grandi (rientro 19 px); aggiungi `ap-metrica` per un numero con il suo confronto.
 - Un numero ha sempre nome, unità e confronto a parole ("più del solito"): mai solo un colore o una freccia.
 - Non mettere una scheda con ombra dentro un'altra: dentro si usano filetti o `superficie-quieta`.
 
@@ -31,7 +31,7 @@ La prima schermata, quando non c'è ancora nulla da mostrare.
 
 ## Pulsante
 
-Tre livelli di pulsante, sempre a pillola e alti almeno 44 px.
+Tre livelli di pulsante, sempre a pillola e alti almeno 36 px al computer, 44 px su schermo stretto o al tocco.
 
 | Livello | Classe | Quando |
 |---|---|---|

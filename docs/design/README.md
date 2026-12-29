@@ -17,7 +17,7 @@ Un'identità visiva calma e chiara per app personali che mostrano dati. È comun
 | Principio | In pratica |
 |---|---|
 | Prima il risultato | Il titolo dice cosa è successo: "Nelle ultime 14 notti gli eventi sono passati da 2,0 a 3,7 l'ora", non "Dashboard" |
-| Aria | 32 px tra le sezioni, 28 px dentro le schede grandi. Se una pagina è piena si toglie, non si stringe |
+| Aria | 22 px tra le sezioni, 19 px dentro le schede grandi. Se una pagina è piena si toglie, non si stringe |
 | Un solo accento | L'azzurro di `accento` va su azione principale, scelte, focus, annotazioni e ultime 14 notti. Tutto il resto è grigio |
 | Mai solo colore | Ogni significato ha anche parola, forma o tratteggio |
 | I dati mancanti si dicono | Si vede dove mancano e perché; niente valori inventati o curve unite |
@@ -44,8 +44,9 @@ Sotto i 640 px. Le regole sono già in `componenti.css`.
 
 | Cosa | Come cambia |
 |---|---|
-| Margini | 16 px ai lati, 16 px dentro le schede, 20 px tra le sezioni |
-| Titolo e valori | 26 px |
+| Margini | 11 px ai lati, 11 px dentro le schede, 14 px tra le sezioni |
+| Comandi | Alti 44 px, anche al tocco sugli schermi larghi |
+| Titolo e valori | 22 px |
 | Testata | Nome e "Altro"; sotto, le viste a tutta larghezza |
 | Selettori | Una riga sola, parole più corte: "10 min" |
 | Schede con un numero | Due per riga |
@@ -57,11 +58,11 @@ La pagina non scorre mai di lato. Un comando che lì non si può usare si toglie
 
 ## Caratteri
 
-Solo Plus Jakarta Sans, in `app/fonts/` (licenza SIL OFL, `OFL.txt` nella stessa cartella). Va servito dall'app, non da siti esterni. Pesi: 400 per il testo, 500 per comandi e selettori, 600 per titoli e valori. Mai 700. Mai sotto 14 px. Cifre con `tabular-nums` in tabelle, valori e assi.
+Solo Plus Jakarta Sans, in `app/fonts/` (licenza SIL OFL, `OFL.txt` nella stessa cartella). Va servito dall'app, non da siti esterni. Pesi: 400 per il testo, 500 per comandi e selettori, 600 per titoli e valori. Mai 700. Testo di base 14 px, titoli 26 px, mai sotto 12 px. Cifre con `tabular-nums` in tabelle, valori e assi.
 
 ## Forme e spazi
 
-Due soli raggi: `raggio-pillola` per ciò che si preme, `raggio-scheda` per ciò che contiene. Due ombre leggere, per schede e finestre; `ombra-azione` è vuota. Contenuto largo al massimo 1296 px, con 24 px ai lati; la pagina della notte usa tutta la finestra. Due colonne: principale larga e laterale stretta, che va sotto quando non c'è spazio.
+Due soli raggi: `raggio-pillola` per ciò che si preme, `raggio-scheda` per ciò che contiene. Due ombre leggere, per schede e finestre; `ombra-azione` è vuota. Contenuto largo al massimo 1296 px, con 16 px ai lati; la pagina della notte usa tutta la finestra. Due colonne: principale larga e laterale stretta, che va sotto quando non c'è spazio.
 
 ## Icone
 
@@ -77,7 +78,7 @@ A linea, senza riempimento, tratto 1,4-1,8 px con estremi tondi, 18-20 px, nel c
 
 ## Accessibilità
 
-Testo 4,5:1, campi e contorno del focus 3:1. Comandi alti almeno 44 px. Tutto si fa da tastiera, focus sempre visibile. Nessuna informazione solo al passaggio del mouse. Se aggiungi animazioni, rispetta "riduci movimento".
+Testo 4,5:1, campi e contorno del focus 3:1. Comandi alti almeno 36 px al computer, 44 px su schermo stretto o al tocco. Tutto si fa da tastiera, focus sempre visibile. Nessuna informazione solo al passaggio del mouse. Se aggiungi animazioni, rispetta "riduci movimento".
 
 ## Usarlo in un'altra app
 
@@ -110,5 +111,5 @@ Chiedi al proprietario prima di disegnare queste parti:
 3. Il titolo dice il risultato o cosa fare.
 4. Ogni numero ha nome, unità e, se serve, confronto.
 5. Stati vuoto, parziale ed errore disegnati, non solo quello pieno.
-6. Nessun testo sotto 14 px, nessun testo tagliato, contrasti rispettati.
+6. Nessun testo sotto 12 px, nessun testo tagliato, contrasti rispettati.
 7. Provato da tastiera, in tema chiaro e scuro, e largo 390 px.
