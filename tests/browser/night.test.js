@@ -1639,6 +1639,7 @@ test('a esportazione in corso i CSV di quella curva restano spenti, anche se le 
   await fakePicker(page);
   await page.evaluate(() => { window.hold = m => m.method === 'exportSignal'; });
   await action(page, 'Flow.40ms', 'CSV del segnale intero');
+  await card(page).getByRole('button', {name: 'Annulla l\'esportazione: Flusso'}).waitFor();
   await action(page, 'Leak.2s', 'Sposta su');
   await settle(page);
   assert.ok(await page.locator('.signal[data-signal="Flow.40ms"] .curve-menu button', {hasText: 'CSV della finestra'}).isDisabled());
