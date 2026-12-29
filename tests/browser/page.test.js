@@ -254,6 +254,7 @@ test('le quattro viste si raggiungono da tastiera e la attiva ha aria-current', 
     await page.keyboard.press('Tab');
     await page.keyboard.press('Enter');
     await at(page, view);
+    if (view === 'note') await page.locator('#notes-empty').waitFor();
     if (view === 'note') assert.equal((await page.locator('#view-note').innerText()).trim(), 'Note\n\nNessuna nota. Si scrivono aprendo una notte.');
   }
 

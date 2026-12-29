@@ -17,6 +17,11 @@ Spec: [piano dei wireframe](2026-12-27-wireframe.md), ticket SG-52, 53, 58, 65, 
 - "Ultima notte" mostra le metriche scelte per le medie in alto.
 - Disposizione dai wireframe, colori e simboli da `docs/design/`.
 
+## Emerso in esecuzione, da confermare
+
+- Le mini curve di "Ultima notte" leggono gli originali, e il Recap si apre senza leggerli (otto prove lo controllano). Perciò eventi e curve arrivano con "Mostra eventi e curve"; il wireframe li mostra subito.
+- La tabella Notti non mischia le escluse alle altre: stanno in una riga sotto. Sorgenti e note sono nella colonna "Dati".
+
 ## Vincoli
 
 - Nessun framework né build, nessuna dipendenza nuova, nessun formato salvato nuovo o cambiato (la scelta Grafico/Calendario non si salva).
@@ -33,11 +38,11 @@ Spec: [piano dei wireframe](2026-12-27-wireframe.md), ticket SG-52, 53, 58, 65, 
 
 Ramo `feat/ui-recap-import-pagine`. Ogni task: prova che fallisce, codice, prova che passa, commit.
 
-- [ ] 1. SG-52 calendario.
-- [ ] 2. SG-53 colonna "Ultima notte".
-- [ ] 3. SG-58 pagina del sensore.
-- [ ] 4. SG-65 e #105, errori e avanzamento dell'import.
-- [ ] 5. SG-60, 61, 62: Notti, Note, Impostazioni.
+- [x] 1. SG-52 calendario.
+- [x] 2. SG-53 colonna "Ultima notte".
+- [x] 3. SG-58 pagina del sensore.
+- [x] 4. SG-65 e #105, errori e avanzamento dell'import.
+- [x] 5. SG-60, 61, 62: Notti, Note, Impostazioni.
 - [ ] 6. Suite intera, schermate a 1440 px in `docs/design/confronti/`, revisore indipendente, PR. Il merge spetta al proprietario.
 
 **Ritorno:** revert della PR.

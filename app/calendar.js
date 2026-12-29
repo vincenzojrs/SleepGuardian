@@ -11,7 +11,7 @@ const WEEKS=6,HEAD=['Lun','Mar','Mer','Gio','Ven','Sab','Dom'];
 const STEP={ArrowLeft:-1,ArrowRight:1,ArrowUp:-7,ArrowDown:7};
 
 const make=(tag,className,...content)=>{const e=document.createElement(tag);if(className)e.className=className;e.append(...content);return e;};
-const short=(metric,v)=>v===null?'-':metric==='usage'?duration(v):number(v);
+const short=(metric,v)=>v===null?'-':metric==='usage'?duration(v):number(v,1,1);
 const long=(d,v)=>v===null?d.waiting.has(d.key)?'in calcolo':'non disponibile':d.metric==='usage'?duration(v):[number(v),d.unit].filter(Boolean).join(' ');
 
 // onSelect(key): la notte scelta.

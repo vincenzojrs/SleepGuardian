@@ -866,7 +866,7 @@ test('calendario: settimane da lunedì a domenica con la media, stesse metriche 
     assert.equal(await last.getAttribute('aria-label'), `${dateLong(keyOf(0))}: Eventi per ora 1, Perdite 4 L/min, Uso 5 h 00`);
     assert.match(await page.locator(`#calendar [data-day="${keyOf(10)}"]`).textContent(), /Nessun dato/);
     // La media della settimana: totale degli eventi su totale delle ore.
-    const usage = [6, 5, 4, 3, 2, 1, 0].map(i => 5 + i % 3), events = (35 / usage.reduce((a, b) => a + b)).toLocaleString('it-IT', {maximumFractionDigits: 2});
+    const usage = [6, 5, 4, 3, 2, 1, 0].map(i => 5 + i % 3), events = (35 / usage.reduce((a, b) => a + b)).toLocaleString('it-IT', {minimumFractionDigits: 1, maximumFractionDigits: 1});
     assert.equal(await page.locator('#calendar tbody tr').last().locator('.week-mean span').first().textContent(), events);
     // Una tabulazione porta nel calendario, le frecce si muovono tra le notti, Invio sceglie.
     await last.focus();

@@ -56,7 +56,10 @@ nav a[href="#impostazioni"] { margin-left: auto; }
 .solo-lettori { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .preview-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: var(--spazio-4); }
 #sensor-timeline { --strip-label: 7rem; font-size: 14px; font-variant-numeric: tabular-nums; }
-.sensor-span { background: var(--accento); }
+.strip-interval.sensor-span { background: var(--accento); }
+#sensor-timeline .strip-row:first-child .strip-track { height: 20px; }
+/* L'errore dice già tutto: il messaggio in cima resta solo per i lettori di schermo. */
+.linking:has(> #import-failed:not([hidden])) > #status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
 /* Import: avanzamento, attesa ed errore. */
 #progress { flex: none; }
@@ -146,11 +149,13 @@ ul.ap-avviso { padding-left: 32px; }
 /* Calendario: etichette, sette giorni e la media. Sul telefono scorre nel suo riquadro. */
 .trend-head { align-items: center; gap: var(--spazio-4); }
 .trend-head > #metrics-choose { margin-left: auto; }
-#calendar table { width: 100%; min-width: 46rem; border-collapse: separate; border-spacing: 4px; font-size: 14px; font-variant-numeric: tabular-nums; }
+#calendar table { table-layout: fixed; width: 100%; min-width: 46rem; border-collapse: separate; border-spacing: 4px; font-size: 14px; font-variant-numeric: tabular-nums; }
 #calendar th { font-weight: 400; color: var(--testo-secondario); text-align: left; }
 #calendar thead th:first-child { font-size: 0; }
-#calendar td { width: 12%; height: 100%; padding: 0; vertical-align: top; }
-.day { display: flex; flex-direction: column; gap: 2px; width: 100%; height: 100%; min-height: var(--spazio-9); padding: var(--spazio-1); border: 1px solid var(--filetto); border-radius: var(--raggio-scheda); background: none; color: var(--testo); font: inherit; text-align: left; }
+#calendar thead th:first-child { width: 8rem; }
+#calendar thead th:last-child { width: 4rem; }
+#calendar td { height: 100%; padding: 0; vertical-align: top; }
+.day { display: flex; flex-direction: column; gap: 2px; width: 100%; height: 100%; min-height: var(--spazio-9); padding: var(--spazio-1); border: 1px solid var(--filetto); border-radius: var(--raggio-scheda); background: none; color: var(--testo); font: inherit; text-align: left; white-space: normal; }
 button.day { cursor: pointer; }
 button.day[aria-pressed="true"] { border-color: var(--testo); box-shadow: 0 0 0 1px var(--testo); }
 .day-outside { border-color: transparent; }
@@ -161,7 +166,7 @@ button.day[aria-pressed="true"] { border-color: var(--testo); box-shadow: 0 0 0 
 .day-bar i { position: absolute; inset: 0 auto 0 0; background: var(--dato-passato); }
 .day-recent .day-bar i { background: var(--accento); opacity: 0.45; }
 .day-bar b { position: relative; padding-left: var(--spazio-1); font-weight: 600; }
-.day-state { font-size: 14px; color: var(--testo-secondario); }
+.day-state { font-size: 14px; color: var(--testo-secondario); overflow-wrap: anywhere; }
 /* Allineate alle barre delle caselle. */
 .week-names, .week-mean { padding-top: 31px !important; vertical-align: top; white-space: nowrap; }
 .week-mean span { font-weight: 600; }
@@ -176,7 +181,7 @@ button.day[aria-pressed="true"] { border-color: var(--testo); box-shadow: 0 0 0 
 #column-body > .column-metric { margin-top: var(--spazio-4); }
 .column-mini { display: flex; flex-direction: column; gap: 2px; font-size: 14px; color: var(--testo-secondario); }
 .column-mini:empty { display: none; }
-.column-mini:has(svg) { flex-direction: row; gap: var(--spazio-2); }
+.column-mini:has(> svg) { flex-direction: row; gap: var(--spazio-2); }
 .column-mini > svg { flex: 1; min-width: 0; height: 36px; background: var(--superficie-quieta); }
 .column-mini path { fill: none; stroke: var(--testo); stroke-width: 1; vector-effect: non-scaling-stroke; }
 .column-range { display: flex; flex-direction: column; justify-content: space-between; width: 3em; font-variant-numeric: tabular-nums; }

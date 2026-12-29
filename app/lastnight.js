@@ -80,7 +80,7 @@ export function createLastNight({archive,onOpen,onSelect}){
   const notes=await archive().getAnnotations(key);
   if(!signal.aborted&&notes.length){
    const first=notes[0],more=notes.length-1;
-   body.querySelector('.column-note').replaceChildren(make('b','','Nota '),first.title||first.text||'senza testo',...more?[` E ${more===1?'un\'altra':'altre '+number(more)}.`]:[]);
+   body.querySelector('.column-note').replaceChildren(make('b','','Nota '),first.title||first.text||'senza testo',...more?[` (e ${more===1?'un\'altra':'altre '+number(more)})`]:[]);
   }
  }
  // Eventi e curve stanno negli originali: si leggono solo se richiesti, in un worker che prima non esiste. Il Recap si apre senza.
