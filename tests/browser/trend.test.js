@@ -700,6 +700,8 @@ test('un import non riuscito fa ripartire il calcolo fermato', async () => {
       await pick(page, 'flowLim');
       await page.locator('#folder').setInputFiles(card);
       await page.waitForFunction(() => /Philips/.test(document.getElementById('status').textContent));
+      // La schermata di errore copre il Recap.
+      await page.getByRole('button', {name: 'Torna al recap'}).click();
       hold = false;
       await counted(page);
       assert.equal(await press(page, 'End'), `${dateLong(keyOf(0))} · ${EPISODES}1 episodi`);

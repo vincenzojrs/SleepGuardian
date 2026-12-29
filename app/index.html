@@ -186,6 +186,7 @@
       <thead></thead>
       <tbody></tbody>
     </table>
+    <p id="nights-excluded" class="ap-nota" hidden></p>
   </details>
   <section id="night" aria-labelledby="night-title" hidden>
     <button class="ap-btn" id="night-close" type="button">Torna all'andamento</button>
@@ -345,9 +346,18 @@
   </section>
   </section>
   <section id="view-note" class="view" aria-label="Note" hidden>
-    <p>Le note si leggono e si scrivono in ogni notte.</p>
+    <h2 class="ap-titolo">Note</h2>
+    <p id="notes-empty" hidden></p>
+    <ul id="all-notes"></ul>
   </section>
   <section id="view-impostazioni" class="view" aria-label="Impostazioni" hidden>
+  <fieldset class="ap-scheda" id="backup" tabindex="-1">
+    <legend class="ap-sezione">Backup</legend>
+    <p id="backup-status" role="status"></p>
+    <ul id="backup-versions"></ul>
+    <ul id="backup-missing" class="warning ap-avviso"></ul>
+    <div id="backup-actions" class="filters"></div>
+  </fieldset>
   <fieldset class="ap-scheda" id="sync" hidden>
     <legend class="ap-sezione">Cartella sincronizzata</legend>
     <p id="sync-status" role="status"></p>
@@ -362,13 +372,6 @@
     <p id="migrate-status" role="status"></p>
     <ul id="migrate-report"></ul>
     <div id="migrate-actions" class="filters"></div>
-  </fieldset>
-  <fieldset class="ap-scheda" id="backup" tabindex="-1">
-    <legend class="ap-sezione">Backup</legend>
-    <p id="backup-status" role="status"></p>
-    <ul id="backup-versions"></ul>
-    <ul id="backup-missing" class="warning ap-avviso"></ul>
-    <div id="backup-actions" class="filters"></div>
   </fieldset>
   <fieldset class="ap-scheda" id="excluded" hidden disabled>
     <legend class="ap-sezione"></legend>

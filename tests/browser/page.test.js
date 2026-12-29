@@ -254,7 +254,7 @@ test('le quattro viste si raggiungono da tastiera e la attiva ha aria-current', 
     await page.keyboard.press('Tab');
     await page.keyboard.press('Enter');
     await at(page, view);
-    if (view === 'note') assert.equal((await page.locator('#view-note').innerText()).trim(), 'Le note si leggono e si scrivono in ogni notte.');
+    if (view === 'note') assert.equal((await page.locator('#view-note').innerText()).trim(), 'Note\n\nNessuna nota. Si scrivono aprendo una notte.');
   }
 
   // Il menu "Aggiungi altri dati": da tastiera, Esc lo chiude e il fuoco torna al pulsante.
@@ -522,3 +522,44 @@ test('un import non riuscito dice perché, che cosa è rimasto intatto e che cos
     assert.ok(await page.locator('#view-recap').isVisible());
   } finally { fs.rmSync(dir, {recursive: true, force: true}); await env.close(); }
 });
+
+test('Notti, Note e Impostazioni: la tabella apre una notte e dice note ed escluse, le note stanno tutte insieme', () => onApp(async page => {
+  await imported(page);
+  await page.locator('#folder:enabled').waitFor({state: 'attached'});
+  page.on('dialog', dialog => dialog.accept());
+  const nights = page.locator('#nights tbody tr');
+  await go(page, 'note');
+  await page.locator('#notes-empty').waitFor();
+  assert.equal(await page.locator('#notes-empty').textContent(), 'Nessuna nota. Si scrivono aprendo una notte.');
+
+  // Dalla tabella si apre la notte, e lì si scrive una nota.
+  await go(page, 'notti');
+  await nights.first().getByRole('button').click();
+  await page.locator('#note-add').click();
+  await page.locator('#note-title').fill('Soffio dalla maschera');
+  await page.locator('#note-text').fill('Ho sentito un soffio. '.repeat(20));
+  await page.locator('#note-save').click();
+  await page.locator('#note-list li').waitFor();
+  // "Torna all'andamento" porta al Recap.
+  await page.locator('#night-close').click();
+  await go(page, 'note');
+  const note = page.locator('#all-notes li');
+  await note.waitFor();
+  assert.match(await note.textContent(), /2026.*Soffio dalla maschera.*Ho sentito un soffio.*…/);
+  await note.getByRole('button', {name: 'Apri la notte'}).click();
+  await page.locator('#night-title').waitFor();
+  assert.ok(await page.locator('#view-notti').isVisible());
+
+  await page.locator('#night-close').click();
+  await go(page, 'notti');
+  await page.locator('#nights tbody tr', {hasText: '1 nota'}).waitFor();
+  const count = await nights.count();
+  await nights.first().getByRole('button').click();
+  await page.locator('#night-exclude').click();
+  await page.locator('#excluded button').waitFor();
+  await go(page, 'notti');
+  assert.equal(await nights.count(), count - 1);
+  assert.match(await page.locator('#nights-excluded').textContent(), /^Notti escluse: .+2026\. Si ripristinano da Impostazioni\.$/);
+  // Impostazioni: i pannelli in quest'ordine.
+  assert.deepEqual(await page.locator('#view-impostazioni > fieldset').evaluateAll(list => list.map(f => f.id)), ['backup', 'sync', 'migrate', 'excluded']);
+}));

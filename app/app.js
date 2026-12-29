@@ -2,6 +2,7 @@
 // Pagina: import dalla cartella della SD, grafico e tabella delle notti letti dal catalogo, vista di una notte.
 import {openArchive} from '../archive/open.js';
 import {createTrend,catalogMetrics} from './trend.js';
+import {noteCount} from './chart.js';
 import {createLatest} from './latest.js';
 import {createLastNight} from './lastnight.js';
 import {createNight,row} from './night.js';
@@ -12,6 +13,7 @@ import {createFolderPanel} from './folder.js';
 import {createBackupPanel} from './backup.js';
 import {createMigratePanel} from './migrate.js';
 import {createViews} from './views.js';
+import {createNotesPage} from './notes-page.js';
 import {showFailure,hideFailure} from './failure.js';
 import {number,duration,dateLong,datePrep,unitName} from './format.js';
 
@@ -42,10 +44,16 @@ function showColumn(){
  column.show({key,keys,night:listed.get(key),row:state.rows[keys.indexOf(key)],metrics:state.metrics,chosen:state.chosen,version});
 }
 
+const allNotes=createNotesPage({archive:()=>archive,onOpen:key=>openNight(key,false)});
 // Tornando al Recap le note possono essere cambiate.
 // Cambiando vista l'errore si chiude: resta il messaggio in cima.
 addEventListener('popstate',hideFailure);
-addEventListener('hashchange',()=>{if(views.current()==='recap'){trend.notes();version++;showColumn();}});
+addEventListener('hashchange',()=>{
+ const view=views.current();
+ if(view==='recap'){trend.notes();version++;showColumn();}
+ else if(view==='note')allNotes();
+ else if(view==='notti')markNights();
+});
 
 async function show(archive){
  version++;
@@ -55,18 +63,39 @@ async function show(archive){
  const read=await archive.getTrend({},[...new Set([...catalogMetrics(nights),...columns.map(([metric])=>metric)])]),{units,rows}=read;
  const heading=([metric,name])=>metric.startsWith('mean:')&&units[metric]?`${name} (${unitName(units[metric])})`:name;
  $('nights').tHead.replaceChildren(row('th',['Notte','Uso','Dati',...columns.map(heading)]));
- const data=nights.map((night,i)=>row('td',[dateLong(night.key),duration(night.usage),night.channels.length?night.channels.length+' segnali':'solo riepilogo',
-  ...columns.map(([metric])=>number(rows[i][metric]))]));
+ const left=await archive.getExcluded();
+ const data=nights.map((night,i)=>{
+  const signals=night.channels.length?night.channels.length+' segnali':'solo riepilogo';
+  const tr=row('td',['',duration(night.usage),signals,...columns.map(([metric])=>number(rows[i][metric]))]),open=document.createElement('button');
+  open.type='button';open.className='ap-btn';open.textContent=dateLong(night.key);open.onclick=()=>openNight(night.key,false);
+  tr.cells[0].append(open);
+  tr.dataset.night=night.key;tr.cells[2].dataset.signals=signals;
+  return tr;
+ });
  $('nights').tBodies[0].replaceChildren(...data.reverse());
  $('nights').hidden=!nights.length;
- const left=await archive.getExcluded();
+ // Le escluse non hanno numeri: stanno sotto, e si ripristinano da Impostazioni.
+ $('nights-excluded').hidden=!left.length;
+ $('nights-excluded').textContent=`Notti escluse: ${left.map(dateLong).join(', ')}. Si ripristinano da Impostazioni.`;
  excludedList(left);
  views.data(nights.length,left.length);
  await glasgow.load(archive,nights);
  latest.load(rows);
  night.load(nights.map(n=>n.key));
  await trend.load(archive,nights,read,left);
+ // Senza aspettarle, come le note del grafico.
+ markNights();
+ if(views.current()==='note')allNotes();
  glasgow.resume();
+}
+
+// Sorgenti e note di ogni notte, accanto ai dati del ventilatore.
+async function markNights(){
+ const [sources,notes]=await Promise.all([archive.getSourceNights(),archive.getNoteNights()]).catch(()=>[{},{}]);
+ for(const tr of $('nights').tBodies[0].rows){
+  const key=tr.dataset.night,cell=tr.cells[2];
+  cell.textContent=[cell.dataset.signals,...sources[key]??[],...notes[key]?[noteCount(notes[key])]:[]].join(' · ');
+ }
 }
 
 function excludedList(keys){

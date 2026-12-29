@@ -260,6 +260,9 @@ button.day[aria-pressed="true"] { border-color: var(--testo); box-shadow: 0 0 0 
 @media (max-width: 900px) { .signal { grid-template-columns: minmax(0, 1fr); } .signal header { grid-area: auto; margin-top: 0; } .signal > :not(header, .curve-menu) { grid-column: 1; } }
 
 /* Note */
+#all-notes { display: flex; flex-direction: column; gap: var(--spazio-4); max-width: 52rem; margin: 0; padding: 0; list-style: none; }
+#all-notes .ap-btn { align-self: flex-start; }
+#nights { width: 100%; }
 #note-list { padding: 0; list-style: none; }
 #note-list > li { margin-top: var(--spazio-4); }
 .note-text { white-space: pre-wrap; overflow-wrap: anywhere; }
