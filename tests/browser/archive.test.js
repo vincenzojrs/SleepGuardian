@@ -988,7 +988,7 @@ both('una registrazione Polar si collega alla notte che sovrappone, da cartella 
   const {result: {id, hidden, ...seen}} = await preview(page, band());
   assert.equal(hidden, false);
   assert.deepEqual(seen, {zone: 'Europe/Rome', start: T0, end: T0 + 540000, shift: {applied: false, offsetNs: '0', originalStartNs: String(BigInt(T0 - 3600000) * 1000000n)},
-    change: null, offset: 0, dropped: 0, known: null, night: '2026-12-20', nights: [{key: '2026-12-20', overlapSeconds: 540}]});
+    change: null, warnings: [], offset: 0, dropped: 0, known: null, night: '2026-12-20', nights: [{key: '2026-12-20', overlapSeconds: 540}]});
   assert.equal(await revisionOf(page), 1);
   assert.equal((await env.dump(page)).sources.length, stored);
 
@@ -1058,6 +1058,46 @@ both('il trend Polar è la media per notte, pesata sui campioni di tutte le regi
   assert.deepEqual(trend.units, {'polar:hr': 'bpm', 'polar:rmssd': 'ms'});
   assert.deepEqual(trend.rows[0], {key: '2026-12-19', 'polar:hr': null, 'polar:rmssd': null});
   assert.deepEqual(trend.rows[1], {key: '2026-12-20', 'polar:hr': (540 * 60 + 60 * 90) / 600, 'polar:rmssd': 32});
+});
+
+// Un'annotazione un minuto dopo le 22 e un intervallo di rumore.
+const annotated = (start = T0 - 3600000) => {
+  const ns = s => String(BigInt(start + s * 1000) * 1000000n);
+  return [...band(start), {path: 'annotations.csv', data: Buffer.from(['start_unix_ns,type,end_unix_ns,value,quality,segment',
+    `${ns(60)},manual,,"alzato",manual,1`, `${ns(120)},noise,${ns(150)},"",automatic,1`, 'guasta', ''].join('\n'))}];
+};
+const MARKS = [{time: T0 + 60000, type: 'manual', note: 'alzato'}, {time: T0 + 120000, end: T0 + 150000, type: 'noise', note: ''}];
+
+both('le annotazioni di PolarPAP si salvano con la registrazione e seguono lo scarto', async (env, page) => {
+  await importFiles(page, sample());
+  const zipped = [{path: 'sessione.zip', data: zip(annotated())}];
+  assert.deepEqual((await preview(page, zipped)).result.warnings, ['annotations.csv, riga 4 illeggibile.']);
+  const {result: row, message} = await attach(page, zipped);
+  assert.equal(message, undefined);
+  assert.deepEqual(row.events, MARKS);
+  assert.deepEqual((await nightOf(page)).polar[0].events, MARKS);
+  const stored = (await env.dump(page)).sources.length;
+  assert.deepEqual((await attach(page, zipped)).result, row);
+  assert.equal((await env.dump(page)).sources.length, stored);
+
+  await run(page, 'alignRecording', row.id, {offset: 30000, night: '2026-12-20'});
+  assert.deepEqual((await nightOf(page)).polar[0].events.map(e => [e.time - T0, e.end && e.end - T0]), [[90000, undefined], [150000, 180000]]);
+  await page.evaluate(id => window.archive.hidePolar(id), row.id);
+  assert.deepEqual((await nightOf(page)).polar, []);
+
+  // Vale l'ultimo pacchetto: senza il file le annotazioni spariscono.
+  const {result: plain} = await attach(page, band());
+  assert.equal(plain.events, undefined);
+  assert.equal((await nightOf(page)).polar[0].events, undefined);
+});
+
+both('lo scarto già applicato da PolarPAP non si somma di nuovo alle annotazioni', async (env, page) => {
+  await importFiles(page, sample());
+  const shift = 600000, ns = ms => String(BigInt(ms) * 1000000n);
+  const files = annotated(), session = JSON.parse(files[0].data);
+  files[0] = {path: 'session.json', data: Buffer.from(JSON.stringify({...session, time_shift_applied: true, time_shift_offset_ns: ns(shift),
+    time_shift_source_start_unix_ns: ns(T0 - 3600000 - shift), time_shift_target_start_unix_ns: session.start_unix_ns}))};
+  assert.deepEqual((await attach(page, files)).result.events, MARKS);
 });
 
 const read = (page, label, from, to) => page.evaluate(async ([label, from, to]) => {

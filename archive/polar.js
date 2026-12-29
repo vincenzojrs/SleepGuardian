@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Registrazioni Polar: anteprima, import e collegamento a una notte, lettura dei segnali.
 // Gli originali stanno tra le sorgenti, sotto POLAR/; la riga della registrazione ha riepiloghi e indice dell'ECG.
-import {prepare,channels} from '../engine/polar.js';
+import {prepare,channels,zoneClock} from '../engine/polar.js';
 import {packECG,selectBlocks,readECG,hex} from '../engine/polar-blocks.js';
 import {fail} from './archive.js';
 import {propose,aligned,clockChosen} from './alignment.js';
@@ -58,7 +58,7 @@ export function createPolar(backend,cache){
   const previous=(await backend.polar()).find(r=>r.id===id),chosen=change?.zone??info.zone;
   const base=JSON.stringify([chosen,shift.offsetNs,change?.choice??null]);
   const found=await propose(backend,{previous,base,asked:offset,change,start:info.start,end:info.end});
-  return {record,id,previous,base,found:{zone:chosen,shift,change,...found}};
+  return {record,id,previous,base,found:{zone:chosen,shift,change,warnings:record.warnings,...found}};
  }
  const preview=async(files,options)=>{
   const {found,id,previous}=await inspect(files,options);
@@ -75,7 +75,7 @@ export function createPolar(backend,cache){
   const state=await backend.state(),{record,found,id,previous,base}=await inspect(files,options),chosen=found.nights.find(n=>n.key===night);
   clockChosen(found.change);
   if(!chosen)throw fail('NO_OVERLAP',found.nights.length?`La registrazione non si sovrappone alla notte ${night}.`:'Nessuna notte dell\'archivio si sovrappone alla registrazione: non è stata salvata.');
-  const {session,info,blobs}=record,read=kinds=>channels({blobs:kinds,zone:info.zone},Object.keys(KINDS).filter(k=>Object.keys(kinds).some(n=>kindOf(n)===k)));
+  const {session,info,blobs}=record,wall=zoneClock(info.zone),ms=ns=>wall(Number(BigInt(ns)/1000000n)),read=kinds=>channels({blobs:kinds,zone:info.zone},Object.keys(KINDS).filter(k=>Object.keys(kinds).some(n=>kindOf(n)===k)));
   const names=['session.json',...Object.keys(blobs).sort()];
 
   // Tutto si legge prima di scrivere: un errore non lascia niente.
@@ -100,6 +100,7 @@ export function createPolar(backend,cache){
 
   const fresh=stored.filter(s=>s.data);
   const row={id,night,hidden:false,zone:info.zone,start:info.start,end:info.end,offset:found.offset,base,...(info.change&&{change:info.change}),shift:info.shift,session,
+   ...(record.events.length&&{events:record.events.map(({ns,endNs,type,note})=>({time:ms(ns),...(endNs&&{end:ms(endNs)}),type,note}))}),
    summary:{...mean(summaries.hr,{mean:'meanHR',count:'hrCount'}),...mean(summaries.hrv,{mean:'meanRMSSD',count:'hrvCount'}),overlapSeconds:chosen.overlapSeconds},
    files:stored.map(s=>s.file),ecg};
   if(!fresh.length){await backend.savePolar(state.revision,row);return row;}
