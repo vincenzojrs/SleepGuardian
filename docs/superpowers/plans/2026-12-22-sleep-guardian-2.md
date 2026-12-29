@@ -16,7 +16,7 @@
 | Codebase | Nuova, su `main`. Versioni attuali conservate con tag e rami `legacy/` |
 | Motore dati | Lettori ResMed, Philips, Polar e Glasgow portati con i loro test. Il resto è nuovo |
 | Interfaccia | JavaScript senza framework né fase di build, a moduli piccoli |
-| Perimetro 2.0 | Browser e portatile; si condivide con report PDF e HTML ([ADR 0011](../../architecture/decisions/0011-senza-server-telefono-e-link.md), 27 dicembre 2026) |
+| Perimetro 2.0 | Browser e portatile ([ADR 0011](../../architecture/decisions/0011-senza-server-telefono-e-link.md), 27 dicembre 2026). La condivisione con report PDF e HTML arriva nella 2.1 (29 dicembre 2026) |
 | Design | Alla fine, sopra un'interfaccia essenziale funzionante |
 
 ## Vincoli comuni
@@ -36,6 +36,12 @@
 | Risposta tardiva per una notte precedente | La vista attiva non cambia | 16 |
 
 ## Ordine di lavoro
+
+Decisioni del 29 dicembre 2026:
+
+- SG-38 e SG-39 (PDF e report HTML) passano alla 2.1: la 2.0 si rilascia senza report. Fino ad allora il PDF si fa con la v1. SG-41 e SG-44 non dipendono più da SG-39.
+- La lettura da tastiera dei valori sulle curve e il nome dei grafici, rimasti aperti nella #78, passano a SG-44.
+- Per chiudere la 2.0 restano SG-41 e SG-44, poi SG-45. La [#102](https://github.com/vincenzojrs/SleepGuardian/issues/102) resta in attesa di un file vero e non blocca il rilascio.
 
 La colonna **Dipende da** contiene i prerequisiti diretti. Un trattino indica lavoro avviabile appena approvato. Alla fine di M3 esiste un'anteprima locale completa. Fino al rilascio la v1 portatile resta la versione di riferimento.
 
@@ -107,11 +113,13 @@ Decisioni del 28 dicembre 2026:
 
 ### M5 · Condivisione
 
+SG-38 e SG-39 sono nella 2.1. SG-41 resta nella 2.0.
+
 | ID | Ticket proposto | Dipende da | Consegna e prove di accettazione |
 |---|---|---|---|
 | 38 | Esportare un PDF con selezione esplicita | 17, 18, 21, 47, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65 | Anteprima delle sole notti, finestre e serie scelte. Rispettare ordine e modalità Glasgow. Controllare anche titoli, indicatori disegnati e riepiloghi dell’intera notte con la prova di minimizzazione descritta nella specifica. |
-| 39 | Aprire un report HTML offline | 38 | Riutilizzare la selezione, mostrare zoom e cursore senza rete o accesso all'archivio. Una nota con markup viene resa come testo. Verificare le esclusioni anche nei dati incorporati. Il report usa lo stile di `docs/design/` (da SG-43). |
-| 41 | Verificare cancellazione e gestione incidenti | 37, 39 | Eliminare per sempre una notte esclusa, con anteprima ([ADR 0014](../../architecture/decisions/0014-eliminazione-definitiva.md)). Provare cancellazione, gestione di copia storica e risposta a un incidente su dati sintetici. [Piano](2026-12-29-sg-41-cancellazione-definitiva.md). |
+| 39 | Aprire un report HTML offline | 38 | Riutilizzare la selezione, mostrare zoom e cursore senza rete o accesso all'archivio. Una nota con markup viene resa come testo. Verificare le esclusioni anche nei dati incorporati. Il report usa lo stile di `docs/design/` (da SG-43). Provare su dati sintetici che cosa resta di un report già inviato quando i dati vengono cancellati, e dirlo all'utente. |
+| 41 | Verificare cancellazione e gestione incidenti | 37 | Eliminare per sempre una notte esclusa, con anteprima ([ADR 0014](../../architecture/decisions/0014-eliminazione-definitiva.md)). Provare cancellazione, gestione di copia storica e risposta a un incidente su dati sintetici. [Piano](2026-12-29-sg-41-cancellazione-definitiva.md). |
 
 ### M6 · Design e rilascio
 
@@ -119,7 +127,7 @@ Decisioni del 28 dicembre 2026:
 |---|---|---|---|
 | 42 | Scegliere la direzione visiva | 31 | In una sessione dedicata confrontare prototipi con gli stessi compiti e dati. Registrare scelta e motivazioni del proprietario prima del restyling. Chiusa il 27 dicembre 2026 ([ADR 0013](../../architecture/decisions/0013-grigi-e-azzurro.md)). |
 | 43 | Applicare design system e restyling | 37, 39, 42 | Mostrare un grafico sincronizzato in un catalogo con token approvati. Verificare tastiera, contrasto, gesture, lacune, errori e screenshot. Sottoporre al proprietario prima di estendere il sistema. Dopo l’approvazione, estendere il sistema alle schermate esistenti. Chiusa il 27 dicembre 2026 con la #112, prima di SG-39; i punti rimasti sono in SG-39, 44, 51, 55, 57 e 65. |
-| 44 | Qualificare le due modalità sulla stessa storia | 31, 37, 39, 43, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65 | Stessi dati, azioni e recuperi producono risultati equivalenti. Pubblicare matrice dei test, P95 e letture con lo storico di cinque anni. Nessuna regressione numerica irrisolta. Provare l'uso completo da tastiera, dall'inizio alla fine (da SG-43). |
+| 44 | Qualificare le due modalità sulla stessa storia | 31, 37, 43, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65 | Stessi dati, azioni e recuperi producono risultati equivalenti. Pubblicare matrice dei test, P95 e letture con lo storico di cinque anni. Nessuna regressione numerica irrisolta. Provare l'uso completo da tastiera, dall'inizio alla fine (da SG-43). Da tastiera si legge il valore di un punto della curva, e un lettore di schermo sa che grafico incontra (da #78). |
 | 45 | Qualificare il rilascio e il ritorno alla v1 | 03, 41, 44 | Simulare aggiornamento, ripristino e rollback su una copia. Consegnare rapporto, istruzioni, limiti e changelog al proprietario per la decisione di rilascio. Verificare l’avvio nel browser, su Mac e con Docker. |
 | 49 | Testata, viste e archivio vuoto | - | Il menu e lo scheletro su cui si appoggiano le altre schermate. Criteri nel [piano dei wireframe](2026-12-27-wireframe.md). Si parte dopo il merge della PR #112. |
 | 50 | Recap: medie a 14 notti e frase di apertura | 49, 63 | In cima si legge cosa è cambiato nelle ultime due settimane. Criteri nel [piano dei wireframe](2026-12-27-wireframe.md). |
