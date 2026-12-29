@@ -13,6 +13,7 @@ import {settingRows,rawRows} from './settings.js';
 import {COMPONENTS} from '../engine/glasgow.js';
 import {removeEmpty} from '../engine/export.js';
 import {GROUPS,groupOf,groupNote} from './groups.js';
+import {movingAverages} from '../engine/polar.js';
 
 const $=id=>document.getElementById(id);
 // Un grafico tra i segnali, ma calcolato dal flusso: non ha campioni né CSV.
@@ -23,7 +24,8 @@ const ECG_LIMIT=600000;
 // Sopra la pressione si disegna l'EPAP, come nella v1.
 const EPAP='EprPress.2s',PRESSURES={'Press.2s':'IPAP','Press.40ms':'Pressione'};
 // Le finestre della media mobile. Un valore RMSSD copre già 5 minuti: le sue sono più lunghe.
-const AVERAGES={'polar:hr':[[0,'Nessuna'],[60000,'1 minuto'],[300000,'5 minuti']],'polar:hrv':[[0,'Nessuna'],[900000,'15 minuti'],[1500000,'25 minuti']]};
+const BEATS=[[0,'Nessuna'],[60000,'1 minuto'],[300000,'5 minuti']];
+const AVERAGES={'polar:hr':BEATS,'polar:rr':BEATS,'polar:hrv':[[0,'Nessuna'],[900000,'15 minuti'],[1500000,'25 minuti']]};
 const averages=saved=>Object.fromEntries(Object.entries(AVERAGES).map(([name,list])=>[name,list.some(([ms])=>ms===saved?.[name])?saved[name]:0]));
 const nameOf=label=>NAMES[label]??(label.startsWith('sensor:')?sensorName(label):label);
 const item=text=>{const li=document.createElement('li');li.append(text);return li;};
@@ -109,7 +111,35 @@ export function createNight({archive,onClose,glasgow,onHide,onExclude,onAlign}){
  // Il nome sopra la curva: con l'EPAP sovrapposta è la pressione di tutte e due.
  const heading=name=>pressures(name)?'Pressione':nameOf(name);
  // L'etichetta con cui l'archivio dà la media scelta per una curva, o null.
- const averaged=name=>average[name]?`${name}~${average[name]}`:null;
+ // Le medie di PolarPAP (pack) valgono per la notte aperta, e un cambio a mano (manual) finché si resta lì:
+ // la scelta abituale (average) non si tocca.
+ let pack={},manual={};
+ const meanMs=name=>manual[name]??pack[name]??average[name];
+ const averaged=name=>meanMs(name)?`${name}~${meanMs(name)}`:null;
+ function packaged(){
+  pack={};
+  for(const {session} of night.polar)for(const [kind,ms] of Object.entries(movingAverages(session)))pack['polar:'+kind]??=ms;
+  for(const [name,card] of cards)averaging(name,card);
+ }
+ // Le voci della media nel menu: un'ampiezza del pacchetto fuori elenco si aggiunge.
+ function averaging(name,{menu,actions}){
+  if(!AVERAGES[name])return;
+  for(const old of menu.querySelectorAll('[data-average]'))old.remove();
+  const list=[...AVERAGES[name]],ms=pack[name];
+  if(ms&&!list.some(([v])=>v===ms))list.push([ms,ms%60000?`${number(ms/1000)} secondi`:`${number(ms/60000)} minuti`]);
+  list.sort(([a],[b])=>a-b);
+  const heading=document.createElement('small');heading.dataset.average='';heading.textContent='Media mobile';
+  const options=list.map(([value,text])=>{
+   const option=button(text,`Media mobile ${text}: ${nameOf(name)}`,()=>{
+    if(pack[name])manual[name]=value;else{average[name]=value;save();}
+    for(const other of options)other.ariaPressed=String(other===option);
+    menu.hidePopover();actions.focus();draw();
+   });
+   option.className='';option.dataset.average='';option.ariaPressed=String(meanMs(name)===value);
+   return option;
+  });
+  menu.append(heading,...options);
+ }
  // I segnali da chiedere: quelli scelti, l'EPAP da sovrapporre e le medie.
  const needed=list=>[...new Set([...list.filter(name=>name!==GLASGOW),...(list.some(pressures)?[EPAP]:[]),...list.map(averaged).filter(Boolean)])];
  // Un segnale che c'era all'import e di cui ora non si legge nessun originale.
@@ -183,6 +213,7 @@ export function createNight({archive,onClose,glasgow,onHide,onExclude,onAlign}){
   const same=wanted===key;
   if(!same&&!notes.leave()){if(focus)$('night-title').focus();return false;}
   wipe(same);key=wanted;
+  if(!same)manual={};
   const {signal}=opening=new AbortController(),i=keys.indexOf(key);
   $('night').hidden=false;$('night-title').textContent=dateTitle(key);if(focus)$('night-title').focus();
   $('night-previous').disabled=i<=0;$('night-next').disabled=i===keys.length-1;
@@ -192,6 +223,7 @@ export function createNight({archive,onClose,glasgow,onHide,onExclude,onAlign}){
   describe();
   stats();
   figures();
+  packaged();
   band();
   sensors();
   annotations();
@@ -412,20 +444,8 @@ export function createNight({archive,onClose,glasgow,onHide,onExclude,onAlign}){
   // La voce chiude il menu e poi esporta, nello stesso clic: "Salva con nome" lo richiede.
   for(const starter of csv?.starters??[]){const run=starter.onclick;starter.onclick=()=>{menu.hidePopover();run();};}
   menu.append(up,down,remove,...csv?.starters??[]);
-  if(AVERAGES[name]){
-   const heading=document.createElement('small');heading.textContent='Media mobile';
-   const options=AVERAGES[name].map(([ms,text])=>{
-    const option=button(text,`Media mobile ${text}: ${nameOf(name)}`,()=>{
-     average[name]=ms;save();
-     for(const other of options)other.ariaPressed=String(other===option);
-     menu.hidePopover();actions.focus();draw();
-    });
-    option.ariaPressed=String(average[name]===ms);
-    return option;
-   });
-   menu.append(heading,...options);
-  }
   for(const item of menu.children)item.className='';
+  averaging(name,{menu,actions});
   element.className='signal';element.dataset.signal=name;
   handle.className='handle';handle.title='Trascina per riordinare';handle.draggable=true;handle.append(actions);
   handle.ondragstart=e=>{dragged=name;e.dataTransfer.setData('text/plain',name);e.dataTransfer.effectAllowed='move';};
@@ -448,7 +468,7 @@ export function createNight({archive,onClose,glasgow,onHide,onExclude,onAlign}){
   }
   header.append(handle,title);element.append(header,menu,state,plot.element,...csv?[csv.bar]:[]);
   plot.draft(draft);
-  cards.set(name,{element,plot,title,csv,actions,up,down,block,get failed(){return failed;}});
+  cards.set(name,{element,plot,title,csv,menu,actions,up,down,block,get failed(){return failed;}});
   return cards.get(name);
  }
  function arrange(){

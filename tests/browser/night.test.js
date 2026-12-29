@@ -1736,7 +1736,8 @@ both('la media mobile si sceglie dal menu di FC e RMSSD, e si ritrova alla riape
   const choices = signal => page.locator(`.signal[data-signal="${signal}"] .curve-menu button[aria-pressed]`).allTextContents();
   assert.deepEqual(await choices('polar:hr'), ['Nessuna', '1 minuto', '5 minuti']);
   assert.deepEqual(await choices('polar:hrv'), ['Nessuna', '15 minuti', '25 minuti']);
-  for (const signal of ['polar:rr', 'polar:ecg', 'Press.2s']) assert.deepEqual(await choices(signal), [], signal);
+  assert.deepEqual(await choices('polar:rr'), ['Nessuna', '1 minuto', '5 minuti']);
+  for (const signal of ['polar:ecg', 'Press.2s']) assert.deepEqual(await choices(signal), [], signal);
   assert.ok(!(await legend(page)).includes('Media mobile'));
   // Il mezzo della scala da 50 a 70, dentro i 40 minuti registrati.
   const middle = () => curve(page, 'polar:hr', 0.1, '--testo', 40);
@@ -2104,5 +2105,34 @@ test('senza annotazioni la scheda Eventi resta come prima', async () => {
     await attachAnnotated(page, {rows: false});
     await openNight(page, '2026-12-20');
     assert.equal(await page.locator('#annotations').isVisible(), false);
+  });
+});
+
+test('le medie di PolarPAP si accendono aprendo la notte; un cambio a mano vale finché si resta lì', async () => {
+  await withNights('browser', async page => {
+    await attachAnnotated(page, {session: {moving_averages: [{signal: 'hr', window_seconds: 90}, {signal: 'rr', window_seconds: 60}]}, rows: false});
+    const pressed = signal => page.locator(`.signal[data-signal="${signal}"] .curve-menu [aria-pressed="true"]`).textContent();
+    const usual = () => page.evaluate(() => JSON.parse(localStorage.getItem('sleep-guardian:night') ?? '{}').average);
+    const all = async () => [await pressed('polar:hr'), await pressed('polar:rr'), await pressed('polar:hrv')];
+    await openNight(page, '2026-12-20');
+    assert.deepEqual(await all(), ['90 secondi', '1 minuto', 'Nessuna']);
+    assert.ok((await legend(page)).includes('Media mobile'));
+    await action(page, 'polar:hr', '5 minuti');
+    await action(page, 'polar:hrv', '15 minuti');
+    await settle(page);
+    assert.deepEqual(await all(), ['5 minuti', '1 minuto', '15 minuti']);
+    // Si salva solo la scelta del segnale che il pacchetto non ha.
+    assert.deepEqual(await usual(), {'polar:hr': 0, 'polar:rr': 0, 'polar:hrv': 900000});
+    await page.locator('#night-close').click();
+    await openNight(page, '2026-12-20');
+    assert.deepEqual(await all(), ['90 secondi', '1 minuto', '15 minuti']);
+    // Una notte senza pacchetto tiene la scelta abituale.
+    await page.locator('#night-previous').click();
+    await page.waitForFunction(() => /19 dicembre/.test(document.getElementById('night-title').textContent));
+    await settle(page);
+    await page.locator('#night-next').click();
+    await page.waitForFunction(() => /20 dicembre/.test(document.getElementById('night-title').textContent));
+    await settle(page);
+    assert.deepEqual(await all(), ['90 secondi', '1 minuto', '15 minuti']);
   });
 });
