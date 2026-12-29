@@ -120,5 +120,6 @@ test('uno STR cambiato proprio nel giorno eliminato non ricostruisce la notte', 
   const archive = await removedNight('2026-12-20');
   const result = await archive.importSources(card([240, 200, 100]));
   assert.deepEqual([result.added, result.updated], [0, 0]);
-  assert.deepEqual(await nights(archive), ['2026-12-19', '2026-12-21']);
+  // Nascosta lo sarebbe comunque, perché resta tra le escluse: non deve proprio tornare nel catalogo.
+  assert.deepEqual((await archive.backend.catalog()).map(n => n.key), ['2026-12-19', '2026-12-21']);
 });
