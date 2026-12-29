@@ -26,14 +26,37 @@ const views=createViews();
 const glasgow=createGlasgow({onChange(){latest.update();trend.update();night.glasgow();}});
 const latest=createLatest({glasgow:glasgow.get,onChange:()=>showColumn()});
 let archive,onHide,onAlign,onExclude,onRestore,excluding=false;
-const night=createNight({archive:()=>archive,glasgow:glasgow.get,onClose(){$('nights-list').hidden=false;if(!excluding&&views.current()==='notti'){views.go('recap');$('open-night').focus();}},onHide:id=>onHide(id),onAlign:(id,options)=>onAlign(id,options),onExclude:key=>onExclude(key)});
+const night=createNight({archive:()=>archive,glasgow:glasgow.get,onClose(){$('nights-list').hidden=false;if(!excluding&&views.current()==='notti')goBack();},onHide:id=>onHide(id),onAlign:(id,options)=>onAlign(id,options),onExclude:key=>onExclude(key)});
 const trend=createTrend({glasgow:glasgow.get,onPick:()=>showColumn()});
+// Da dove si è aperta la notte, per tornarci: la vista, il suo nome sul pulsante e la notte scelta.
+const BACK={recap:'Torna al recap',notti:'Torna alle notti',note:'Torna alle note'};
+let origin={view:'recap'};
+function goBack(){
+ const {view,key}=origin;
+ if(view!=='notti')views.go(view);
+ (view==='recap'?$('open-night'):view==='notti'?document.querySelector(`#nights tr[data-night="${key}"] button`):document.querySelector('nav a[href="#note"]'))?.focus();
+}
+function from(value){origin=value;$('night-close').textContent=BACK[value.view];}
 // note: si apre per scriverci.
 async function openNight(key,note){
+ const was=origin;
+ from({view:views.current(),key});
  $('nights-list').hidden=true;views.go('notti');
  // false: si è tenuta la nota non salvata di un'altra notte.
- if(await night.open(key)!==false&&note&&!$('note-add').hidden)$('note-add').click();
+ const opened=await night.open(key);
+ if(opened===false)from(was);
+ else if(note&&!$('note-add').hidden)$('note-add').click();
 }
+// La voce Notti sopra la notte aperta riporta alla tabella.
+document.querySelector('nav a[href="#notti"]').addEventListener('click',e=>{
+ if(views.current()!=='notti'||$('night').hidden)return;
+ e.preventDefault();
+ const was=origin;
+ from({view:'notti',key:was.key});
+ $('night-close').click();
+ // Ancora aperta: si è tenuta la nota non salvata.
+ if(!$('night').hidden)from(was);
+});
 const column=createLastNight({archive:()=>archive,onOpen:openNight,onSelect:key=>trend.select(key)});
 // Cambia quando l'archivio o le note vanno riletti.
 let version=0,listed=new Map(),excludedCount=0;
