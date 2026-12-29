@@ -3,6 +3,8 @@
 
 // Passo nella famiglia 1, 2, 2,5, 5 per una potenza di dieci, con al massimo maxTicks tacche.
 export function niceScale(lo,hi,maxTicks=5){
+ // Un segnale fermo a zero non ha valori negativi da mostrare.
+ if(lo===0&&hi===0)hi=1;
  if(lo===hi){lo-=1;hi+=1;}
  // Senza i residui della virgola mobile: 0,30000000000000004 è 0,3.
  const clean=v=>Number(v.toPrecision(12));

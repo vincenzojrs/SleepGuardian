@@ -62,10 +62,12 @@
     <div id="sensor-timeline" hidden></div>
     <p id="sensor-overlap"></p>
     <h3 class="ap-sezione">Quali canali vuoi vedere?</h3>
-    <table class="ap-tabella" id="sensor-channels">
-      <thead><tr><th>Canale</th><th>Nome</th><th>Unità</th><th>Contenuto</th></tr></thead>
-      <tbody></tbody>
-    </table>
+    <div class="wide">
+      <table class="ap-tabella" id="sensor-channels">
+        <thead><tr><th>Canale</th><th>Nome</th><th>Unità</th><th>Contenuto</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
     <div class="filters">
       <label class="ap-campo" id="sensor-clock-field" hidden>Al cambio d'ora l'orologio del ventilatore <select id="sensor-clock">
         <option value="">scegli</option><option value="before">è rimasto sull'ora di prima</option><option value="after">era già sull'ora nuova</option><option value="follow">è cambiato durante la notte</option>

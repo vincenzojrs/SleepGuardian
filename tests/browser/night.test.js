@@ -2029,3 +2029,31 @@ test('server fermo a metà: ci si ferma e la pagina si sblocca', async () => {
     remove();
   }, {files: threeNights});
 });
+
+both('la notte usa tutta la finestra, le altre viste restano a 1296 px', async page => {
+  await page.setViewportSize({width: 1920, height: 900});
+  await openNight(page, '2026-12-20');
+  const widths = () => page.evaluate(() => ['main', '.ap-testata > div'].map(s => document.querySelector(s).clientWidth));
+  assert.deepEqual(await widths(), [1920, 1920]);
+  await page.evaluate(() => { location.hash = 'recap'; });
+  await page.locator('#view-recap').waitFor();
+  assert.deepEqual(await widths(), [1296, 1296]);
+});
+
+test('la durata di un evento è ombreggiata sulle curve', () => withNights('browser', async page => {
+  await withEvents(page, [{time: START + 600000, duration: 600, text: 'Hypopnea'}]);
+  await openNight(page, '2026-12-20');
+  // Il colore esatto: la griglia è un grigio molto vicino.
+  const shaded = fraction => plot(page, 'Flow.40ms').evaluate((host, fraction) => {
+    const probe = document.createElement('i');
+    probe.style.color = 'var(--accento-tenue)';
+    host.append(probe);
+    const colour = getComputedStyle(probe).color.match(/\d+/g).slice(0, 3).map(Number);
+    probe.remove();
+    const canvas = host.querySelector('canvas'), x = Math.round((60 + fraction * (host.clientWidth - 72)) * devicePixelRatio);
+    const {data} = canvas.getContext('2d').getImageData(x, 0, 1, canvas.height);
+    return Array.from({length: canvas.height}, (_, y) => y).filter(y => colour.every((c, i) => Math.abs(data[4 * y + i] - c) < 3)).length;
+  }, fraction);
+  assert.ok(await shaded(900 / 12600) > 10);
+  assert.equal(await shaded(300 / 12600), 0);
+}));

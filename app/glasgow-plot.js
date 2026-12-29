@@ -15,10 +15,8 @@ function map(ctx,{view:{bins},width,css,top}){
  // Bordi sui pixel dello schermo: altrimenti due colonne vicine si coprono in parte e nascono strisce che non esistono.
  const dpr=devicePixelRatio||1,x=i=>Math.round((LEFT+i*width/bins.length)*dpr)/dpr;
  const full=css.getPropertyValue('--glasgow'),paper=css.getPropertyValue('--paper');
- ctx.textAlign='left';
  ROWS.forEach(([key,label],row)=>{
   const y=top+row*ROW;
-  ctx.fillStyle=css.color;ctx.fillText(label,LEFT,y+10);
   ctx.fillStyle=css.getPropertyValue('--empty');ctx.fillRect(LEFT,y+13,width,12);
   bins.forEach((bin,i)=>{
    if(!bin.count)return;
@@ -28,6 +26,14 @@ function map(ctx,{view:{bins},width,css,top}){
    ctx.globalAlpha=.08+.92*share(bin,key);ctx.fillStyle=full;ctx.fillRect(...strip);ctx.globalAlpha=1;
   });
  });
+ return ()=>{
+  ctx.textAlign='left';
+  ROWS.forEach(([,label],row)=>{
+   const y=top+row*ROW;
+   ctx.fillStyle=paper;ctx.fillRect(LEFT,y,ctx.measureText(label).width+6,13);
+   ctx.fillStyle=css.color;ctx.fillText(label,LEFT,y+10);
+  });
+ };
 }
 
 // Il totale si legge a sinistra (0-9), le componenti a destra (0-1). Una colonna vuota interrompe la curva.
@@ -55,7 +61,7 @@ export const chosen=saved=>({mode:saved?.mode==='curves'?'curves':'map',
 // Stesse funzioni di createPlot. choice: {mode, series}, che si cambia qui; onChoice() quando cambia. show riceve anche bins, come li dà getGlasgowBins, oppure note: il motivo per cui mancano.
 export function createGlasgowPlot({choice,onChoice,...handlers}){
  const element=document.createElement('div'),hint=document.createElement('p');
- const plot=createPlot({...handlers,height:HEIGHT,paint:(ctx,space)=>{if(space.view.bins)choice.mode==='map'?map(ctx,space):curves(ctx,space,choice.series);}});
+ const plot=createPlot({...handlers,height:HEIGHT,paint:(ctx,space)=>space.view.bins?choice.mode==='map'?map(ctx,space):curves(ctx,space,choice.series):undefined});
  let shown=null;
  const kind=document.createElement('div'),list=document.createElement('fieldset');
  const select=createSelector({label:'Tipo di grafico Glasgow',options:[['map','Mappa'],['curves','Curve']],value:choice.mode,

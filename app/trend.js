@@ -110,9 +110,11 @@ export function createTrend({glasgow,onPick}){
   $('chart').hidden=$('span-row').hidden=$('chart-legend').hidden=!chartShown;
   $('calendar').hidden=$('calendar-bar').hidden=!calendarShown;
   overview.show({days:chartShown?days:[],values:active[0]?.values??[],from:at,span});
-  if(calendarShown)month.show({days,series:active,recentFrom,notes,sources,selected});
+  if(calendarShown)month.show({days,series:active,recentFrom,notes,sources,selected:marked()});
   readout();
  }
+ // Senza una scelta il calendario segna l'ultima notte, quella che si legge a destra.
+ function marked(){return selected??days.findLast(day=>day.row)?.key;}
  function readout(){
   const key=hovered??selected,i=key===null?-1:days.findIndex(day=>day.key===key),day=days[i];
   $('readout').textContent=!day||!active.length?'':[dateLong(key),...day.excluded?['notte esclusa']:day.short?['sotto 4 ore, nascosta']:!day.row?['nessun dato']:active.map(d=>{
@@ -185,7 +187,7 @@ export function createTrend({glasgow,onPick}){
    if(from!==null)move(Math.max(0,end-menu.span));else show();
   }}));
  $('view-selector').replaceWith(createSelector({id:'recap-view',label:'Vista del Recap',value:mode,options:[['chart','Grafico'],['calendar','Calendario']],
-  onChange(chosen){mode=chosen;show();if(mode==='calendar')month.select(selected);}}));
+  onChange(chosen){mode=chosen;show();if(mode==='calendar')month.select(marked());}}));
  $('exclude-zeros').onchange=async()=>{
   const mine=turn+1;
   try{if(await reread())refresh();}

@@ -61,7 +61,7 @@ Solo Plus Jakarta Sans, in `app/fonts/` (licenza SIL OFL, `OFL.txt` nella stessa
 
 ## Forme e spazi
 
-Due soli raggi: `raggio-pillola` per ciò che si preme, `raggio-scheda` per ciò che contiene. Due ombre leggere, per schede e finestre; `ombra-azione` è vuota. Contenuto largo al massimo 1296 px, con 24 px ai lati. Due colonne: principale larga e laterale stretta, che va sotto quando non c'è spazio.
+Due soli raggi: `raggio-pillola` per ciò che si preme, `raggio-scheda` per ciò che contiene. Due ombre leggere, per schede e finestre; `ombra-azione` è vuota. Contenuto largo al massimo 1296 px, con 24 px ai lati; la pagina della notte usa tutta la finestra. Due colonne: principale larga e laterale stretta, che va sotto quando non c'è spazio.
 
 ## Icone
 
