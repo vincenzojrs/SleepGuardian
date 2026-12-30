@@ -2169,3 +2169,59 @@ test('dopo un reimport senza medie il menu torna a comandare la curva', async ()
     assert.deepEqual([...new Set(asked)], ['polar:hr~60000']);
   });
 });
+
+const said = (page, signal) => plot(page, signal).getAttribute('aria-valuetext');
+const tabbed = async (page, signal) => { await page.locator('#span button[aria-pressed="true"]').focus(); await page.keyboard.press('Tab');
+  await plot(page, signal).evaluate(e => e.focus({focusVisible: true})); await settle(page); };
+const press = async (page, key) => { await page.keyboard.press(key); await settle(page); };
+
+both('da tastiera si legge il valore del grafico, e le frecce non spostano la vista', async page => {
+  await openNight(page, '2026-12-20');
+  await page.locator('#span button[value="10"]').click();
+  await settle(page);
+  assert.equal(await page.getByRole('slider', {name: 'Flusso', exact: true}).count(), 1);
+  await tabbed(page, 'Flow.40ms');
+  assert.equal(await said(page, 'Flow.40ms'), '22:00:00,000, Flusso 30');
+  await press(page, 'ArrowRight');
+  const first = await said(page, 'Flow.40ms');
+  assert.match(first, /^22:00:00,\d{3}, Flusso 30$/);
+  // Dieci colonne alla volta: su circa 610 px per 10 s, 14 passi superano i 2 s dell'onda.
+  for (let i = 0; i < 14; i++) await press(page, 'Shift+ArrowRight');
+  assert.match(await said(page, 'Flow.40ms'), /^22:00:0[23],\d{3}, Flusso -30$/);
+  await press(page, 'End');
+  assert.match(await said(page, 'Flow.40ms'), /^22:00:(09|10),\d{3}, /);
+  await press(page, 'ArrowRight');
+  await press(page, 'Home');
+  assert.equal(await said(page, 'Flow.40ms'), '22:00:00,000, Flusso 30');
+  assert.equal(await text(page, 'range'), 'Dalle 22:00:00 alle 22:00:10');
+});
+
+both('Invio fissa il punto, le frecce lo spostano, Esc lo toglie; in nota sceglie l\'intervallo', async page => {
+  await openNight(page, '2026-12-20');
+  await tabbed(page, 'Flow.40ms');
+  await press(page, 'Enter');
+  assert.equal(await text(page, 'pin-note'), 'Annota alle 22:00:00');
+  for (let i = 0; i < 20; i++) await press(page, 'Shift+ArrowRight');
+  const moved = await text(page, 'pin-note');
+  assert.notEqual(moved, 'Annota alle 22:00:00');
+  assert.ok((await said(page, 'Flow.40ms')).startsWith(moved.slice(-8, -3)));
+  await press(page, 'Escape');
+  assert.equal(await page.locator('#pin-note').isVisible(), false);
+
+  await page.locator('#note-add').click();
+  await tabbed(page, 'Flow.40ms');
+  await press(page, 'Home');
+  await press(page, 'Enter');
+  for (let i = 0; i < 20; i++) await press(page, 'Shift+ArrowRight');
+  await press(page, 'Enter');
+  assert.match(await text(page, 'draft-note'), /^Nota in corso: 22:00:00 - 23:\d\d:\d\d$/);
+});
+
+test('il clic sul grafico non sposta il cursore per il fuoco', () => withNights('browser', async page => {
+  await openNight(page, '2026-12-20');
+  await hover(page, 'Flow.40ms', 0.5);
+  await page.mouse.down();
+  await page.mouse.up();
+  await settle(page);
+  assert.equal(await page.locator('.cursor-time').first().textContent(), '23:45:00');
+}));
