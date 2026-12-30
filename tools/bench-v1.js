@@ -9,7 +9,7 @@ const path = require('node:path');
 const {chromium} = require('playwright');
 const {markers} = require('../tests/synthetic/media.js');
 const {extractV1, revision} = require('./v1.js');
-const {isDrawn, percentile, mergeCharts} = require('./measure.js');
+const {isDrawn, percentile, mergeCharts, memory} = require('./measure.js');
 
 const IMPORT_LIMIT = 2 * 3600000; // tempo massimo per un import
 const SCENARIO_LIMIT = 15 * 60000; // oltre, lo scenario si chiude con le ripetizioni fatte
@@ -29,22 +29,6 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'sg-bench-'));
 const report = {v1: revision(), ripetizioni: reps, notti: fs.readdirSync(path.join(data, 'pap/DATALOG')).length, scenari: [], limiti: []};
 const save = () => fs.writeFileSync(out, JSON.stringify(report, null, 1) + '\n');
 
-// Memoria residente, in byte, di server e browser: tutti i discendenti di questo processo.
-function memory() {
-  const rows = execFileSync('ps', ['-axo', 'pid=,ppid=,rss=,comm='], {encoding: 'utf8'}).trim().split('\n')
-    .map(line => line.trim().split(/\s+/));
-  const mine = new Set([String(process.pid)]);
-  for (let added = true; added;) {
-    added = false;
-    for (const [pid, ppid] of rows) if (mine.has(ppid) && !mine.has(pid)) { mine.add(pid); added = true; }
-  }
-  const total = {server: 0, browser: 0};
-  for (const [pid, , rss, ...comm] of rows) {
-    if (!mine.has(pid) || pid === String(process.pid) || /\b(ps|caffeinate)$/.test(comm.join(' '))) continue;
-    total[/python/i.test(comm.join(' ')) ? 'server' : 'browser'] += Number(rss) * 1024;
-  }
-  return total;
-}
 let peak = {server: 0, browser: 0};
 const sampler = setInterval(() => {
   const now = memory();
