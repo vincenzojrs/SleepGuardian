@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Misure della 2.0, nelle due modalità: node tools/bench.js <cartella dati> <risultati.json> [ripetizioni]
+// Misure della 2.0, nelle due modalità: node tools/bench.js <cartella dati> <risultati.json> [ripetizioni] [modalità]
 // Solo in locale: i dati vengono da tools/generate.js, serve npm install.
 'use strict';
 const {spawn} = require('node:child_process');
@@ -77,7 +77,7 @@ function serve() {
   return new Promise(resolve => server.listen(PORT, '127.0.0.1', () => resolve(server)));
 }
 
-async function bench({data, reps = 30, save = () => {}, log = () => {}}) {
+async function bench({data, reps = 30, modes = ['browser', 'portatile'], save = () => {}, log = () => {}}) {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'sg-bench-'));
   const nights = fs.readdirSync(path.join(data, 'pap/DATALOG')).length;
   const report = {notti: nights, ripetizioni: reps, chromium: '', scenari: [], import: [], limiti: []};
@@ -86,7 +86,7 @@ async function bench({data, reps = 30, save = () => {}, log = () => {}}) {
   const sampler = setInterval(sample, 500);
   const statics = await serve();
 
-  for (const mode of ['browser', 'portatile']) {
+  for (const mode of modes) {
     let context, server, traffic = {richieste: 0, byte: 0};
     const profile = path.join(tmp, mode, 'profilo'), dir = path.join(tmp, mode, 'archivio');
     fs.mkdirSync(dir, {recursive: true});
@@ -262,11 +262,11 @@ async function bench({data, reps = 30, save = () => {}, log = () => {}}) {
 module.exports = {bench, drawn};
 
 if (require.main === module) {
-  const [data, out, reps] = process.argv.slice(2);
-  if (!data || !out) throw Error('Uso: node tools/bench.js <cartella dati> <risultati.json> [ripetizioni]');
+  const [data, out, reps, mode] = process.argv.slice(2);
+  if (!data || !out) throw Error('Uso: node tools/bench.js <cartella dati> <risultati.json> [ripetizioni] [browser|portatile]');
   // Senza questo il Mac va in stop durante le prove lunghe e falsa i tempi.
   spawn('caffeinate', ['-dis', '-w', String(process.pid)], {stdio: 'ignore'}).unref();
-  bench({data: path.resolve(data), reps: Number(reps || 30), log: console.log,
+  bench({data: path.resolve(data), reps: Number(reps || 30), ...(mode && {modes: [mode]}), log: console.log,
     save: report => fs.writeFileSync(out, JSON.stringify(report, null, 1) + '\n')})
     .then(report => { if (report.limiti.length || report.scenari.some(row => row.limite)) process.exitCode = 1; });
 }

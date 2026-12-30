@@ -5,6 +5,8 @@ import {createArchive,fail} from './archive.js';
 export const headers={'X-Sleep-Guardian':'1'};
 
 async function api(method,url,body,signal){
+ // I byte partono come Blob: da ArrayBuffer il browser ne tiene copia nella memoria della pagina, e con anni di dati cade.
+ if(body&&typeof body!=='string')body=new Blob([body]);
  const response=await fetch(url,{method,body,headers,signal}).catch(()=>{signal?.throwIfAborted();throw fail('SERVER_GONE','Il server di Sleep Guardian non risponde: controlla che sia avviato.');});
  if(response.ok)return response;
  const {code='SERVER',message='Errore del server ('+response.status+').'}=await response.json().catch(()=>({}));
