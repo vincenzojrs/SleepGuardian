@@ -116,8 +116,10 @@ class Store:
             db.execute('CREATE TABLE IF NOT EXISTS excluded (key TEXT PRIMARY KEY)')
             # Versione 11: notti eliminate (ADR 0014). Restano anche tra le escluse.
             db.execute('CREATE TABLE IF NOT EXISTS removed (key TEXT PRIMARY KEY)')
-            # I file di un'eliminazione ancora da cancellare: si scrivono con lei, e il riavvio la completa.
+            # Gli originali che una transazione ha deciso di cancellare: si scrivono con lei, e il riavvio la completa.
             db.execute('CREATE TABLE IF NOT EXISTS doomed (sha256 TEXT PRIMARY KEY)')
+            # Allegati da controllare: appena arrivati o rimasti senza nota. Solo questi si possono cancellare.
+            db.execute('CREATE TABLE IF NOT EXISTS loose (sha256 TEXT PRIMARY KEY)')
             # Versione 6: note sulle notti.
             db.execute('CREATE TABLE IF NOT EXISTS annotations (id TEXT PRIMARY KEY, night TEXT NOT NULL, '
                        'revision INTEGER NOT NULL, payload TEXT NOT NULL)')
@@ -139,9 +141,12 @@ class Store:
         self.candidate = None
         self.backup = remembered and Path(remembered)
         self.remove_temporary()
+        # Solo all'avvio: durante un import un allegato può essere in arrivo.
+        for file in self.media.glob('.tmp-*'):
+            file.unlink()
         # Resti di un salvataggio o di un'eliminazione interrotti.
         with self.transaction() as db:
-            self.remove_unused(db, [file.name for file in self.media.iterdir() if file.is_file()])
+            self.sweep(db)
         self.finish_removals()
 
     @contextmanager
@@ -179,20 +184,22 @@ class Store:
         for file in self.sources.glob('.tmp-*'):
             file.unlink()
 
+    def loosen(self, db, hashes):
+        db.executemany('INSERT OR IGNORE INTO loose VALUES (?)', [(sha256,) for sha256 in hashes])
+
+    def sweep(self, db):
+        """Un file che il database non nomina non si tocca: può essere di un database perso o più recente."""
+        self.remove_unused(db, [row[0] for row in db.execute('SELECT sha256 FROM loose')])
+
     def remove_unused(self, db, hashes):
+        hashes = set(hashes)
         used = {media['sha256'] for row in db.execute('SELECT payload FROM annotations') for media in json.loads(row[0])['media']}
-        for sha256 in set(hashes) - used:
+        for sha256 in hashes - used:
             try:
                 (self.media / sha256).unlink()
             except FileNotFoundError:
                 pass
-
-    def remove_orphans(self, db):
-        """Gli originali che nessuna riga nomina. La riga si scrive prima del file: chi è senza è un resto."""
-        kept = {row[0] for row in db.execute('SELECT sha256 FROM sources')}
-        for file in self.sources.iterdir():
-            if HEX.fullmatch(file.name) and file.name not in kept:
-                file.unlink()
+        db.executemany('DELETE FROM loose WHERE sha256 = ?', [(sha256,) for sha256 in hashes])
 
     def finish_removals(self):
         """Solo gli originali che un'eliminazione ha nominato: un file che il database non conosce non si tocca."""
@@ -226,6 +233,7 @@ class Store:
                 db.executemany('DELETE FROM sources WHERE operation = ? AND path = ?',
                                [(row['operation'], row['path']) for row in request['sources']])
                 db.executemany('DELETE FROM polar WHERE id = ?', [(ident,) for ident in request['polar']])
+                self.loosen(db, [m['sha256'] for row in notes for m in json.loads(row[1])['media']])
                 for table, column in (('annotations', 'night'), ('catalog', 'key'), ('glasgow', 'key')):
                     db.execute(f'DELETE FROM {table} WHERE {column} = ?', (key,))
                 db.execute('INSERT OR IGNORE INTO removed VALUES (?)', (key,))
@@ -277,6 +285,8 @@ class Store:
                         raise Refused(409, 'MEDIA_LOST', 'Un allegato non è arrivato: riprova.')
                 payload = json.dumps({**row, 'revision': revision + 1}, allow_nan=False, separators=(',', ':'))
                 db.execute('INSERT OR REPLACE INTO annotations VALUES (?, ?, ?, ?)', (row['id'], row['night'], revision + 1, payload))
+                self.loosen(db, [m['sha256'] for m in before])
+                db.executemany('DELETE FROM loose WHERE sha256 = ?', [(m['sha256'],) for m in row['media']])
             # Solo a nota conclusa: ciò che ha tolto e che nessun'altra usa.
             with self.transaction() as db:
                 self.remove_unused(db, [m['sha256'] for m in before])
@@ -289,6 +299,7 @@ class Store:
                 if not revision or expected != revision:
                     raise Refused(409, 'CONFLICT', 'La nota è cambiata nel frattempo.')
                 db.execute('DELETE FROM annotations WHERE id = ?', (ident,))
+                self.loosen(db, [m['sha256'] for m in before])
             with self.transaction() as db:
                 self.remove_unused(db, [m['sha256'] for m in before])
 
@@ -317,6 +328,11 @@ class Store:
     def save_media(self, sha256, body):
         with self.received(self.media, body, sha256) as (temporary, _):
             with self.lock:
+                # Prima la riga, poi il file: un arresto in mezzo non lascia resti.
+                # Uno che c'è già non è un arrivo: se il database non lo conosce, non lo diventa.
+                if not (self.media / sha256).exists():
+                    with self.transaction() as db:
+                        self.loosen(db, [sha256])
                 os.replace(temporary, self.media / sha256)
 
     def forget(self, db, operation):
@@ -331,7 +347,7 @@ class Store:
                     pass
         # In un archivio vuoto gli allegati sono solo di un ripristino interrotto.
         if not self.revision(db):
-            self.remove_unused(db, [file.name for file in self.media.iterdir() if file.is_file()])
+            self.sweep(db)
 
     def status(self):
         with self.transaction() as db:
@@ -767,6 +783,10 @@ class Store:
                 needed += [self.media / media['sha256'] for note in notes for media in note['media'] if media['sha256'] not in lost]
                 if not all(file.is_file() for file in needed):
                     raise Refused(409, 'MISSING', 'Manca un file della versione: riprova il caricamento.')
+                # Ciò che la versione di prima nominava: dopo si cancella quello che la nuova non usa.
+                self.loosen(db, [m['sha256'] for row in db.execute('SELECT payload FROM annotations').fetchall()
+                                 for m in json.loads(row[0])['media']])
+                db.execute('INSERT OR IGNORE INTO doomed SELECT sha256 FROM sources')
                 for table in ('sources', 'catalog', 'glasgow', 'polar', 'annotations', 'excluded', 'removed', 'pending'):
                     db.execute(f'DELETE FROM {table}')
                 db.executemany('INSERT INTO sources VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
@@ -798,8 +818,8 @@ class Store:
                             db.execute('INSERT OR REPLACE INTO folder_blocks VALUES (?, ?)', (name, file.stat().st_size))
             # Solo a transazione conclusa: i file che nessuna riga usa più.
             with self.transaction() as db:
-                self.remove_orphans(db)
-                self.remove_unused(db, [file.name for file in self.media.iterdir() if file.is_file()])
+                self.sweep(db)
+            self.finish_removals()
 
 class Handler(BaseHTTPRequestHandler):
     timeout = 60
