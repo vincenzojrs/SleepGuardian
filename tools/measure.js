@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 'use strict';
+const {execFileSync} = require('node:child_process');
 
 // data: pixel RGBA. Un canvas perso o troppo largo torna tutto dello stesso colore.
 function isDrawn(data) {
@@ -19,4 +20,21 @@ function mergeCharts(seen, now) {
   return [...all.values()];
 }
 
-module.exports = {isDrawn, percentile, mergeCharts};
+// Memoria residente, in byte, di server e browser: tutti i discendenti di questo processo.
+function memory() {
+  const rows = execFileSync('ps', ['-axo', 'pid=,ppid=,rss=,comm='], {encoding: 'utf8'}).trim().split('\n')
+    .map(line => line.trim().split(/\s+/));
+  const mine = new Set([String(process.pid)]);
+  for (let added = true; added;) {
+    added = false;
+    for (const [pid, ppid] of rows) if (mine.has(ppid) && !mine.has(pid)) { mine.add(pid); added = true; }
+  }
+  const total = {server: 0, browser: 0};
+  for (const [pid, , rss, ...comm] of rows) {
+    if (!mine.has(pid) || pid === String(process.pid) || /\b(ps|caffeinate)$/.test(comm.join(' '))) continue;
+    total[/python/i.test(comm.join(' ')) ? 'server' : 'browser'] += Number(rss) * 1024;
+  }
+  return total;
+}
+
+module.exports = {isDrawn, percentile, mergeCharts, memory};

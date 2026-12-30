@@ -2102,3 +2102,17 @@ both('l\'esportazione dice se al segnale esportato mancano campioni, non agli al
   assert.equal(await partial(again, 'Press.2s'), true);
   assert.equal(await partial(again, 'Flow.40ms'), false);
 });
+
+// Passati come ArrayBuffer, gli originali restano nella memoria della pagina: con cinque anni di scheda cadeva (SG-44).
+only('portatile', 'gli originali partono come Blob, non come copie in memoria', async (env, page) => {
+  await page.evaluate(() => {
+    window.sent = [];
+    const original = window.fetch;
+    window.fetch = (url, options) => {
+      if (options?.method === 'PUT' && url.includes('/source')) window.sent.push(options.body instanceof Blob);
+      return original(url, options);
+    };
+  });
+  await importFiles(page, sample());
+  assert.deepEqual(await page.evaluate(() => window.sent), sample().map(() => true));
+});

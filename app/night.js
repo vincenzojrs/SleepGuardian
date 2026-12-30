@@ -435,7 +435,9 @@ export function createNight({archive,onClose,glasgow,onHide,onExclude,onAlign}){
   if(cards.has(name))return cards.get(name);
   const element=document.createElement('section'),header=document.createElement('header'),title=document.createElement('h3'),handle=document.createElement('span');
   const handlers={onZoom:(from,to)=>go(from,to-from),onPan:start=>go(start,view.end-view.start,false),onCursor:time=>{if(pinned===null){cursor=time;follow();}},onNote:time=>notes.add(time,time),
-   selecting:notes.editing,onSelect:notes.select,onClick:time=>notes.editing()?notes.select(time,time):pin(time)},plot=name===GLASGOW?createGlasgowPlot({...handlers,choice,onChoice(){save();drawGlasgow();}}):createPlot(handlers);
+   selecting:notes.editing,onSelect:notes.select,onClick:time=>notes.editing()?notes.select(time,time):pin(time),name:nameOf(name),
+   // A punto fissato i tasti spostano il punto.
+   onStep(next){const time=next(pinned??cursor);if(pinned!==null)pin(time);else{cursor=time;follow();}}},plot=name===GLASGOW?createGlasgowPlot({...handlers,choice,onChoice(){save();drawGlasgow();}}):createPlot(handlers);
   // La maniglia apre il menu e si trascina.
   const actions=button('',`Azioni: ${nameOf(name)}`),menu=document.createElement('div'),csv=name===GLASGOW?null:exporter(name);
   menu.className='ap-menu curve-menu';menu.popover='';menu.id=`curve-menu-${++menus}`;
@@ -459,6 +461,8 @@ export function createNight({archive,onClose,glasgow,onHide,onExclude,onAlign}){
   // 'ecg': vista troppo larga. 'lost': originale illeggibile, con il motivo se c'è. null: il grafico.
   let failed=false;
   function block(kind,detail){
+   // Il grafico che aveva il fuoco sta per sparire: resta sulla sua curva.
+   if(kind&&plot.element.contains(document.activeElement))actions.focus();
    failed=kind==='lost'&&!!detail;state.hidden=!kind;plot.element.hidden=!!kind;
    if(!kind)return;
    plot.clear();

@@ -102,4 +102,4 @@ const BACKENDS = {
   },
 };
 
-module.exports = {ORIGIN, newContext, encode, settle, BACKENDS};
+module.exports = {ORIGIN, newContext, encode, settle, trackNight, BACKENDS};

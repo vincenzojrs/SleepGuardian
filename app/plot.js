@@ -88,14 +88,17 @@ function curves(ctx,{view:{window,overlay,average},xOf,width,css,top,base}){
 }
 
 // onZoom(da, a), onPan(inizio), onCursor(istante|null), onClick(istante), onSelect(da, a), onNote(istante). Tempi in ms.
+// onStep(next): un tasto ha mosso il cursore; next(istante|null) dà quello nuovo, a partire da dove sta. name: il nome del grafico.
 // selecting(): il modulo di una nota è aperto, e trascinare sceglie il suo intervallo invece di ingrandire.
 // paint disegna scala e dati e può restituire ciò che va sopra gli eventi; orari, eventi, note, cursore e selezione sono uguali per tutti.
-export function createPlot({onZoom,onPan,onCursor,onClick,onSelect,onNote,selecting,height=180,paint=curves}){
+export function createPlot({onZoom,onPan,onCursor,onClick,onSelect,onNote,onStep,selecting,name,height=180,paint=curves}){
  const base=height-30;
  const element=document.createElement('div'),canvas=document.createElement('canvas'),ctx=canvas.getContext('2d');
  const line=document.createElement('div'),clockLabel=document.createElement('span'),label=document.createElement('span'),zoom=document.createElement('div');
  element.className='plot';element.style.setProperty('--height',height+'px');line.className='cursor';clockLabel.className='cursor-time';zoom.className='zoom';line.append(clockLabel,label);line.hidden=zoom.hidden=true;
  element.append(canvas,line,zoom);
+ // Un cursore che si legge da tastiera: l'istante è il valore, ora e lettura il testo.
+ element.tabIndex=0;element.role='slider';element.ariaLabel=name;
  const tip=createTip(element);
  let view=null,drag=null,mark=[null],marks=[],chosen=null;
  const width=()=>element.clientWidth-LEFT-RIGHT;
@@ -105,6 +108,7 @@ export function createPlot({onZoom,onPan,onCursor,onClick,onSelect,onNote,select
  // shown: {start, end, events, notes} e ciò che serve a paint.
  function show(shown){
   view=shown;tip.hide();
+  element.ariaValueMin=0;element.ariaValueMax=Math.round((view.end-view.start)/1000);element.ariaValueNow??=0;
   const {start,end,events}=view,dpr=devicePixelRatio||1,w=element.clientWidth,css=getComputedStyle(element);
   canvas.width=Math.round(w*dpr);canvas.height=Math.round(height*dpr);
   ctx.setTransform(dpr,0,0,dpr,0,0);ctx.font='12px '+css.fontFamily;ctx.fillStyle=css.color;
@@ -160,6 +164,7 @@ export function createPlot({onZoom,onPan,onCursor,onClick,onSelect,onNote,select
  function notes(list){if(view){view.notes=list;place();}}
  function cursor(time,text='',at=''){
   mark=[time,text,at];
+  if(view&&time!==null){element.ariaValueNow=Math.max(0,Math.min(view.end-view.start,time-view.start))/1000;element.ariaValueText=text?`${at}, ${text}`:at;}
   line.hidden=!view||time===null||time<view.start||time>view.end;
   if(line.hidden)return;
   const x=xOf(time);
@@ -167,7 +172,7 @@ export function createPlot({onZoom,onPan,onCursor,onClick,onSelect,onNote,select
   // Centrate sulla linea, ma dentro il grafico.
   for(const chip of [clockLabel,label]){chip.style.maxWidth=element.clientWidth-2+'px';const w=chip.offsetWidth;chip.style.left=Math.max(-x,Math.min(element.clientWidth-w-x-1,-w/2))+'px';}
  }
- function clear(){view=drag=null;place();canvas.width=canvas.width;cursor(null);zoom.hidden=true;tip.hide();}
+ function clear(){view=drag=null;element.ariaValueText=null;element.ariaValueNow='0';place();canvas.width=canvas.width;cursor(null);zoom.hidden=true;tip.hide();}
  // Eventi entro 6 px e note sotto il puntatore; se coincidono si leggono tutti.
  function explain(e){
   const x=e.clientX-element.getBoundingClientRect().left;
@@ -175,8 +180,29 @@ export function createPlot({onZoom,onPan,onCursor,onClick,onSelect,onNote,select
    ...view.notes.filter(n=>n.end>=view.start&&n.start<=view.end&&x>=xOf(n.start)-6&&x<=xOf(n.end)+6).map(noteTip)],x,14);
  }
 
+ // Il primo tasto parte da dov'è il cursore, o dall'inizio della vista. Invio vale come un clic.
+ // anchor: il primo Invio a modulo aperto; il secondo chiude l'intervallo, come il trascinamento.
+ let anchor=null;
+ const inside=time=>time===null||time<view.start||time>view.end?view.start:time;
+ element.onkeydown=e=>{
+  if(!view||e.altKey||e.ctrlKey||e.metaKey||!['ArrowLeft','ArrowRight','Home','End','Enter'].includes(e.key))return;
+  // Le frecce qui sono del cursore: la pagina non sposta la vista.
+  e.preventDefault();
+  if(e.key==='Enter')return void onStep(time=>{
+   const at=inside(time);
+   if(selecting?.()&&anchor!==null&&anchor!==at){onSelect(Math.min(anchor,at),Math.max(anchor,at));anchor=null;}
+   else{anchor=selecting?.()?at:null;onClick(at);}
+   return at;
+  });
+  const step=(view.end-view.start)/width()*(e.shiftKey?10:1),{start,end}=view;
+  onStep(time=>({Home:start,End:end,ArrowLeft:Math.max(start,inside(time)-step),ArrowRight:Math.min(end,inside(time)+step)})[e.key]);
+ };
+ // Col mouse il fuoco non muove niente: la linea è già sotto il puntatore.
+ element.onfocus=()=>{if(view&&element.matches(':focus-visible'))onCursor(inside(mark[0]));};
+ element.onblur=()=>{anchor=null;onCursor(null);};
  element.onpointerdown=e=>{
   if(!view||e.button)return;
+  anchor=null;
   drag={x:e.clientX,y:e.clientY,time:timeAt(e),pan:e.shiftKey,start:view.start,span:view.end-view.start};
   element.setPointerCapture(e.pointerId);
  };

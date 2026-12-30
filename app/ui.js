@@ -58,3 +58,16 @@ export function createTip(host){
   hide(){element.hidden=true;}
  };
 }
+
+// Un riquadro che rifà i suoi pulsanti: chi li usa da tastiera non deve ritrovarsi in cima alla pagina.
+// Il fuoco va sul riquadro, mai su un comando comparso: un Invio dato per quello di prima lo premerebbe.
+export function keepFocus(box){
+ let last=null;
+ box.tabIndex=-1;
+ // Chi esce dal riquadro, anche cliccando nel vuoto, non va richiamato.
+ document.addEventListener('focusin',e=>{last=box.contains(e.target)?e.target:null;},true);
+ document.addEventListener('pointerdown',e=>{if(!box.contains(e.target))last=null;},true);
+ new MutationObserver(()=>{
+  if(last&&!last.isConnected&&document.activeElement===document.body){last=null;box.focus();}
+ }).observe(box,{childList:true,subtree:true});
+}

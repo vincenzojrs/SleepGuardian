@@ -13,7 +13,7 @@ import {createFolderPanel} from './folder.js';
 import {createBackupPanel} from './backup.js';
 import {createMigratePanel} from './migrate.js';
 import {createViews} from './views.js';
-import {beside} from './ui.js';
+import {beside,keepFocus} from './ui.js';
 import {createNotesPage} from './notes-page.js';
 import {showFailure,hideFailure} from './failure.js';
 import {number,duration,dateLong,datePrep,unitName} from './format.js';
@@ -201,6 +201,7 @@ async function main(){
  const failed=text=>{status(text);trend.resume();glasgow.resume();free();};
  const importing={run,status,busy,failed,async done(text){await show(archive);status(text);free();}};
  const polar=createPolarImport(importing),sensors=createSensorImport({...importing,intervals:key=>listed.get(key)?.intervals??[]});
+ for(const id of ['backup','sync','migrate'])keepFocus($(id));
  const synced=await createFolderPanel({archive,...importing});
  const backup=await createBackupPanel({archive,...importing});
  const migration=await createMigratePanel({archive,...importing});

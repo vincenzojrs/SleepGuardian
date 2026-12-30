@@ -2169,3 +2169,97 @@ test('dopo un reimport senza medie il menu torna a comandare la curva', async ()
     assert.deepEqual([...new Set(asked)], ['polar:hr~60000']);
   });
 });
+
+const said = (page, signal) => plot(page, signal).getAttribute('aria-valuetext');
+const tabbed = async (page, signal) => { await page.locator('#span button[aria-pressed="true"]').focus(); await page.keyboard.press('Tab');
+  await plot(page, signal).evaluate(e => e.focus({focusVisible: true})); await settle(page); };
+const press = async (page, key) => { await page.keyboard.press(key); await settle(page); };
+
+both('da tastiera si legge il valore del grafico, e le frecce non spostano la vista', async page => {
+  await openNight(page, '2026-12-20');
+  await page.locator('#span button[value="10"]').click();
+  await settle(page);
+  assert.equal(await page.getByRole('slider', {name: 'Flusso', exact: true}).count(), 1);
+  await tabbed(page, 'Flow.40ms');
+  assert.equal(await said(page, 'Flow.40ms'), '22:00:00,000, Flusso 30');
+  await press(page, 'ArrowRight');
+  const first = await said(page, 'Flow.40ms');
+  assert.match(first, /^22:00:00,\d{3}, Flusso 30$/);
+  // Dieci colonne alla volta: su circa 610 px per 10 s, 14 passi superano i 2 s dell'onda.
+  for (let i = 0; i < 14; i++) await press(page, 'Shift+ArrowRight');
+  assert.match(await said(page, 'Flow.40ms'), /^22:00:0[23],\d{3}, Flusso -30$/);
+  await press(page, 'End');
+  assert.match(await said(page, 'Flow.40ms'), /^22:00:(09|10),\d{3}, /);
+  await press(page, 'ArrowRight');
+  await press(page, 'Home');
+  assert.equal(await said(page, 'Flow.40ms'), '22:00:00,000, Flusso 30');
+  assert.equal(await text(page, 'range'), 'Dalle 22:00:00 alle 22:00:10');
+});
+
+both('Invio fissa il punto, le frecce lo spostano, Esc lo toglie; in nota sceglie l\'intervallo', async page => {
+  await openNight(page, '2026-12-20');
+  await tabbed(page, 'Flow.40ms');
+  await press(page, 'Enter');
+  assert.equal(await text(page, 'pin-note'), 'Annota alle 22:00:00');
+  for (let i = 0; i < 20; i++) await press(page, 'Shift+ArrowRight');
+  const moved = await text(page, 'pin-note');
+  assert.notEqual(moved, 'Annota alle 22:00:00');
+  assert.ok((await said(page, 'Flow.40ms')).startsWith(moved.slice(-8, -3)));
+  await press(page, 'Escape');
+  assert.equal(await page.locator('#pin-note').isVisible(), false);
+
+  await page.locator('#note-add').click();
+  await tabbed(page, 'Flow.40ms');
+  await press(page, 'Home');
+  await press(page, 'Enter');
+  for (let i = 0; i < 20; i++) await press(page, 'Shift+ArrowRight');
+  await press(page, 'Enter');
+  assert.match(await text(page, 'draft-note'), /^Nota in corso: 22:00:00 - 23:\d\d:\d\d$/);
+});
+
+test('solo il fuoco da tastiera accende il cursore', () => withNights('browser', async page => {
+  await openNight(page, '2026-12-20');
+  await plot(page, 'Flow.40ms').evaluate(e => e.focus({focusVisible: false}));
+  await settle(page);
+  assert.equal(await page.locator('.cursor:visible').count(), 0);
+  await plot(page, 'Press.2s').evaluate(e => e.focus({focusVisible: true}));
+  await settle(page);
+  assert.ok(await page.locator('.cursor:visible').count() > 0);
+}));
+
+test('arrivare col fuoco su un grafico non sposta il punto fissato', () => withNights('browser', async page => {
+  await openNight(page, '2026-12-20');
+  await page.locator('#span button[value="3600"]').click();
+  await settle(page);
+  await tabbed(page, 'Flow.40ms');
+  await press(page, 'Enter');
+  const pinned = await text(page, 'pin-note');
+  await page.locator('#later').click();
+  await settle(page);
+  await tabbed(page, 'Flow.40ms');
+  assert.equal(await text(page, 'pin-note'), pinned);
+}));
+
+test('cambiata la notte, il grafico non dichiara il valore di quella di prima', () => withNights('browser', async page => {
+  await openNight(page, '2026-12-20');
+  await tabbed(page, 'Press.2s');
+  await press(page, 'End');
+  assert.ok(await said(page, 'Press.2s'));
+  await page.locator('#night-next').click();
+  await page.waitForFunction(() => document.getElementById('night-title').textContent.includes('21'));
+  await settle(page);
+  assert.equal(await said(page, 'Press.2s'), null);
+  assert.equal(await plot(page, 'Press.2s').getAttribute('aria-valuenow'), '0');
+}));
+
+test('Esc sull\'ECG, che sparisce a notte intera, lascia il fuoco sulla sua curva', () => withNights('browser', async (page, env) => {
+  await storeBand(page, env.module);
+  await openApp(page, env);
+  await openNight(page, '2026-12-20');
+  await page.locator('#span button[value="120"]').click();
+  await settle(page);
+  await plot(page, 'polar:ecg').focus();
+  await press(page, 'Escape');
+  assert.equal(await plot(page, 'polar:ecg').isVisible(), false);
+  assert.ok(await page.evaluate(() => document.activeElement.closest('.signal')?.dataset.signal === 'polar:ecg'));
+}));
