@@ -53,6 +53,8 @@ for (const name of Object.keys(ENVS)) test(`${name}: import, lettura, note, coll
     await page.setViewportSize({width: 1200, height: 900});
     page.on('pageerror', error => errors.push(error.message));
     page.on('dialog', dialog => dialog.accept());
+    // Ascoltata da subito: chiesta insieme al primo Invio, la finestra dei file poteva non arrivare (visto in CI).
+    page.on('filechooser', () => {});
     await page.goto(env.origin + '/app/');
     await page.locator('#folder:enabled').waitFor({state: 'attached'});
 
