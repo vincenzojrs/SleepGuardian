@@ -165,11 +165,14 @@ for (const name of Object.keys(ENVS)) test(`${name}: import, lettura, note, coll
     await choose('#add-menu [data-file="polar-files"]', listed(writePolar({night: 0, start: T0 - 3600000, fragments: 2, fragmentSeconds: 60, timeZone: 'Europe/Rome'})));
     await press('#polar-confirm:enabled');
     await page.locator('#polar-preview').waitFor({state: 'hidden'});
+    // L'anteprima si chiude prima che i comandi si riaccendano.
+    await says('#status', /Registrazione Polar collegata/);
     await kept('collegamento Polar');
     await press('#add');
     await choose('#add-menu [data-file="sensor-files"]', listed(writeRegular({start: T0 - 3600000, seconds: 30})));
     await press('#sensor-confirm:enabled');
     await page.locator('#sensor-preview').waitFor({state: 'hidden'});
+    await says('#status', /Dati del sensore collegati/);
     await kept('collegamento del sensore');
     await named('notte con tutti i segnali');
 
