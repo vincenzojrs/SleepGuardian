@@ -58,3 +58,17 @@ export function createTip(host){
   hide(){element.hidden=true;}
  };
 }
+
+// Un riquadro che rifà i suoi pulsanti: chi li usa da tastiera non deve ritrovarsi in cima alla pagina.
+// Il fuoco va sul riquadro, e poi sul primo comando che compare.
+export function keepFocus(box){
+ let last=null,waiting=false;
+ box.tabIndex=-1;
+ box.addEventListener('focusin',e=>{last=e.target;});
+ new MutationObserver(()=>{
+  if(last&&!last.isConnected&&document.activeElement===document.body){last=null;waiting=true;box.focus();}
+  if(document.activeElement!==box){waiting=false;return;}
+  const next=waiting&&box.querySelector('button:enabled,input:enabled,select:enabled');
+  if(next){waiting=false;next.focus();}
+ }).observe(box,{childList:true,subtree:true});
+}
