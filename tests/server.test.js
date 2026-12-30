@@ -560,6 +560,62 @@ test('all\'avvio si tolgono gli allegati senza nota, mai gli originali', async (
   assert.deepEqual(fs.readdirSync(path.join(dir, 'sources')), [sha(DATA)]);
 });
 
+const sourceFiles = dir => fs.readdirSync(path.join(dir, 'sources'));
+const withCsv = {...OTHER, media: [{name: 'b.csv', type: 'text/csv', size: CSV.length, sha256: sha(CSV)}]};
+
+test('senza il database, o con uno più vecchio, nessun allegato si cancella', async () => {
+  const dir = tempDir(), file = path.join(dir, 'archive.sqlite'), older = path.join(tempDir(), 'copia');
+  await withServer(async server => { await imported(server); await upload(server); await annotate(server, 0); }, {dir});
+  fs.copyFileSync(file, older);
+  await withServer(async server => { await upload(server, CSV); await annotate(server, 0, withCsv); }, {dir});
+  const both = [sha(PHOTO), sha(CSV)].sort();
+  fs.copyFileSync(older, file);
+  await withServer(async () => {}, {dir});
+  assert.deepEqual(mediaFiles(dir).sort(), both);
+  fs.renameSync(file, older);
+  await withServer(async () => {}, {dir});
+  assert.deepEqual(mediaFiles(dir).sort(), both);
+});
+
+test('dopo un database perso, un import annullato o un ripristino non toccano i file sconosciuti', async () => {
+  const dir = tempDir(), old = Buffer.from('originale precedente');
+  await withServer(async server => {
+    const {json: {operation}} = await begin(server, {expected: 0, size: old.length});
+    await call(server, 'PUT', source(operation, old), {body: old});
+    await commit(server, operation);
+    await upload(server, CSV);
+    await annotate(server, 0, withCsv);
+  }, {dir});
+  fs.rmSync(path.join(dir, 'archive.sqlite'));
+  await withFolder(async server => {
+    const {json: {operation}} = await begin(server, {expected: 0, size: 1});
+    await call(server, 'DELETE', `/api/import/${operation}`);
+    assert.deepEqual(mediaFiles(dir), [sha(CSV)]);
+    assert.equal((await adopt(server, RESTORE(), 0)).status, 200);
+    assert.deepEqual(mediaFiles(dir).sort(), [sha(PHOTO), sha(CSV)].sort());
+    assert.deepEqual(sourceFiles(dir).sort(), [sha(DATA), sha(old)].sort());
+  }, {data: dir});
+});
+
+test('un arresto durante la rimozione di una nota non lascia l\'allegato', async () => {
+  const dir = tempDir();
+  const wrapper = `import os,pathlib
+_unlink=pathlib.Path.unlink
+def die(self,*a,**k):
+  if self.parent.name=='media': os._exit(1)
+  return _unlink(self,*a,**k)
+pathlib.Path.unlink=die`;
+  await withServer(async server => {
+    await imported(server);
+    await upload(server);
+    await annotate(server, 0);
+    await assert.rejects(drop(server, 1));
+  }, {dir, wrapper});
+  assert.deepEqual(mediaFiles(dir), [sha(PHOTO)]);
+  await withServer(async server => assert.deepEqual(await notes(server), []), {dir});
+  assert.deepEqual(mediaFiles(dir), []);
+});
+
 test('un archivio di versione 5 si converte senza toccare il resto', async () => {
   const dir = tempDir(), file = path.join(dir, 'archive.sqlite');
   await withServer(async server => { await imported(server); await exclude(server, 1); }, {dir});
