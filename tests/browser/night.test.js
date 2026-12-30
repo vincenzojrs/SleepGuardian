@@ -2217,11 +2217,49 @@ both('Invio fissa il punto, le frecce lo spostano, Esc lo toglie; in nota scegli
   assert.match(await text(page, 'draft-note'), /^Nota in corso: 22:00:00 - 23:\d\d:\d\d$/);
 });
 
-test('il clic sul grafico non sposta il cursore per il fuoco', () => withNights('browser', async page => {
+test('solo il fuoco da tastiera accende il cursore', () => withNights('browser', async page => {
   await openNight(page, '2026-12-20');
-  await hover(page, 'Flow.40ms', 0.5);
-  await page.mouse.down();
-  await page.mouse.up();
+  await plot(page, 'Flow.40ms').evaluate(e => e.focus({focusVisible: false}));
   await settle(page);
-  assert.equal(await page.locator('.cursor-time').first().textContent(), '23:45:00');
+  assert.equal(await page.locator('.cursor:visible').count(), 0);
+  await plot(page, 'Press.2s').evaluate(e => e.focus({focusVisible: true}));
+  await settle(page);
+  assert.ok(await page.locator('.cursor:visible').count() > 0);
+}));
+
+test('arrivare col fuoco su un grafico non sposta il punto fissato', () => withNights('browser', async page => {
+  await openNight(page, '2026-12-20');
+  await page.locator('#span button[value="3600"]').click();
+  await settle(page);
+  await tabbed(page, 'Flow.40ms');
+  await press(page, 'Enter');
+  const pinned = await text(page, 'pin-note');
+  await page.locator('#later').click();
+  await settle(page);
+  await tabbed(page, 'Flow.40ms');
+  assert.equal(await text(page, 'pin-note'), pinned);
+}));
+
+test('cambiata la notte, il grafico non dichiara il valore di quella di prima', () => withNights('browser', async page => {
+  await openNight(page, '2026-12-20');
+  await tabbed(page, 'Press.2s');
+  await press(page, 'End');
+  assert.ok(await said(page, 'Press.2s'));
+  await page.locator('#night-next').click();
+  await page.waitForFunction(() => document.getElementById('night-title').textContent.includes('21'));
+  await settle(page);
+  assert.equal(await said(page, 'Press.2s'), null);
+  assert.equal(await plot(page, 'Press.2s').getAttribute('aria-valuenow'), '0');
+}));
+
+test('Esc sull\'ECG, che sparisce a notte intera, lascia il fuoco sulla sua curva', () => withNights('browser', async (page, env) => {
+  await storeBand(page, env.module);
+  await openApp(page, env);
+  await openNight(page, '2026-12-20');
+  await page.locator('#span button[value="120"]').click();
+  await settle(page);
+  await plot(page, 'polar:ecg').focus();
+  await press(page, 'Escape');
+  assert.equal(await plot(page, 'polar:ecg').isVisible(), false);
+  assert.ok(await page.evaluate(() => document.activeElement.closest('.signal')?.dataset.signal === 'polar:ecg'));
 }));

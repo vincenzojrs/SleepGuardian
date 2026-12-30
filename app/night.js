@@ -461,6 +461,8 @@ export function createNight({archive,onClose,glasgow,onHide,onExclude,onAlign}){
   // 'ecg': vista troppo larga. 'lost': originale illeggibile, con il motivo se c'è. null: il grafico.
   let failed=false;
   function block(kind,detail){
+   // Il grafico che aveva il fuoco sta per sparire: resta sulla sua curva.
+   if(kind&&plot.element.contains(document.activeElement))actions.focus();
    failed=kind==='lost'&&!!detail;state.hidden=!kind;plot.element.hidden=!!kind;
    if(!kind)return;
    plot.clear();

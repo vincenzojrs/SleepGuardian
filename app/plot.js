@@ -164,7 +164,7 @@ export function createPlot({onZoom,onPan,onCursor,onClick,onSelect,onNote,onStep
  function notes(list){if(view){view.notes=list;place();}}
  function cursor(time,text='',at=''){
   mark=[time,text,at];
-  if(view&&time!==null){element.ariaValueNow=(time-view.start)/1000;element.ariaValueText=text?`${at}, ${text}`:at;}
+  if(view&&time!==null){element.ariaValueNow=Math.max(0,Math.min(view.end-view.start,time-view.start))/1000;element.ariaValueText=text?`${at}, ${text}`:at;}
   line.hidden=!view||time===null||time<view.start||time>view.end;
   if(line.hidden)return;
   const x=xOf(time);
@@ -172,7 +172,7 @@ export function createPlot({onZoom,onPan,onCursor,onClick,onSelect,onNote,onStep
   // Centrate sulla linea, ma dentro il grafico.
   for(const chip of [clockLabel,label]){chip.style.maxWidth=element.clientWidth-2+'px';const w=chip.offsetWidth;chip.style.left=Math.max(-x,Math.min(element.clientWidth-w-x-1,-w/2))+'px';}
  }
- function clear(){view=drag=null;place();canvas.width=canvas.width;cursor(null);zoom.hidden=true;tip.hide();}
+ function clear(){view=drag=null;element.ariaValueText=null;element.ariaValueNow='0';place();canvas.width=canvas.width;cursor(null);zoom.hidden=true;tip.hide();}
  // Eventi entro 6 px e note sotto il puntatore; se coincidono si leggono tutti.
  function explain(e){
   const x=e.clientX-element.getBoundingClientRect().left;
@@ -198,7 +198,7 @@ export function createPlot({onZoom,onPan,onCursor,onClick,onSelect,onNote,onStep
   onStep(time=>({Home:start,End:end,ArrowLeft:Math.max(start,inside(time)-step),ArrowRight:Math.min(end,inside(time)+step)})[e.key]);
  };
  // Col mouse il fuoco non muove niente: la linea è già sotto il puntatore.
- element.onfocus=()=>{if(view&&element.matches(':focus-visible'))onStep(inside);};
+ element.onfocus=()=>{if(view&&element.matches(':focus-visible'))onCursor(inside(mark[0]));};
  element.onblur=()=>{anchor=null;onCursor(null);};
  element.onpointerdown=e=>{
   if(!view||e.button)return;

@@ -19,6 +19,7 @@ Le prove stanno in `tests/browser/`. Dove non è detto altro, ciascuna gira in e
 | Backup e ripristino, file mancante o alterato, spazio finito, annullamento | sì | sì | `backup.test.js` |
 | Cartella sincronizzata | non c'è | sì | `folder.test.js` |
 | Passaggio da browser a Mac e ritorno con il backup | sì | sì | `backup.test.js` |
+| Il fuoco resta al suo posto quando un riquadro o un grafico si rifà | sì | sì | `focus.test.js`, `night.test.js` |
 | Uso da sola tastiera: import, Recap, calendario, notte, note, curve, CSV, Glasgow, Polar, sensore, pagine, esclusione, eliminazione, backup | sì | sì, anche la cartella sincronizzata | `keyboard.test.js` |
 | Valore di un punto della curva da tastiera | sì | sì | `night.test.js`, `keyboard.test.js` |
 | Nome dei grafici e dei comandi per un lettore di schermo | sì | sì | `night.test.js`, `keyboard.test.js` |
