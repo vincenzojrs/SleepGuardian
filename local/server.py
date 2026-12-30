@@ -141,6 +141,9 @@ class Store:
         self.candidate = None
         self.backup = remembered and Path(remembered)
         self.remove_temporary()
+        # Solo all'avvio: durante un import un allegato può essere in arrivo.
+        for file in self.media.glob('.tmp-*'):
+            file.unlink()
         # Resti di un salvataggio o di un'eliminazione interrotti.
         with self.transaction() as db:
             self.sweep(db)
@@ -326,8 +329,10 @@ class Store:
         with self.received(self.media, body, sha256) as (temporary, _):
             with self.lock:
                 # Prima la riga, poi il file: un arresto in mezzo non lascia resti.
-                with self.transaction() as db:
-                    self.loosen(db, [sha256])
+                # Uno che c'è già non è un arrivo: se il database non lo conosce, non lo diventa.
+                if not (self.media / sha256).exists():
+                    with self.transaction() as db:
+                        self.loosen(db, [sha256])
                 os.replace(temporary, self.media / sha256)
 
     def forget(self, db, operation):
