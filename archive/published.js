@@ -7,7 +7,7 @@ import {openSeal,BLOCK,MANIFEST} from './seal.js';
 import {hex} from '../engine/polar-blocks.js';
 
 const SIZE=1048576;
-const WRITES=['importSources','importPolar','importSensor','hidePolar','alignRecording','excludeNight','restoreNight','saveAnnotation','removeAnnotation','analyzeGlasgow','exportArchive'];
+const WRITES=['importSources','importPolar','importSensor','hidePolar','alignRecording','excludeNight','restoreNight','removeNight','allowNight','saveAnnotation','removeAnnotation','analyzeGlasgow','exportArchive'];
 const utf8=text=>new TextEncoder().encode(text);
 const text=bytes=>new TextDecoder().decode(bytes);
 const blockPath=name=>`blocks/${name.slice(0,2)}/${name}`;
@@ -109,7 +109,8 @@ export async function publish(backend,{header,master},target,parents=[],{base,mi
   glasgow:grouped(await backend.glasgow(),r=>month(r.key),r=>r.key),
   polar:grouped(await backend.polar(),r=>month(r.night),r=>r.id),
   annotations:grouped(annotations,r=>month(r.night),r=>r.id),
-  excluded:grouped(await backend.excluded(),()=>'all',r=>r)
+  excluded:grouped(await backend.excluded(),()=>'all',r=>r),
+  removed:grouped(await backend.removed(),()=>'all',r=>r)
  };
  for(const groups of Object.values(tables))
   for(const [group,rows] of Object.entries(groups))groups[group]=await put(utf8(JSON.stringify(rows)));
@@ -151,7 +152,8 @@ export async function publishedBackend(source,master,revision){
   if(!held.has(name)){
    const rows=(async()=>{
     const all=[];
-    for(const group of Object.keys(tables[name]).sort())all.push(...parse(await read(tables[name][group])));
+    // Una copia precedente non ha tutte le tabelle: quella che manca è vuota.
+    for(const group of Object.keys(tables[name]??{}).sort())all.push(...parse(await read(tables[name][group])));
     return all;
    })();
    held.set(name,rows);
@@ -190,6 +192,7 @@ export async function publishedBackend(source,master,revision){
   glasgow:()=>table('glasgow'),
   polar:()=>table('polar'),
   excluded:()=>table('excluded'),
+  removed:()=>table('removed'),
   annotations:async night=>(await table('annotations')).filter(n=>night===undefined||n.night===night).map(n=>({...n,media:n.media.map(without)})),
   async media(sha256,signal){
    const item=(await table('annotations')).flatMap(n=>n.media).find(m=>m.sha256===sha256);

@@ -27,7 +27,7 @@ const views=createViews();
 beside($('add'),$('add-menu'));
 const glasgow=createGlasgow({onChange(){latest.update();trend.update();night.glasgow();}});
 const latest=createLatest({glasgow:glasgow.get,onChange:()=>showColumn()});
-let archive,onHide,onAlign,onExclude,onRestore,excluding=false;
+let archive,onHide,onAlign,onExclude,onRestore,onRemove,onAllow,excluding=false;
 const night=createNight({archive:()=>archive,glasgow:glasgow.get,onClose(){$('nights-list').hidden=false;if(!excluding&&views.current()==='notti')goBack();},onHide:id=>onHide(id),onAlign:(id,options)=>onAlign(id,options),onExclude:key=>onExclude(key)});
 const trend=createTrend({glasgow:glasgow.get,onPick:()=>showColumn()});
 // Da dove si è aperta la notte, per tornarci: la vista, il suo nome sul pulsante e la notte scelta.
@@ -91,8 +91,8 @@ async function show(archive){
  const read=await archive.getTrend({},[...new Set([...catalogMetrics(nights),...columns.map(([metric])=>metric)])]),{units,rows}=read;
  const heading=([metric,name])=>metric.startsWith('mean:')&&units[metric]?`${name} (${unitName(units[metric])})`:name;
  $('nights').tHead.replaceChildren(row('th',['Notte','Uso','Dati',...columns.map(heading)]));
- const left=await archive.getExcluded();
- excludedCount=left.length;
+ const left=await archive.getExcluded(),gone=await archive.getRemoved();
+ excludedCount=left.length+gone.length;
  const data=nights.map((night,i)=>{
   const signals=night.channels.length?night.channels.length+' segnali':'solo riepilogo';
   const tr=row('td',['',duration(night.usage),signals,...columns.map(([metric])=>number(rows[i][metric]))]),open=document.createElement('button');
@@ -107,11 +107,13 @@ async function show(archive){
  $('nights-excluded').hidden=!left.length;
  $('nights-excluded').textContent=`Notti escluse: ${left.map(dateLong).join(', ')}. Si ripristinano da Impostazioni.`;
  excludedList(left);
- views.data(nights.length,left.length);
+ removedList(gone);
+ $('all-excluded').textContent=left.length?'Tutte le notti sono escluse: puoi ripristinarle da Impostazioni.':'Tutte le notti sono state eliminate: da Impostazioni puoi consentire di reimportarle.';
+ views.data(nights.length,excludedCount);
  await glasgow.load(archive,nights);
  latest.load(rows);
  night.load(nights.map(n=>n.key));
- await trend.load(archive,nights,read,left);
+ await trend.load(archive,nights,read,[...left,...gone]);
  // Senza aspettarle, come le note del grafico.
  markNights();
  if(views.current()==='note')allNotes();
@@ -127,16 +129,45 @@ async function markNights(){
  }
 }
 
-function excludedList(keys){
- $('excluded').hidden=!keys.length;
- $('excluded').querySelector('legend').textContent=`Notti escluse (${number(keys.length)})`;
- $('excluded').querySelector('ul').replaceChildren(...keys.map(key=>{
-  const li=document.createElement('li'),restore=document.createElement('button'),label=dateLong(key);
-  restore.className='ap-btn';
-  restore.type='button';restore.textContent='Ripristina';restore.ariaLabel=`Ripristina la notte del ${label}`;restore.onclick=()=>onRestore(key);
-  li.append(label+' ',restore);
+// Un elenco di notti in Impostazioni, con i pulsanti di ognuna: [testo, nome per chi non vede la riga, cosa fa].
+function nightList(box,title,keys,actions){
+ box.hidden=!keys.length;
+ box.querySelector('legend').textContent=`${title} (${number(keys.length)})`;
+ box.querySelector('ul').replaceChildren(...keys.map(key=>{
+  const li=document.createElement('li');
+  li.append(dateLong(key));
+  for(const [text,name,run] of actions)li.append(' ',action(text,name(dateLong(key)),event=>run(key,event.currentTarget)));
   return li;
  }));
+}
+function action(text,label,run){
+ const button=document.createElement('button');
+ button.type='button';button.className='ap-btn';button.textContent=text;if(label)button.ariaLabel=label;button.onclick=run;
+ return button;
+}
+function excludedList(keys){
+ $('removal').hidden=true;
+ nightList($('excluded'),'Notti escluse',keys,[
+  ['Ripristina',day=>`Ripristina la notte del ${day}`,key=>onRestore(key)],
+  ['Elimina per sempre',day=>`Elimina per sempre la notte del ${day}`,(key,opener)=>onRemove(key,opener)]]);
+}
+function removedList(keys){
+ nightList($('removed'),'Notti eliminate',keys,[['Consenti di reimportarla',day=>`Consenti di reimportare la notte del ${day}`,key=>onAllow(key)]]);
+}
+// Cosa sparisce e cosa resta, prima della conferma (ADR 0014).
+function removalPreview(key,found,{confirm,cancel}){
+ const count=(n,one,many)=>`${number(n)} ${n===1?one:many}`;
+ const lines=[`Eliminare per sempre la notte del ${dateLong(key)}? Non si può annullare.`,
+  `Spariscono il riepilogo, ${count(found.notes.length,'nota','note')}, ${count(found.media,'allegato','allegati')}, ${count(found.polar.length,'registrazione Polar o di sensore','registrazioni Polar o di sensori')} e i file della scheda che servono solo a questa notte, con quelli delle registrazioni collegate: ${count(found.sources.length,'file','file')}. Si liberano ${number(found.bytes/1e6,1)} MB.`];
+ lines.push('Le registrazioni collegate a questa notte spariscono intere; quelle collegate a un\'altra notte restano intere.');
+ if(found.kept.length)lines.push(`Restano, perché possono servire ad altre notti: ${found.kept.join(', ')}.${found.kept.includes('STR.EDF')?' Lo STR.edf conserva il riepilogo giornaliero.':''}`);
+ if(found.migrated)lines.push('Restano i file conservati dalla migrazione dalla v1, che possono contenere note e dati di questa notte.');
+ lines.push('Le copie già fatte (cartella sincronizzata, backup, ZIP) la contengono ancora. Per toglierla anche da lì vanno rifatte in una cartella vuota: vedi docs/incidenti.md.');
+ lines.push('La scheda SD, l\'eventuale cartella della v1 e le copie di sistema del Mac non cambiano.');
+ const no=action('Annulla',null,cancel);
+ $('removal').replaceChildren(...lines.map(text=>{const p=document.createElement('p');p.textContent=text;return p;}),action('Elimina',null,confirm),' ',no);
+ $('removal').hidden=false;
+ no.focus();
 }
 
 const excluded=errors=>$('errors').replaceChildren(...errors.map(({path,message})=>{const li=document.createElement('li');li.textContent=`${path}: ${message}`;return li;}));
@@ -163,7 +194,7 @@ async function main(){
  await show(archive);
  $('loading').hidden=true;
  // Una scrittura per volta: i calcoli in sottofondo si fermano e ripartono dopo.
- const writable=value=>{$('folder').disabled=$('night-exclude').disabled=$('excluded').disabled=!value;polar.disabled(!value);sensors.disabled(!value);synced.disabled(!value);backup.disabled(!value);migration.disabled(!value);views.update();};
+ const writable=value=>{$('folder').disabled=$('night-exclude').disabled=$('excluded').disabled=$('removed').disabled=!value;polar.disabled(!value);sensors.disabled(!value);synced.disabled(!value);backup.disabled(!value);migration.disabled(!value);views.update();};
  // La cartella sincronizzata si ferma durante le altre scritture, e riprende da sé.
  const busy=()=>{writable(false);excluded([]);trend.stop();glasgow.stop();synced.stop();};
  const free=()=>{writable(true);synced.resume();backup.resume();migration.resume();};
@@ -181,7 +212,7 @@ async function main(){
   return true;
  };
  // Il comando usato sparisce: il fuoco va sul primo "Ripristina" (in Impostazioni), o su "Importa dati PAP".
- const refocus=()=>($('excluded').querySelector('button')??$('import')).focus();
+ const refocus=()=>($('excluded').querySelector('button')??$('removed').querySelector('button')??$('import')).focus();
  onHide=id=>write(()=>archive.hidePolar(id),'Registrazione nascosta. Per ricollegarla importala di nuovo.');
  onAlign=(id,options)=>write(()=>archive.alignRecording(id,options),
   options.offset?`Scarto salvato: la registrazione è nella notte ${datePrep('del',options.night)}.`:`Tempi iniziali ripristinati: la registrazione è nella notte ${datePrep('del',options.night)}.`);
@@ -194,6 +225,19 @@ async function main(){
   if(written&&views.current()===from){views.go('impostazioni');refocus();}
  };
  onRestore=async key=>{if(await write(()=>archive.restoreNight(key),`Notte ${datePrep('del',key)} ripristinata.`))refocus();};
+ onRemove=async(key,opener)=>{
+  try{
+   const found=await archive.previewRemoval(key);
+   removalPreview(key,found,{
+    cancel(){$('removal').hidden=true;opener.focus();},
+    async confirm(){
+     if(await write(()=>archive.removeNight(key,found),`Notte ${datePrep('del',key)} eliminata per sempre.`))($('removed').querySelector('button')??$('import')).focus();
+     // Ciò che si è visto non vale più: si richiude, e si riguarda.
+     else{$('removal').hidden=true;opener.focus();}
+    }});
+  }catch(e){status(e.message);}
+ };
+ onAllow=async key=>{if(await write(()=>archive.allowNight(key),`La notte ${datePrep('del',key)} si potrà reimportare: scegli di nuovo la scheda SD.`))refocus();};
  free();
  // L'avviso sta nel Recap, il backup che avvia si segue in Impostazioni.
  $('backup-reminder').querySelector('button').addEventListener('click',()=>{
@@ -223,6 +267,7 @@ async function main(){
    excluded(result.errors);
    await show(archive);
    status(`Importate ${number(result.added)} notti nuove e aggiornate ${number(result.updated)}, da ${number(result.saved)} file (${number(result.replaced)} sostituiti). Già presenti ${number(result.present)} file. Ignorati ${number(result.ignored)} file estranei, ${number(result.empty)} senza registrazioni, ${number(result.errors.length)} esclusi.`
+    +(result.removed?` ${number(result.removed)} ${result.removed===1?'eliminata, non reimportata':'eliminate, non reimportate'}.`:'')
     +(result.excluded?` ${number(result.excluded)} ${result.excluded===1?'resta esclusa':'restano escluse'}.`:'')
     +(persisted?'':' Il browser non garantisce di conservare i dati.'));
    if(from===views.current()&&!views.empty())views.go('recap');

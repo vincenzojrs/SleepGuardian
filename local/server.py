@@ -24,7 +24,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
-SCHEMA = 10
+SCHEMA = 11
 ROOT = Path(__file__).resolve().parent.parent
 TYPES = {'.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2'}
 FILES = {'/' + f.relative_to(ROOT).as_posix(): f
@@ -98,6 +98,8 @@ class Store:
             sys.exit(f'Questo archivio è già aperto da un altro server: {folder}')
         self.lock = threading.RLock()
         self.db = sqlite3.connect(database, check_same_thread=False, isolation_level=None)
+        # Ciò che si cancella si azzera subito nel file, anche se poi il database non si compatta.
+        self.db.execute('PRAGMA secure_delete = ON')
         with self.transaction() as db:
             db.execute('CREATE TABLE IF NOT EXISTS meta (id INTEGER PRIMARY KEY CHECK (id = 1), revision INTEGER NOT NULL, '
                        'operation TEXT NOT NULL, device TEXT NOT NULL, serial TEXT NOT NULL, imported INTEGER NOT NULL)')
@@ -112,6 +114,10 @@ class Store:
             db.execute('CREATE TABLE IF NOT EXISTS polar (id TEXT PRIMARY KEY, payload TEXT NOT NULL)')
             # Versione 5: notti escluse, in un elenco a parte: un import che riscrive il catalogo non le riabilita.
             db.execute('CREATE TABLE IF NOT EXISTS excluded (key TEXT PRIMARY KEY)')
+            # Versione 11: notti eliminate (ADR 0014). Restano anche tra le escluse.
+            db.execute('CREATE TABLE IF NOT EXISTS removed (key TEXT PRIMARY KEY)')
+            # I file di un'eliminazione ancora da cancellare: si scrivono con lei, e il riavvio la completa.
+            db.execute('CREATE TABLE IF NOT EXISTS doomed (sha256 TEXT PRIMARY KEY)')
             # Versione 6: note sulle notti.
             db.execute('CREATE TABLE IF NOT EXISTS annotations (id TEXT PRIMARY KEY, night TEXT NOT NULL, '
                        'revision INTEGER NOT NULL, payload TEXT NOT NULL)')
@@ -133,9 +139,10 @@ class Store:
         self.candidate = None
         self.backup = remembered and Path(remembered)
         self.remove_temporary()
-        # Resti di un salvataggio interrotto prima della nota.
+        # Resti di un salvataggio o di un'eliminazione interrotti.
         with self.transaction() as db:
             self.remove_unused(db, [file.name for file in self.media.iterdir() if file.is_file()])
+        self.finish_removals()
 
     @contextmanager
     def transaction(self):
@@ -179,6 +186,69 @@ class Store:
                 (self.media / sha256).unlink()
             except FileNotFoundError:
                 pass
+
+    def remove_orphans(self, db):
+        """Gli originali che nessuna riga nomina. La riga si scrive prima del file: chi è senza è un resto."""
+        kept = {row[0] for row in db.execute('SELECT sha256 FROM sources')}
+        for file in self.sources.iterdir():
+            if HEX.fullmatch(file.name) and file.name not in kept:
+                file.unlink()
+
+    def finish_removals(self):
+        """Solo gli originali che un'eliminazione ha nominato: un file che il database non conosce non si tocca."""
+        try:
+            with self.transaction() as db:
+                for (sha256,) in db.execute('SELECT sha256 FROM doomed').fetchall():
+                    if not db.execute('SELECT 1 FROM sources WHERE sha256 = ?', (sha256,)).fetchone():
+                        (self.sources / sha256).unlink(missing_ok=True)
+                db.execute('DELETE FROM doomed')
+        except OSError as error:
+            print(f'Alcuni originali eliminati sono ancora sul disco, si riprova al prossimo avvio: {error}', file=sys.stderr)
+
+    def removed(self):
+        with self.transaction() as db:
+            return [row[0] for row in db.execute('SELECT key FROM removed ORDER BY key')]
+
+    def remove_night(self, request):
+        expected, key = request['expected'], request['key']
+        if not DAY.fullmatch(key):
+            raise ValueError('Richiesta non valida.')
+        with self.lock:
+            with self.transaction() as db:
+                self.touch(db)
+                notes = db.execute('SELECT id, payload FROM annotations WHERE night = ?', (key,)).fetchall()
+                if expected != self.revision(db) or sorted(row[0] for row in notes) != request['notes']:
+                    raise Refused(409, 'CONFLICT', 'L\'archivio è cambiato nel frattempo.')
+                if not db.execute('SELECT 1 FROM excluded WHERE key = ?', (key,)).fetchone():
+                    raise ValueError('Si elimina solo una notte esclusa.')
+                db.executemany('INSERT OR IGNORE INTO doomed SELECT sha256 FROM sources WHERE operation = ? AND path = ?',
+                               [(row['operation'], row['path']) for row in request['sources']])
+                db.executemany('DELETE FROM sources WHERE operation = ? AND path = ?',
+                               [(row['operation'], row['path']) for row in request['sources']])
+                db.executemany('DELETE FROM polar WHERE id = ?', [(ident,) for ident in request['polar']])
+                for table, column in (('annotations', 'night'), ('catalog', 'key'), ('glasgow', 'key')):
+                    db.execute(f'DELETE FROM {table} WHERE {column} = ?', (key,))
+                db.execute('INSERT OR IGNORE INTO removed VALUES (?)', (key,))
+                db.execute('UPDATE meta SET revision = revision + 1')
+            # Solo a transazione conclusa: i file, poi le pagine libere del database, che li nominano ancora.
+            self.finish_removals()
+            with self.transaction() as db:
+                self.remove_unused(db, [m['sha256'] for row in notes for m in json.loads(row[1])['media']])
+            try:
+                self.db.execute('VACUUM')
+            except sqlite3.OperationalError as error:
+                print(f'La notte è eliminata, ma il database non si è compattato: {error}', file=sys.stderr)
+
+    def allow_night(self, expected, key):
+        with self.transaction() as db:
+            self.touch(db)
+            if expected != self.revision(db):
+                raise Refused(409, 'CONFLICT', 'L\'archivio è cambiato nel frattempo.')
+            if not db.execute('SELECT 1 FROM removed WHERE key = ?', (key,)).fetchone():
+                raise ValueError('Notte non eliminata.')
+            for table in ('excluded', 'removed'):
+                db.execute(f'DELETE FROM {table} WHERE key = ?', (key,))
+            db.execute('UPDATE meta SET revision = revision + 1')
 
     def note(self, db, ident):
         row = db.execute('SELECT revision, payload FROM annotations WHERE id = ?', (ident,)).fetchone()
@@ -390,7 +460,7 @@ class Store:
         nights, sources, stale = request['nights'], request['sources'], request.get('stale', [])
         day = re.compile(r'\d{4}-\d{2}-\d{2}')
         keys = [night['key'] for night in nights] + [key for source in sources for key in source['keys']] + stale
-        if not sources or not all(day.fullmatch(key) for key in keys):
+        if not (sources or nights) or not all(day.fullmatch(key) for key in keys):
             raise ValueError('Conclusione incompleta.')
         with self.transaction() as db:
             self.touch(db)
@@ -676,7 +746,7 @@ class Store:
         if restored and header is not None and not re.fullmatch(r'[0-9a-f]{32}', header['id']):
             raise ValueError('Intestazione non valida.')
         hashes = [row['sha256'] for row in sources] + [media['sha256'] for note in notes for media in note['media']]
-        days = [row['key'] for row in tables['catalog'] + tables['glasgow']] + list(tables['excluded'])
+        days = [row['key'] for row in tables['catalog'] + tables['glasgow']] + list(tables['excluded']) + list(tables.get('removed', []))
         if not (all(HEX.fullmatch(value) for value in hashes + ([] if restored else [request['base']])) and all(DAY.fullmatch(key) for key in days)
                 and all(re.fullmatch(r'[0-9a-f-]{36}', note['id']) for note in notes)):
             raise ValueError('Versione non valida.')
@@ -697,7 +767,7 @@ class Store:
                 needed += [self.media / media['sha256'] for note in notes for media in note['media'] if media['sha256'] not in lost]
                 if not all(file.is_file() for file in needed):
                     raise Refused(409, 'MISSING', 'Manca un file della versione: riprova il caricamento.')
-                for table in ('sources', 'catalog', 'glasgow', 'polar', 'annotations', 'excluded', 'pending'):
+                for table in ('sources', 'catalog', 'glasgow', 'polar', 'annotations', 'excluded', 'removed', 'pending'):
                     db.execute(f'DELETE FROM {table}')
                 db.executemany('INSERT INTO sources VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
                                [(row['operation'], row['path'], row['name'], int(row['size']), row['sha256'], row['reader'],
@@ -708,7 +778,8 @@ class Store:
                     self.put_polar(db, row)
                 db.executemany('INSERT INTO annotations VALUES (?, ?, ?, ?)',
                                [(note['id'], note['night'], int(note['revision']), encoded(note)) for note in notes])
-                db.executemany('INSERT INTO excluded VALUES (?)', [(key,) for key in tables['excluded']])
+                for name in ('excluded', 'removed'):
+                    db.executemany(f'INSERT INTO {name} VALUES (?)', [(key,) for key in tables.get(name, [])])
                 # Avanza oltre entrambe: ciò che la pagina ha letto prima non vale più.
                 db.execute('INSERT OR REPLACE INTO meta VALUES (1, ?, ?, ?, ?, ?)',
                            (max(expected, int(meta['revision'])) + 1, operation, str(meta['device']), str(meta['serial']), int(meta['imported'])))
@@ -726,11 +797,8 @@ class Store:
                         if HEX.fullmatch(name) and file.is_file():
                             db.execute('INSERT OR REPLACE INTO folder_blocks VALUES (?, ?)', (name, file.stat().st_size))
             # Solo a transazione conclusa: i file che nessuna riga usa più.
-            kept = {row['sha256'] for row in sources}
-            for file in self.sources.iterdir():
-                if HEX.fullmatch(file.name) and file.name not in kept:
-                    file.unlink()
             with self.transaction() as db:
+                self.remove_orphans(db)
                 self.remove_unused(db, [file.name for file in self.media.iterdir() if file.is_file()])
 
 class Handler(BaseHTTPRequestHandler):
@@ -809,6 +877,15 @@ class Handler(BaseHTTPRequestHandler):
         if command == 'POST' and path == '/api/excluded':
             request = self.request_json()
             self.store.save_excluded(request['expected'], request['key'], request['excluded'])
+            return self.json({})
+        if command == 'GET' and path == '/api/removed':
+            return self.json(self.store.removed())
+        if command == 'POST' and path == '/api/removed':
+            request = self.request_json()
+            if request.get('allow'):
+                self.store.allow_night(request['expected'], request['key'])
+            else:
+                self.store.remove_night(request)
             return self.json({})
         if command == 'GET' and path == '/api/annotations':
             return self.reply(200, self.store.annotations(query.get('night')).encode())

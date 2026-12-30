@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Logica comune agli archivi: lettura dei trend dal solo catalogo e import degli originali.
-// Un backend dice solo dove stanno i dati: catalog, state, sources, begin, save, load, commit, discard, glasgow, saveGlasgow, polar, savePolar, excluded, saveExcluded, annotations, saveAnnotation, removeAnnotation, media.
+// Un backend dice solo dove stanno i dati: catalog, state, sources, begin, save, load, commit, discard, glasgow, saveGlasgow, polar, savePolar, excluded, saveExcluded, removed, removeNight, allowNight, annotations, saveAnnotation, removeAnnotation, media.
 // Un originale concluso non si cancella più: un file cambiato è una versione in più.
 import {csvRows,HEADER} from '../engine/export.js';
 import {isSummary} from '../engine/edf.js';
@@ -10,6 +10,7 @@ import {nightKeys,onlyDay,buildNight,summarizeNight,eventCounts} from '../engine
 import {signalWindow,sampleAt} from '../engine/window.js';
 import {movingAverage} from '../engine/average.js';
 import {createCache} from './cache.js';
+import {plan} from './removal.js';
 import {createPolar,labelsOf,PREFIX,visible} from './polar.js';
 import {createSensors,sensorLabels,SENSOR} from './sensors.js';
 import {createAlignment} from './alignment.js';
@@ -144,8 +145,9 @@ export function createArchive(backend){
   return {fresh,present,empty,errors};
  }
 
- async function store(state,stored,fresh,serial,onProgress){
-  const operation=await backend.begin(fresh.reduce((sum,f)=>sum+f.size,0),state.revision);
+ async function store(state,stored,fresh,serial,orphans,onProgress){
+  // Senza file nuovi si scrive solo se una notte si ricostruisce davvero.
+  let operation=fresh.length?await backend.begin(fresh.reduce((sum,f)=>sum+f.size,0),state.revision):null;
   try{
    const added=[],imported=Date.now();
    for(const [i,f] of fresh.entries()){
@@ -168,12 +170,19 @@ export function createArchive(backend){
     }
    }
 
-   const before=new Set((await backend.catalog()).map(n=>n.key)),versions=[...stored,...added],nights=[],keys=[...affected].sort();
+   // Una notte eliminata non si ricostruisce, neanche da un file che serve anche ad altre.
+   const gone=new Set(await backend.removed());const rebuilt=new Set(orphans.filter(key=>!affected.has(key)));for(const key of rebuilt)affected.add(key);
+   const before=new Set((await backend.catalog()).map(n=>n.key)),versions=[...stored,...added],nights=[],keys=[...affected].filter(key=>!gone.has(key)).sort();
    for(const [i,key] of keys.entries()){
     await onProgress?.({phase:'nights',done:i,total:keys.length});
     const own=[];
     // Stesso ordine di un import unico: per percorso.
-    for(const [n,v] of current(versions,key).entries())own.push({path:v.path,imported:n,parsed:await parsedOf(v)});
+    try{for(const [n,v] of current(versions,key).entries())own.push({path:v.path,imported:n,parsed:await parsedOf(v)});}
+    catch(e){
+     // Una notte che si tentava solo di ricostruire non ferma l'import degli altri file.
+     if(rebuilt.has(key)&&e.code!=='SERVER_GONE')continue;
+     throw e;
+    }
     const night=buildNight(key,own);
     // Una notte rimasta senza dati tiene il riepilogo di prima.
     if(night)nights.push(summarizeNight(night,own));
@@ -185,6 +194,11 @@ export function createArchive(backend){
    const {device}=buildNights(fresh.filter(f=>f.tags).map(f=>({path:f.path,imported:0,tags:f.tags})));
    // Letto prima della conclusione: dopo, un errore direbbe fallito un import già salvato.
    const out=new Set(await backend.excluded());
+   // Niente di nuovo e niente da ricostruire: non si scrive.
+   if(!added.length){
+    if(!nights.length)return {added:0,updated:0,excluded:0};
+    operation=await backend.begin(0,state.revision);
+   }
    // L'unico passo che rende visibile ciò che è nuovo.
    await backend.commit(operation,{expected:state.revision,device:device==='PAP'&&state.device||device,serial:serial||state.serial,imported,stale,
     sources:added.map(({path,keys})=>({path,keys}))},nights);
@@ -192,7 +206,7 @@ export function createArchive(backend){
    const seen=nights.filter(n=>!out.has(n.key)),updated=seen.filter(n=>before.has(n.key)).length;
    return {added:seen.length-updated,updated,excluded:nights.length-seen.length};
   }catch(e){
-   await backend.discard(operation).catch(()=>{});
+   if(operation)await backend.discard(operation).catch(()=>{});
    throw e?.name==='QuotaExceededError'?fail('NO_SPACE','Spazio insufficiente nel browser.'):e;
   }
  }
@@ -206,10 +220,17 @@ export function createArchive(backend){
    // I percorsi Philips sono già gli stessi da qualunque cartella.
    const found=await newFiles(philips?picked:asStored(picked,stored),stored,onProgress,onEmpty);
    errors.push(...found.errors);
+   // Di una notte eliminata i file solo suoi non rientrano.
+   const gone=new Set(await backend.removed()),skipped=f=>!f.parsed&&f.keys.length&&f.keys.every(key=>gone.has(key));
+   const left=new Set(found.fresh.filter(skipped).flatMap(f=>f.keys));
+   const fresh=found.fresh.filter(f=>!skipped(f));
+   // Originali salvati senza la loro notte: succede quando si consente di reimportare.
+   const have=new Set((await backend.catalog()).map(n=>n.key));
+   const orphans=[...new Set(stored.flatMap(v=>v.keys))].filter(key=>!have.has(key)&&!gone.has(key));
    try{
     if(!found.fresh.length&&!state.revision)throw fail('NO_NIGHTS','Nessuna notte leggibile nella cartella scelta.');
-    const nights=found.fresh.length?await store(state,stored,found.fresh,serial,onProgress):{added:0,updated:0,excluded:0};
-    return {...nights,saved:found.fresh.length,replaced:found.fresh.filter(f=>f.previous).length,present:found.present,ignored,empty:found.empty,errors};
+    const nights=fresh.length||orphans.length?await store(state,stored,fresh,serial,orphans,onProgress):{added:0,updated:0,excluded:0};
+    return {...nights,...(left.size&&{removed:left.size}),saved:fresh.length,replaced:fresh.filter(f=>f.previous).length,present:found.present,ignored,empty:found.empty,errors};
    }catch(e){
     if(e.code==='NO_NIGHTS')e.errors=errors;
     throw e;
@@ -522,7 +543,9 @@ export function createArchive(backend){
  };
  // La conversione della v1 fatta in un archivio di prova passa in questo, se è vuoto.
  const migrate=(scratch,converted,options)=>writing(()=>transfer(backend,scratch.backend,converted,options));
- const getExcluded=async()=>(await backend.excluded()).sort();
+ const getRemoved=async()=>(await backend.removed()).sort();
+ // Le eliminate restano tra le escluse, per i filtri, ma non si elencano più lì: non si ripristinano.
+ const getExcluded=async()=>{const gone=new Set(await backend.removed());return (await backend.excluded()).filter(key=>!gone.has(key)).sort();};
  const excludeNight=key=>writing(async()=>{
   const {revision}=await backend.state();
   // Già esclusa, per esempio da un'altra scheda: non è un errore.
@@ -532,7 +555,27 @@ export function createArchive(backend){
  });
  const restoreNight=key=>writing(async()=>{
   const {revision}=await backend.state();
+  if((await backend.removed()).includes(key))throw fail('REMOVED',`La notte ${key} è stata eliminata: non si può ripristinare.`);
   if((await backend.excluded()).includes(key))await backend.saveExcluded(revision,key,false);
+ });
+ // La notte eliminata torna importabile: i suoi file rientrano dal prossimo import della scheda.
+ const allowNight=key=>writing(async()=>{
+  const {revision}=await backend.state();
+  if((await backend.removed()).includes(key))await backend.allowNight(revision,key);
+ });
+
+ // Eliminazione definitiva (ADR 0014): prima si guarda cosa sparisce, poi si conferma ciò che si è visto.
+ async function removalOf(key){
+  const removed=await backend.removed();
+  if(removed.includes(key)||!(await backend.excluded()).includes(key))throw fail('NOT_EXCLUDED','Si elimina solo una notte esclusa.');
+  const {revision}=await backend.state();
+  return {key,revision,...plan(key,{sources:await backend.sources(),polar:await backend.polar(),annotations:await backend.annotations(),removed})};
+ }
+ const removeNight=(key,shown)=>writing(async()=>{
+  const now=await removalOf(key),same=p=>JSON.stringify([p.revision,p.sources,p.kept,p.polar,p.notes,p.media]);
+  if(same(now)!==same(shown))throw fail('CONFLICT','La notte è cambiata dopo l\'anteprima: ricontrollala.');
+  const {sources,polar,notes}=now;
+  await backend.removeNight(now.revision,key,{sources:sources.map(({operation,path})=>({operation,path})),polar,notes});
  });
 
  // Note: hanno una revisione ciascuna e non toccano quella dell'archivio, quindi nemmeno import e calcoli in corso.
@@ -588,5 +631,5 @@ export function createArchive(backend){
   return new Blob([bytes],{type});
  }
 
- return {getAnnotations,getNoteNights,getSourceNights,saveAnnotation,removeAnnotation,loadMedia,previewPolar:polar.preview,importPolar,getPolar:polar.rows,hidePolar,previewAlignment:alignment.preview,alignRecording,previewSensor:sensors.preview,importSensor,getExcluded,excludeNight,restoreNight,listNights,getTrend,getNight,getSettings,getSignalWindow,exportSignal,getSamples,episodes,getGlasgow,getGlasgowDetail,getGlasgowBins,getRevision,analyzeGlasgow,importSources,exportArchive,folder,backup,migrate,backend,where:backend.where,persist:backend.persist,close:backend.close};
+ return {getAnnotations,getNoteNights,getSourceNights,saveAnnotation,removeAnnotation,loadMedia,previewPolar:polar.preview,importPolar,getPolar:polar.rows,hidePolar,previewAlignment:alignment.preview,alignRecording,previewSensor:sensors.preview,importSensor,getExcluded,excludeNight,restoreNight,getRemoved,previewRemoval:removalOf,removeNight,allowNight,listNights,getTrend,getNight,getSettings,getSignalWindow,exportSignal,getSamples,episodes,getGlasgow,getGlasgowDetail,getGlasgowBins,getRevision,analyzeGlasgow,importSources,exportArchive,folder,backup,migrate,backend,where:backend.where,persist:backend.persist,close:backend.close};
 }

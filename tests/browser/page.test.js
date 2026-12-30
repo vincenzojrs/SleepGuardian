@@ -99,11 +99,11 @@ for (const name of Object.keys(BACKENDS)) test(`${name}: import dalla cartella, 
     assert.equal(reads.workers, 0);
     // Oltre ai file dell'app, solo stato, catalogo e risultati salvati: nessun originale.
     assert.deepEqual([...new Set(requests.filter(r => r.includes('/api/')))].sort(),
-      name === 'browser' ? ['GET /api/status'] : ['GET /api/annotations', 'GET /api/backup/state', 'GET /api/catalog', 'GET /api/excluded', 'GET /api/folder', 'GET /api/glasgow', 'GET /api/polar', 'GET /api/status']);
+      name === 'browser' ? ['GET /api/status'] : ['GET /api/annotations', 'GET /api/backup/state', 'GET /api/catalog', 'GET /api/excluded', 'GET /api/folder', 'GET /api/glasgow', 'GET /api/polar', 'GET /api/removed', 'GET /api/status']);
     assert.ok(requests.every(r => r.startsWith('GET ')));
     if (name === 'browser') {
       assert.ok(reads.stores.includes('catalog'));
-      assert.deepEqual(reads.stores.filter(s => !['catalog', 'excluded', 'meta', 'glasgow', 'polar', 'annotations'].includes(s)), []);
+      assert.deepEqual(reads.stores.filter(s => !['catalog', 'excluded', 'removed', 'meta', 'glasgow', 'polar', 'annotations'].includes(s)), []);
       assert.match(await page.locator('#where').textContent(), /in questo browser/);
     } else {
       assert.deepEqual(reads.stores, []);
@@ -228,6 +228,68 @@ const choose = async (page, button, files) => {
   const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.locator(button).click()]);
   await chooser.setFiles(files);
 };
+for (const name of Object.keys(BACKENDS)) test(`${name}: eliminare per sempre una notte dalle Impostazioni, da tastiera, e consentire di reimportarla`, async () => {
+  const env = await BACKENDS[name](browser);
+  try {
+    const page = await env.context.newPage(), errors = [];
+    page.on('pageerror', error => errors.push(error.message));
+    await page.goto(env.origin + '/app/');
+    const status = text => page.waitForFunction(t => new RegExp(t).test(document.getElementById('status').textContent), text);
+    const focused = () => page.evaluate(() => document.activeElement.textContent);
+    await page.locator('#folder:enabled').setInputFiles(card);
+    await status('Importate 2 notti nuove');
+    await page.evaluate(async () => { const a = await (await import('/archive/open.js')).openArchive(); await a.excludeNight('2026-12-20'); });
+    await page.reload();
+    await go(page, 'impostazioni');
+    const remove = page.getByRole('button', {name: 'Elimina per sempre la notte del 20 dicembre 2026'});
+
+    // Annullare non cambia niente e il fuoco torna dov'era. Il fuoco va sul pulsante solo ad avvio finito.
+    await page.locator('#excluded:enabled').waitFor();
+    await remove.focus();
+    await page.keyboard.press('Enter');
+    const panel = page.locator('#removal');
+    await panel.waitFor();
+    assert.equal(await focused(), 'Annulla');
+    const shown = await panel.textContent();
+    for (const part of ['20 dicembre 2026', 'file della scheda', 'STR.EDF', 'scheda SD']) assert.ok(shown.includes(part), part + ': ' + shown);
+    for (const part of ['cartella sincronizzata', 'backup', 'ZIP']) assert.ok(shown.includes(part), part + ': ' + shown);
+    await page.keyboard.press('Enter');
+    await panel.waitFor({state: 'hidden'});
+    assert.equal(await page.locator('#excluded legend').textContent(), 'Notti escluse (1)');
+    assert.equal(await focused(), 'Elimina per sempre');
+
+    await remove.click();
+    await panel.getByRole('button', {name: 'Elimina', exact: true}).click();
+    await status('Notte del 20 dicembre 2026 eliminata per sempre');
+    assert.equal(await page.locator('#excluded').isVisible(), false);
+    assert.equal(await page.locator('#removed legend').textContent(), 'Notti eliminate (1)');
+    assert.equal(await focused(), 'Consenti di reimportarla');
+
+    await page.locator('#folder:enabled').setInputFiles(card);
+    await status('1 eliminata, non reimportata\\.');
+
+    await go(page, 'impostazioni');
+    await page.getByRole('button', {name: 'Consenti di reimportare la notte del 20 dicembre 2026'}).click();
+    await status('si potrà reimportare');
+    assert.equal(await page.locator('#removed').isVisible(), false);
+    await page.locator('#folder:enabled').setInputFiles(card);
+    await status('Importate 1 notti nuove');
+
+    // Un errore si dice e la notte resta esclusa.
+    await page.evaluate(async () => { const a = await (await import('/archive/open.js')).openArchive(); await a.excludeNight('2026-12-20'); });
+    await page.reload();
+    await go(page, 'impostazioni');
+    await remove.click();
+    await panel.waitFor();
+    await page.evaluate(() => { IDBDatabase.prototype.transaction = () => { throw Error('guasto'); }; });
+    await env.server?.stop();
+    await panel.getByRole('button', {name: 'Elimina', exact: true}).click();
+    await status('guasto|non risponde');
+    assert.equal(await page.locator('#excluded legend').textContent(), 'Notti escluse (1)');
+    assert.deepEqual(errors, []);
+  } finally { await env.close(); }
+});
+
 const onApp = async run => {
   const env = await BACKENDS.browser(browser);
   try {
@@ -595,12 +657,12 @@ test('Notti, Note e Impostazioni: la tabella apre una notte e dice note ed esclu
   const count = await nights.count();
   await nights.first().getByRole('button').click();
   await page.locator('#night-exclude').click();
-  await page.locator('#excluded button').waitFor();
+  await page.locator('#excluded button').first().waitFor();
   await go(page, 'notti');
   assert.equal(await nights.count(), count - 1);
   assert.match(await page.locator('#nights-excluded').textContent(), /^Notti escluse: .+2026\. Si ripristinano da Impostazioni\.$/);
   // Impostazioni: i pannelli in quest'ordine.
-  assert.deepEqual(await page.locator('#view-impostazioni > fieldset').evaluateAll(list => list.map(f => f.id)), ['backup', 'sync', 'migrate', 'excluded']);
+  assert.deepEqual(await page.locator('#view-impostazioni > fieldset').evaluateAll(list => list.map(f => f.id)), ['backup', 'sync', 'migrate', 'excluded', 'removed']);
 }));
 
 test('import non riuscito: il collegamento caduto dopo il salvataggio non dice che è fallito, e le escluse contano', async () => {

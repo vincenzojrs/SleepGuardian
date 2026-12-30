@@ -1827,7 +1827,7 @@ test('con le notti sotto 4 ore nascoste si esclude l\'unica visibile senza error
     await column.locator('h3', {hasText: '22 dicembre'}).waitFor();
     await column.getByRole('button', {name: 'Apri la notte'}).click();
     await page.locator('#night-exclude').click();
-    await page.locator('#excluded button').waitFor();
+    await page.locator('#excluded button').first().waitFor();
     assert.match(await text(page, 'status'), /esclusa\.$/);
     await page.evaluate(() => { location.hash = 'recap'; });
     await column.locator('h3', {hasText: '21 dicembre'}).waitFor();

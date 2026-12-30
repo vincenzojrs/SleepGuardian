@@ -27,7 +27,7 @@ function source() {
   data.backend = {
     state: async () => ({revision: data.revision, device: 'PAP', serial: 'S1'}),
     catalog: async () => data.catalog, sources: async () => data.rows, glasgow: async () => [], polar: async () => [],
-    annotations: async () => structuredClone(data.notes), excluded: async () => data.excluded,
+    annotations: async () => structuredClone(data.notes), excluded: async () => data.excluded, removed: async () => [],
     load: async () => buffer(data.original), media: async () => new Blob([data.photo]),
   };
   return data;
