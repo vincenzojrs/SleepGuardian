@@ -1,0 +1,435 @@
+{
+ "notti": 1825,
+ "ripetizioni": 30,
+ "chromium": "161.0.8219.4",
+ "revisioni": {
+  "browser": "534f1f9",
+  "portatile": "2cd95e0"
+ },
+ "scenari": [
+  {
+   "modalita": "browser",
+   "scenario": "avvio fino ai trend",
+   "cache": "vuota",
+   "n": 30,
+   "soglia": 2000,
+   "memoriaPicco": {
+    "server": 0,
+    "browser": 809533440
+   },
+   "mediana": 226,
+   "p95": 249.5,
+   "richieste": 39,
+   "byte": 0
+  },
+  {
+   "modalita": "browser",
+   "scenario": "avvio fino ai trend",
+   "cache": "calda",
+   "n": 30,
+   "soglia": 2000,
+   "memoriaPicco": {
+    "server": 0,
+    "browser": 1165426688
+   },
+   "mediana": 200.69999998807907,
+   "p95": 218.30000001192093,
+   "richieste": 39,
+   "byte": 0
+  },
+  {
+   "modalita": "browser",
+   "scenario": "cambio notte",
+   "cache": "vuota",
+   "n": 30,
+   "soglia": 500,
+   "memoriaPicco": {
+    "server": 0,
+    "browser": 1730920448
+   },
+   "mediana": 64.69999998807907,
+   "p95": 194.19999998807907,
+   "richieste": 13,
+   "byte": 3279020
+  },
+  {
+   "modalita": "browser",
+   "scenario": "cambio notte",
+   "cache": "calda",
+   "n": 30,
+   "soglia": 500,
+   "memoriaPicco": {
+    "server": 0,
+    "browser": 1622441984
+   },
+   "mediana": 88,
+   "p95": 122.19999998807907,
+   "richieste": 7,
+   "byte": 19786
+  },
+  {
+   "modalita": "browser",
+   "scenario": "movimento del cursore",
+   "cache": "calda",
+   "n": 30,
+   "soglia": 16,
+   "memoriaPicco": {
+    "server": 0,
+    "browser": 1257930752
+   },
+   "mediana": 8.5,
+   "p95": 12,
+   "richieste": 1,
+   "byte": 4239
+  },
+  {
+   "modalita": "browser",
+   "scenario": "due minuti di ECG",
+   "cache": "vuota",
+   "n": 30,
+   "soglia": 500,
+   "memoriaPicco": {
+    "server": 0,
+    "browser": 1272889344
+   },
+   "mediana": 123.69999998807907,
+   "p95": 127.30000001192093,
+   "richieste": 5,
+   "byte": 484473
+  },
+  {
+   "modalita": "browser",
+   "scenario": "due minuti di ECG",
+   "cache": "calda",
+   "n": 30,
+   "soglia": 500,
+   "memoriaPicco": {
+    "server": 0,
+    "browser": 1434681344
+   },
+   "mediana": 44.40000003576279,
+   "p95": 46.19999998807907,
+   "richieste": 1,
+   "byte": 0
+  },
+  {
+   "modalita": "browser",
+   "scenario": "due minuti di EMG",
+   "cache": "vuota",
+   "n": 30,
+   "soglia": 500,
+   "memoriaPicco": {
+    "server": 0,
+    "browser": 1309097984
+   },
+   "mediana": 122.19999998807907,
+   "p95": 126.39999997615814,
+   "richieste": 5,
+   "byte": 484473
+  },
+  {
+   "modalita": "browser",
+   "scenario": "due minuti di EMG",
+   "cache": "calda",
+   "n": 30,
+   "soglia": 500,
+   "memoriaPicco": {
+    "server": 0,
+    "browser": 1482883072
+   },
+   "mediana": 40.60000002384186,
+   "p95": 45.10000002384186,
+   "richieste": 1,
+   "byte": 0
+  },
+  {
+   "modalita": "browser",
+   "scenario": "aggiornamento del trend",
+   "cache": "calda",
+   "n": 30,
+   "soglia": 200,
+   "memoriaPicco": {
+    "server": 0,
+    "browser": 937590784
+   },
+   "mediana": 9.099999964237213,
+   "p95": 12.800000011920929,
+   "richieste": 0,
+   "byte": 0
+  },
+  {
+   "modalita": "browser",
+   "scenario": "salvataggio di un testo",
+   "cache": "calda",
+   "n": 30,
+   "soglia": 100,
+   "memoriaPicco": {
+    "server": 0,
+    "browser": 1328431104
+   },
+   "mediana": 27.599999964237213,
+   "p95": 29.100000023841858,
+   "richieste": 6,
+   "byte": 0
+  },
+  {
+   "modalita": "portatile",
+   "scenario": "avvio fino ai trend",
+   "cache": "vuota",
+   "n": 30,
+   "soglia": 2000,
+   "memoriaPicco": {
+    "server": 49168384,
+    "browser": 795475968
+   },
+   "mediana": 212.5999999642372,
+   "p95": 233.60000002384186,
+   "richieste": 120,
+   "byte": 8889948
+  },
+  {
+   "modalita": "portatile",
+   "scenario": "avvio fino ai trend",
+   "cache": "calda",
+   "n": 30,
+   "soglia": 2000,
+   "memoriaPicco": {
+    "server": 53231616,
+    "browser": 1405091840
+   },
+   "mediana": 203.5,
+   "p95": 217.5999999642372,
+   "richieste": 120,
+   "byte": 8889948
+  },
+  {
+   "modalita": "portatile",
+   "scenario": "cambio notte",
+   "cache": "vuota",
+   "n": 30,
+   "soglia": 500,
+   "memoriaPicco": {
+    "server": 52183040,
+    "browser": 1715978240
+   },
+   "mediana": 69.5,
+   "p95": 177.19999998807907,
+   "richieste": 13,
+   "byte": 3281608
+  },
+  {
+   "modalita": "portatile",
+   "scenario": "cambio notte",
+   "cache": "calda",
+   "n": 30,
+   "soglia": 500,
+   "memoriaPicco": {
+    "server": 51986432,
+    "browser": 1431764992
+   },
+   "mediana": 89.59999996423721,
+   "p95": 120.10000002384186,
+   "richieste": 7,
+   "byte": 21272
+  },
+  {
+   "modalita": "portatile",
+   "scenario": "movimento del cursore",
+   "cache": "calda",
+   "n": 30,
+   "soglia": 16,
+   "memoriaPicco": {
+    "server": 51871744,
+    "browser": 1072693248
+   },
+   "mediana": 10.600000023841858,
+   "p95": 23.900000035762787,
+   "richieste": 1,
+   "byte": 4239
+  },
+  {
+   "modalita": "portatile",
+   "scenario": "due minuti di ECG",
+   "cache": "vuota",
+   "n": 30,
+   "soglia": 500,
+   "memoriaPicco": {
+    "server": 55574528,
+    "browser": 1085112320
+   },
+   "mediana": 67.39999997615814,
+   "p95": 69,
+   "richieste": 4,
+   "byte": 63022
+  },
+  {
+   "modalita": "portatile",
+   "scenario": "due minuti di ECG",
+   "cache": "calda",
+   "n": 30,
+   "soglia": 500,
+   "memoriaPicco": {
+    "server": 53051392,
+    "browser": 1239252992
+   },
+   "mediana": 43.89999997615814,
+   "p95": 46.19999998807907,
+   "richieste": 1,
+   "byte": 247
+  },
+  {
+   "modalita": "portatile",
+   "scenario": "due minuti di EMG",
+   "cache": "vuota",
+   "n": 30,
+   "soglia": 500,
+   "memoriaPicco": {
+    "server": 55869440,
+    "browser": 1109426176
+   },
+   "mediana": 67,
+   "p95": 70.10000002384186,
+   "richieste": 4,
+   "byte": 63022
+  },
+  {
+   "modalita": "portatile",
+   "scenario": "due minuti di EMG",
+   "cache": "calda",
+   "n": 30,
+   "soglia": 500,
+   "memoriaPicco": {
+    "server": 52084736,
+    "browser": 1251966976
+   },
+   "mediana": 43.59999996423721,
+   "p95": 46.90000003576279,
+   "richieste": 1,
+   "byte": 247
+  },
+  {
+   "modalita": "portatile",
+   "scenario": "aggiornamento del trend",
+   "cache": "calda",
+   "n": 30,
+   "soglia": 200,
+   "memoriaPicco": {
+    "server": 49561600,
+    "browser": 908132352
+   },
+   "mediana": 17.69999998807907,
+   "p95": 24.19999998807907,
+   "richieste": 0,
+   "byte": 0
+  },
+  {
+   "modalita": "portatile",
+   "scenario": "salvataggio di un testo",
+   "cache": "calda",
+   "n": 30,
+   "soglia": 100,
+   "memoriaPicco": {
+    "server": 58949632,
+    "browser": 1144619008
+   },
+   "mediana": 30.599999964237213,
+   "p95": 36.5,
+   "richieste": 4,
+   "byte": 3148
+  }
+ ],
+ "import": [
+  {
+   "modalita": "browser",
+   "cosa": "PAP",
+   "secondi": 83.989,
+   "memoriaPicco": {
+    "server": 0,
+    "browser": 1159299072
+   }
+  },
+  {
+   "modalita": "browser",
+   "cosa": "Glasgow",
+   "secondi": 278.289,
+   "memoriaPicco": {
+    "server": 0,
+    "browser": 1490812928
+   },
+   "risultati": 1825
+  },
+  {
+   "modalita": "browser",
+   "cosa": "PAP invariato",
+   "secondi": 10.479,
+   "memoriaPicco": {
+    "server": 0,
+    "browser": 1389985792
+   }
+  },
+  {
+   "modalita": "browser",
+   "cosa": "Polar",
+   "secondi": 40.997,
+   "memoriaPicco": {
+    "server": 0,
+    "browser": 1335459840
+   }
+  },
+  {
+   "modalita": "browser",
+   "cosa": "EMG",
+   "secondi": 1.119,
+   "memoriaPicco": {
+    "server": 0,
+    "browser": 1324875776
+   }
+  },
+  {
+   "modalita": "portatile",
+   "cosa": "PAP",
+   "secondi": 96.112,
+   "memoriaPicco": {
+    "server": 62177280,
+    "browser": 3573645312
+   }
+  },
+  {
+   "modalita": "portatile",
+   "cosa": "Glasgow",
+   "secondi": 116.305,
+   "memoriaPicco": {
+    "server": 61571072,
+    "browser": 2337603584
+   },
+   "risultati": 1825
+  },
+  {
+   "modalita": "portatile",
+   "cosa": "PAP invariato",
+   "secondi": 10.406,
+   "memoriaPicco": {
+    "server": 65585152,
+    "browser": 1877114880
+   }
+  },
+  {
+   "modalita": "portatile",
+   "cosa": "Polar",
+   "secondi": 39.446,
+   "memoriaPicco": {
+    "server": 65601536,
+    "browser": 2126888960
+   }
+  },
+  {
+   "modalita": "portatile",
+   "cosa": "EMG",
+   "secondi": 1.099,
+   "memoriaPicco": {
+    "server": 63193088,
+    "browser": 2120237056
+   }
+  }
+ ]
+}
