@@ -83,7 +83,12 @@ Esc toglie il punto fissato; senza punto torna alla notte intera. Ciò che si le
 | Apnea a vie aperte | cerchio vuoto | `testo` |
 | Limitazione di flusso | quadrato vuoto | `accento-medio` |
 | Russamento vibratorio | rombo vuoto | `dato-azzurro` |
+| Contrazione (sensore) | triangolo pieno rovesciato | `dato-verde` |
+| Difetto (sensore) | croce a X | `dato-verde` |
+| Nota (sensore) | rettangolo basso pieno | `dato-verde` |
 | Altri eventi | cerchio pieno | `dato-ardesia` |
+
+Di un evento di sensore si leggono ora, nome, durata e il testo, se non è solo un numero; se ha una fine, il suo intervallo è colorato.
 
 ## Regole della notte
 

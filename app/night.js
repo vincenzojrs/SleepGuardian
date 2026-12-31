@@ -287,7 +287,8 @@ export function createNight({archive,onClose,glasgow,onHide,onExclude,onAlign}){
  // Il simbolo del tipo davanti al testo; le pause non ne hanno.
  function marked(element,type){if(type!==undefined)element.prepend(createEventSymbol(type));return element;}
  // Gli eventi del ventilatore stanno su tutti i grafici, quelli di un sensore solo sui suoi.
- const marksOf=name=>name.startsWith('polar:')?annotationsOf():night.sensors.filter(r=>r.channels.some(c=>name===`sensor:${c.unit}:${c.name}`)).flatMap(r=>r.events);
+ const marksOf=name=>name.startsWith('polar:')?annotationsOf():night.sensors.filter(r=>r.channels.some(c=>name===`sensor:${c.unit}:${c.name}`)).flatMap(r=>r.events)
+  .map(e=>e.end===undefined?e:{...e,duration:(e.end-e.time)/1000});
  // Quelle di PolarPAP stanno su tutte le curve Polar, nella forma degli eventi. noise: segnato da solo, senza linea.
  const annotationsOf=()=>night.polar.flatMap(r=>r.events??[]).sort((a,b)=>a.time-b.time)
   .map(({time,end,type,note})=>({time,text:annotationName(type),note,noise:type==='noise',...(end!==undefined&&{duration:(end-time)/1000})}));
