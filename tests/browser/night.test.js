@@ -1681,10 +1681,10 @@ test('a esportazione in corso i CSV di quella curva restano spenti, anche se le 
 test('a 390 px un valore lungo sotto il cursore va a capo e non allarga la pagina', () => withNights('browser', async page => {
   await page.setViewportSize({width: 390, height: 800});
   const found = await page.evaluate(async () => {
-    const {createPlot} = await import('/app/plot.js'), plot = createPlot({onZoom() {}, onPan() {}, onCursor() {}, onNote() {}});
+    const {createPlot, settle} = await import('/app/plot.js'), plot = createPlot({onZoom() {}, onPan() {}, onCursor() {}, onNote() {}});
     document.querySelector('main').append(plot.element);
     plot.show({start: 0, end: 1000, window: {lo: 0, hi: 1, segments: []}, overlay: null, events: [], notes: []});
-    plot.cursor(500, 'HRV (RMSSD, candidato) 32 (escluso dal controllo di qualità)', '22:00:00');
+    settle([plot.cursor(500, 'HRV (RMSSD, candidato) 32 (escluso dal controllo di qualità)', '22:00:00')]);
     const chip = plot.element.querySelector('.cursor span:last-child').getBoundingClientRect(), box = plot.element.getBoundingClientRect();
     return {out: Math.max(box.left - chip.left, chip.right - box.right), page: document.documentElement.scrollWidth};
   });
