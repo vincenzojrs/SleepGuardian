@@ -1681,10 +1681,10 @@ test('a esportazione in corso i CSV di quella curva restano spenti, anche se le 
 test('a 390 px un valore lungo sotto il cursore va a capo e non allarga la pagina', () => withNights('browser', async page => {
   await page.setViewportSize({width: 390, height: 800});
   const found = await page.evaluate(async () => {
-    const {createPlot} = await import('/app/plot.js'), plot = createPlot({onZoom() {}, onPan() {}, onCursor() {}, onNote() {}});
+    const {createPlot, settle} = await import('/app/plot.js'), plot = createPlot({onZoom() {}, onPan() {}, onCursor() {}, onNote() {}});
     document.querySelector('main').append(plot.element);
     plot.show({start: 0, end: 1000, window: {lo: 0, hi: 1, segments: []}, overlay: null, events: [], notes: []});
-    plot.cursor(500, 'HRV (RMSSD, candidato) 32 (escluso dal controllo di qualità)', '22:00:00');
+    settle([plot.cursor(500, 'HRV (RMSSD, candidato) 32 (escluso dal controllo di qualità)', '22:00:00')]);
     const chip = plot.element.querySelector('.cursor span:last-child').getBoundingClientRect(), box = plot.element.getBoundingClientRect();
     return {out: Math.max(box.left - chip.left, chip.right - box.right), page: document.documentElement.scrollWidth};
   });
@@ -2263,3 +2263,17 @@ test('Esc sull\'ECG, che sparisce a notte intera, lascia il fuoco sulla sua curv
   assert.equal(await plot(page, 'polar:ecg').isVisible(), false);
   assert.ok(await page.evaluate(() => document.activeElement.closest('.signal')?.dataset.signal === 'polar:ecg'));
 }));
+
+// Ogni ricalcolo dell'impaginazione costa: uno per grafico porterebbe il cursore oltre i 16 ms (#158).
+both('una mossa del cursore ricalcola l\'impaginazione poche volte, quanti che siano i grafici', async (page, env) => {
+  await openNight(page, '2026-12-20');
+  assert.ok((await signals(page)).length >= 4);
+  const session = await env.context.newCDPSession(page);
+  await session.send('Performance.enable');
+  const layouts = async () => (await session.send('Performance.getMetrics')).metrics.find(m => m.name === 'LayoutCount').value;
+  await hover(page, 'Flow.40ms', .3);
+  const before = await layouts();
+  const seen = await hover(page, 'Flow.40ms', .6);
+  assert.ok(Object.values(seen).filter(Boolean).length >= 4, JSON.stringify(seen));
+  assert.ok(await layouts() - before <= 3, `${await layouts() - before} ricalcoli`);
+});

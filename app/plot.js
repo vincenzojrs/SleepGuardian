@@ -87,6 +87,10 @@ function curves(ctx,{view:{window,overlay,average},xOf,width,css,top,base}){
  if(average)curve(average,'--testo',2);
 }
 
+// Il cursore di più grafici insieme: tutte le scritture, poi tutte le letture, poi le posizioni. Alternandole il browser
+// rifarebbe l'impaginazione a ogni grafico (#158). moves: ciò che danno i cursor, o niente per una linea nascosta.
+export function settle(moves){moves.map(measure=>measure?.()).forEach(place=>place?.());}
+
 // onZoom(da, a), onPan(inizio), onCursor(istante|null), onClick(istante), onSelect(da, a), onNote(istante). Tempi in ms.
 // onStep(next): un tasto ha mosso il cursore; next(istante|null) dà quello nuovo, a partire da dove sta. name: il nome del grafico.
 // selecting(): il modulo di una nota è aperto, e trascinare sceglie il suo intervallo invece di ingrandire.
@@ -143,8 +147,9 @@ export function createPlot({onZoom,onPan,onCursor,onClick,onSelect,onNote,onStep
   // Ciò che le linee degli eventi non devono attraversare, come le scritte della mappa Glasgow.
   over?.();
   place();
+  for(const chip of [clockLabel,label])chip.style.maxWidth=w-2+'px';
   // La linea resta sul suo istante anche se l'intervallo è cambiato.
-  cursor(...mark);
+  settle([cursor(...mark)]);
  }
  // Le note e la scelta di quella in corso stanno sopra il canvas: cambiarle non ridisegna la curva.
  function place(){
@@ -162,15 +167,21 @@ export function createPlot({onZoom,onPan,onCursor,onClick,onSelect,onNote,onStep
  // La scelta della nota in corso, o null.
  function draft(range){chosen=range;place();}
  function notes(list){if(view){view.notes=list;place();}}
+ // Scrive i testi e dà la misura, che dà la posizione: si chiudono con settle.
  function cursor(time,text='',at=''){
   mark=[time,text,at];
   if(view&&time!==null){element.ariaValueNow=Math.max(0,Math.min(view.end-view.start,time-view.start))/1000;element.ariaValueText=text?`${at}, ${text}`:at;}
   line.hidden=!view||time===null||time<view.start||time>view.end;
   if(line.hidden)return;
-  const x=xOf(time);
-  line.style.left=x+'px';label.textContent=text;label.hidden=!text;clockLabel.textContent=at;
-  // Centrate sulla linea, ma dentro il grafico.
-  for(const chip of [clockLabel,label]){chip.style.maxWidth=element.clientWidth-2+'px';const w=chip.offsetWidth;chip.style.left=Math.max(-x,Math.min(element.clientWidth-w-x-1,-w/2))+'px';}
+  label.textContent=text;label.hidden=!text;clockLabel.textContent=at;
+  return ()=>{
+   const x=xOf(time),inside=element.clientWidth,chips=[clockLabel,label].map(chip=>[chip,chip.offsetWidth]);
+   return ()=>{
+    line.style.left=x+'px';
+    // Centrate sulla linea, ma dentro il grafico.
+    for(const [chip,w] of chips)chip.style.left=Math.max(-x,Math.min(inside-w-x-1,-w/2))+'px';
+   };
+  };
  }
  function clear(){view=drag=null;element.ariaValueText=null;element.ariaValueNow='0';place();canvas.width=canvas.width;cursor(null);zoom.hidden=true;tip.hide();}
  // Eventi entro 6 px e note sotto il puntatore; se coincidono si leggono tutti.

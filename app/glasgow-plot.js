@@ -107,7 +107,7 @@ export function createGlasgowPlot({choice,onChoice,...handlers}){
   cursor(time,at){
    if(time===null||!shown?.bins)return plot.cursor(time,'',at);
    const {start,end,bins}=shown,bin=bins[Math.min(bins.length-1,Math.floor((time-start)/(end-start)*bins.length))];
-   plot.cursor(time,bin?.count?`Glasgow medio ${number(bin.overall)}`:'nessuna inspirazione',at);
+   return plot.cursor(time,bin?.count?`Glasgow medio ${number(bin.overall)}`:'nessuna inspirazione',at);
   },
   clear(){shown=null;hint.textContent='';plot.clear();}
  };

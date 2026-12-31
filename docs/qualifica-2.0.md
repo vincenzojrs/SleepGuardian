@@ -28,13 +28,13 @@ Le prove stanno in `tests/browser/`. Dove non è detto altro, ciascuna gira in e
 
 ## Corretto durante la qualifica
 
+- Il cursore nel portatile superava la soglia P95 ([#158](https://github.com/vincenzojrs/SleepGuardian/issues/158)): il disegno faceva ricalcolare l'impaginazione a ogni grafico. Ora è sotto soglia ([misure](benchmarks/2026-12-v2.md)).
 - Nel portatile la pagina cadeva importando cinque anni di scheda in una volta: teneva in memoria una copia di ogni file mandato al server (`archive/portable.js`).
 - Nei riquadri Backup, Cartella sincronizzata e Migrazione il fuoco si perdeva quando i pulsanti cambiavano.
 - I grafici della notte non avevano nome e il valore si leggeva solo col mouse.
 
 ## Limiti e cose non coperte
 
-- Il cursore nel portatile supera la soglia P95: [#158](https://github.com/vincenzojrs/SleepGuardian/issues/158), deroga da decidere.
 - Lettore di schermo vero non provato: controllati solo nomi, ruoli e valori esposti dalla pagina.
 - Da sola tastiera non sono provati la migrazione dalla v1 e il ripristino di un backup.
 - Con cinque anni di dati non sono provati la cartella sincronizzata e il ripristino; il backup solo nel portatile, verso una cartella.
