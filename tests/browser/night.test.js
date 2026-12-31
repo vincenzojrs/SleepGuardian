@@ -2263,3 +2263,17 @@ test('Esc sull\'ECG, che sparisce a notte intera, lascia il fuoco sulla sua curv
   assert.equal(await plot(page, 'polar:ecg').isVisible(), false);
   assert.ok(await page.evaluate(() => document.activeElement.closest('.signal')?.dataset.signal === 'polar:ecg'));
 }));
+
+// Ogni ricalcolo dell'impaginazione costa: uno per grafico porterebbe il cursore oltre i 16 ms (#158).
+both('una mossa del cursore ricalcola l\'impaginazione poche volte, quanti che siano i grafici', async (page, env) => {
+  await openNight(page, '2026-12-20');
+  assert.ok((await signals(page)).length >= 4);
+  const session = await env.context.newCDPSession(page);
+  await session.send('Performance.enable');
+  const layouts = async () => (await session.send('Performance.getMetrics')).metrics.find(m => m.name === 'LayoutCount').value;
+  await hover(page, 'Flow.40ms', .3);
+  const before = await layouts();
+  const seen = await hover(page, 'Flow.40ms', .6);
+  assert.ok(Object.values(seen).filter(Boolean).length >= 4, JSON.stringify(seen));
+  assert.ok(await layouts() - before <= 3, `${await layouts() - before} ricalcoli`);
+});

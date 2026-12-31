@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Vista di una notte: richieste al worker, zoom, cursore, eventi, scelta e ordine dei segnali.
-import {createPlot} from './plot.js';
+import {createPlot,settle} from './plot.js';
 import {createGlasgowPlot,chosen} from './glasgow-plot.js';
 import {createNotes} from './notes.js';
 import {createEventList} from './event-list.js';
@@ -623,7 +623,7 @@ export function createNight({archive,onClose,glasgow,onHide,onExclude,onAlign}){
     const both=[value(name),value(EPAP)];
     return `${PRESSURES[name]} / EPAP ${both.every(v=>v==='nessun dato')?both[0]:both.join(' / ')}`;
    };
-   for(const name of list)card(name).plot.cursor(time,...name===GLASGOW?[at]:[text(name),at]);
+   settle(list.map(name=>card(name).plot.cursor(time,...name===GLASGOW?[at]:[text(name),at])));
   }
   follow();
  }
