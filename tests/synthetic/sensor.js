@@ -7,10 +7,10 @@ const sha256 = data => createHash('sha256').update(data).digest('hex');
 const csv = lines => Buffer.from([...lines, ''].join('\n'));
 
 // start è un istante UTC in millisecondi. Un campione ogni 10 ms: 100 Hz.
-function writeManifest({start = Date.UTC(2026, 11, 10, 21), samples = 6, id = 'emg-sintetico', eventEnd, change = m => m} = {}) {
+function writeManifest({start = Date.UTC(2026, 11, 10, 21), samples = 6, id = 'emg-sintetico', eventEnd, type = 'marcatore', value = '1', change = m => m} = {}) {
   const ns = ms => String(BigInt(start + ms) * 1000000n);
   const series = csv(['timestamp_unix_ns,value,quality', ...Array.from({length: samples}, (_, i) => `${ns(i * 10)},${1380 + i},1`)]);
-  const events = csv(['start_unix_ns,end_unix_ns,type,value,quality,segment', `${ns(20)},${eventEnd === undefined ? '' : ns(eventEnd)},marcatore,1,1,1`]);
+  const events = csv(['start_unix_ns,end_unix_ns,type,value,quality,segment', `${ns(20)},${eventEnd === undefined ? '' : ns(eventEnd)},${type},${value},1,1`]);
   const manifest = change({format: 'sleep-guardian-sensor', version: 1, id, source: {name: 'Logger sintetico', version: '1.0'},
     time_zone: 'Europe/Rome', applied_shift_ns: '0',
     channels: [{id: 'masseter', name: 'EMG massetere', unit: 'mV', kind: 'series', rate_hz: 100, valid_range: [0, 3100],

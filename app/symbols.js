@@ -11,8 +11,11 @@ const STYLES={
  'Vibratory snore':['diamond',false,'--dato-azzurro']
 };
 export const EVENT_TYPES=Object.keys(STYLES);
+// Gli eventi dei sensori: fuori da EVENT_TYPES, che ordina quelli del ventilatore.
+Object.assign(STYLES,{contrazione:['triangle-down',true,'--dato-verde'],difetto:['cross',true,'--dato-verde'],nota:['bar',true,'--dato-verde']});
 // Vertici in un riquadro da -1 a 1. Il cerchio non ne ha.
-const POINTS={'triangle-up':[[0,-1],[1,1],[-1,1]],'triangle-down':[[-1,-1],[1,-1],[0,1]],square:[[-.85,-.85],[.85,-.85],[.85,.85],[-.85,.85]],diamond:[[0,-1],[1,0],[0,1],[-1,0]]};
+const POINTS={'triangle-up':[[0,-1],[1,1],[-1,1]],'triangle-down':[[-1,-1],[1,-1],[0,1]],square:[[-.85,-.85],[.85,-.85],[.85,.85],[-.85,.85]],diamond:[[0,-1],[1,0],[0,1],[-1,0]],
+ cross:[[-1,-.6],[-.6,-1],[0,-.4],[.6,-1],[1,-.6],[.4,0],[1,.6],[.6,1],[0,.4],[-.6,1],[-1,.6],[-.4,0]],bar:[[-1,-.45],[1,-.45],[1,.45],[-1,.45]]};
 
 export function eventStyle(type){
  const [shape,filled,token]=Object.hasOwn(STYLES,type)?STYLES[type]:['circle',true,'--dato-ardesia'];

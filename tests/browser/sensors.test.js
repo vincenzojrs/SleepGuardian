@@ -379,6 +379,32 @@ both('la durata di un evento del sensore si legge anche in elenco, senza passare
   assert.equal(await page.locator('.sensor-events button').textContent(), '22:00:00 · Marcatore · 30 s');
 });
 
+both('una nota di venti secondi ha testo, fascia e simbolo sul grafico e in elenco', async (page, choose) => {
+  await choose(writeManifest({start: UTC, type: 'nota', eventEnd: 20020, value: 'Sveglio; <b>bevo</b> acqua'}));
+  await confirm(page);
+  await openNight(page);
+  const button = page.locator('.sensor-events button'), TIP = '22:00:00 · Nota · 20 s · Sveglio; <b>bevo</b> acqua';
+  assert.equal(await button.textContent(), TIP);
+  assert.equal(await button.locator('.event-symbol').getAttribute('data-shape'), 'bar');
+  assert.equal(await page.locator('#night b').count(), 0);
+  await button.click();
+  await settle(page);
+  // Due minuti dall'inizio della notte: la nota occupa il primo sesto del grafico.
+  const signal = 'sensor:mV:EMG massetere';
+  const painted = (fraction, y) => plot(page, signal).evaluate((e, [fraction, y]) => {
+    const canvas = e.querySelector('canvas'), x = 60 + fraction * (e.clientWidth - 72), dpr = devicePixelRatio;
+    const [r, g, b, a] = canvas.getContext('2d').getImageData(Math.round(x * dpr), Math.round(y * dpr), 1, 1).data;
+    return a ? '#' + [r, g, b].map(v => v.toString(16).padStart(2, '0')).join('') : null;
+  }, [fraction, y]);
+  const token = name => page.evaluate(name => getComputedStyle(document.body).getPropertyValue(name).trim().toLowerCase(), name);
+  assert.equal(await painted(.1, 30), await token('--accento-tenue'));
+  assert.equal(await painted(.8, 30), null);
+  assert.equal(await painted(20 / 120000, 6), await token('--dato-verde'));
+  await plot(page, signal).scrollIntoViewIfNeeded();
+  await page.mouse.move(...await plot(page, signal).evaluate(e => { const r = e.getBoundingClientRect(); return [r.left + 62, r.top + 80]; }));
+  assert.equal(await plot(page, signal).locator('.tip').textContent(), TIP);
+});
+
 both('la pagina del sensore: ventilatore e sensore sullo stesso asse, canali contati e il motivo quando non si può collegare', async (page, choose) => {
   await choose(emg());
   await ready(page);

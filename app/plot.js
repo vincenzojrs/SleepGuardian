@@ -139,7 +139,7 @@ export function createPlot({onZoom,onPan,onCursor,onClick,onSelect,onNote,onStep
    if(noise&&to>from){ctx.moveTo(xOf(from),base-2);ctx.lineTo(xOf(to),base-2);}
   }
   ctx.stroke();ctx.setLineDash([]);ctx.lineWidth=1;
-  for(const {time,text} of events)if(time>=start&&time<=end)drawEventSymbol(ctx,text,xOf(time),TOP-4,css);
+  for(const {time,text,type} of events)if(time>=start&&time<=end)drawEventSymbol(ctx,text??type,xOf(time),TOP-4,css);
   // Ciò che le linee degli eventi non devono attraversare, come le scritte della mappa Glasgow.
   over?.();
   place();

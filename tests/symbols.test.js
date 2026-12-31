@@ -28,6 +28,13 @@ test('ogni tipo ha la forma approvata, distinguibile anche senza colore', () => 
     assert.deepEqual(symbols.eventStyle(other), {shape: 'circle', filled: true, token: '--dato-ardesia'}, String(other));
 });
 
+test('contrazione, difetto e nota hanno una forma propria, nel colore dei sensori', () => {
+  for (const [type, shape] of [['contrazione', 'triangle-down'], ['difetto', 'cross'], ['nota', 'bar']])
+    assert.deepEqual(symbols.eventStyle(type), {shape, filled: true, token: '--dato-verde'}, type);
+  // Non entrano nell'elenco degli eventi del ventilatore.
+  assert.ok(!symbols.EVENT_TYPES.includes('nota'));
+});
+
 test('una forma vuota si riempie col fondo prima del bordo', () => {
   const calls = [];
   const ctx = new Proxy({}, {

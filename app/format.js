@@ -69,12 +69,13 @@ export function noteTip(note){
  const kinds=[...note.text?['testo']:[],...mediaKinds(note.media)];
  return [timeSpan(note),kinds.join(', ')||'testo',note.title].filter(Boolean).join(' · ');
 }
-const SENSOR_EVENTS={marcatore:'Marcatore',wifi_spento:'Wi-Fi spento'};
+const SENSOR_EVENTS={marcatore:'Marcatore',wifi_spento:'Wi-Fi spento',contrazione:'Contrazione',difetto:'Difetto',nota:'Nota'};
 const sensorEventName=type=>Object.hasOwn(SENSOR_EVENTS,type)?SENSOR_EVENTS[type]:type;
 // Gli eventi dell'apparecchio hanno text e durata in secondi, quelli di un sensore type e, a volte, end.
-export function eventTip({time,end,text,type,duration}){
+// value di un sensore: si legge solo se è un testo, un numero non dice che cosa misura.
+export function eventTip({time,end,text,type,duration,value}){
  const seconds=duration||(end-time)/1000;
- return [clock(time),text===undefined?sensorEventName(type):eventName(text),seconds>0&&`${number(seconds)} s`].filter(Boolean).join(' · ');
+ return [clock(time),text===undefined?sensorEventName(type):eventName(text),seconds>0&&`${number(seconds)} s`,Number.isNaN(Number(value))&&value].filter(Boolean).join(' · ');
 }
 // Le annotazioni di PolarPAP; un tipo nuovo si mostra con il suo nome.
 const ANNOTATIONS={awakening:'Risveglio',movement:'Movimento',manual:'Annotazione',noise:'Rumore (automatico)',
