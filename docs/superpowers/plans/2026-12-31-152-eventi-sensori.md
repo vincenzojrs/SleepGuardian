@@ -7,8 +7,9 @@ Scelta del proprietario del 2026-12-31: testo, nomi, fascia colorata e un simbol
 ## Comportamento
 
 - Testo (`value`) in elenco e al passaggio del mouse; un valore solo numerico non si mostra.
-- Nomi: Contrazione, Difetto, Nota. Un tipo sconosciuto resta com'è scritto.
+- Nomi: Contrazione punta, breve e lunga (i tipi che EMGPAP scrive dal 2026-12-30), Contrazione, Difetto, Nota. Un tipo sconosciuto resta com'è scritto.
 - Un evento con fine colora il suo intervallo sui grafici del sensore.
+- Una nota lunga va a capo dentro l'elenco.
 - Forme nel colore `dato-verde`: triangolo rovesciato, croce a X, rettangolo basso. Fuori da `EVENT_TYPES`.
 
 Nessun cambio ai dati salvati.

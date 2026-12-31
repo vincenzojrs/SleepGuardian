@@ -69,7 +69,7 @@ export function noteTip(note){
  const kinds=[...note.text?['testo']:[],...mediaKinds(note.media)];
  return [timeSpan(note),kinds.join(', ')||'testo',note.title].filter(Boolean).join(' · ');
 }
-const SENSOR_EVENTS={marcatore:'Marcatore',wifi_spento:'Wi-Fi spento',contrazione:'Contrazione',difetto:'Difetto',nota:'Nota'};
+const SENSOR_EVENTS={marcatore:'Marcatore',wifi_spento:'Wi-Fi spento',contrazione:'Contrazione',difetto:'Difetto',nota:'Nota',punta:'Contrazione punta',breve:'Contrazione breve',lunga:'Contrazione lunga'};
 const sensorEventName=type=>Object.hasOwn(SENSOR_EVENTS,type)?SENSOR_EVENTS[type]:type;
 // Gli eventi dell'apparecchio hanno text e durata in secondi, quelli di un sensore type e, a volte, end.
 // value di un sensore: si legge solo se è un testo, un numero non dice che cosa misura.

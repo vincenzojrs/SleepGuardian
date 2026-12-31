@@ -405,6 +405,16 @@ both('una nota di venti secondi ha testo, fascia e simbolo sul grafico e in elen
   assert.equal(await plot(page, signal).locator('.tip').textContent(), TIP);
 });
 
+both('una nota di 200 caratteri e un indirizzo lungo stanno dentro l\'elenco', async (page, choose) => {
+  await choose(writeManifest({start: UTC, type: 'nota', value: 'mi sono svegliato e ho bevuto '.repeat(5) + 'https://esempio.invalid/' + 'x'.repeat(120)}));
+  await confirm(page);
+  await openNight(page);
+  const [button, list] = await page.locator('.sensor-events button').evaluate(e => [e, e.closest('ul')].map(x => x.getBoundingClientRect().toJSON()));
+  assert.ok(button.right <= list.right + 1, `${button.right} oltre ${list.right}`);
+  assert.ok(await page.locator('.sensor-events').evaluate(e => e.scrollWidth <= e.clientWidth));
+  assert.ok(await page.locator('.sensor-events button').evaluate(e => parseFloat(getComputedStyle(e).borderRadius) < 20));
+});
+
 both('la pagina del sensore: ventilatore e sensore sullo stesso asse, canali contati e il motivo quando non si può collegare', async (page, choose) => {
   await choose(emg());
   await ready(page);

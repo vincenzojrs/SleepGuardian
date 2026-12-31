@@ -119,6 +119,9 @@ test('una nota e un evento si descrivono con ora e natura', () => {
   assert.equal(fmt.eventTip({time: at, type: 'nota', end: at + 20000, value: 'Sveglio; bevo acqua'}), '23:00:00 · Nota · 20 s · Sveglio; bevo acqua');
   assert.equal(fmt.eventTip({time: at, type: 'contrazione', value: ''}), '23:00:00 · Contrazione');
   assert.equal(fmt.eventTip({time: at, type: 'difetto'}), '23:00:00 · Difetto');
+  // I tre tipi di contrazione che EMGPAP scrive, secondo la durata.
+  assert.deepEqual(['punta', 'breve', 'lunga'].map(type => fmt.eventTip({time: at, type})),
+    ['23:00:00 · Contrazione punta', '23:00:00 · Contrazione breve', '23:00:00 · Contrazione lunga']);
   // Un valore solo numerico, come nel CSV del logger, non si legge come testo.
   assert.equal(fmt.eventTip({time: at, type: 'marcatore', value: '1766268000000'}), '23:00:00 · Marcatore');
 });

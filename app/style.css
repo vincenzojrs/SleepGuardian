@@ -87,6 +87,9 @@ td { white-space: nowrap; }
 .bar label { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--spazio-2); }
 .bar .ap-campo select, .bar .ap-campo input { width: auto; margin: 0; }
 .sensor-events { display: flex; flex-wrap: wrap; gap: var(--spazio-2); padding: 3px; list-style: none; max-height: 12rem; overflow-y: auto; }
+/* Il testo di un sensore può essere lungo: il pulsante va a capo dentro l'elenco, senza la forma a pillola. */
+.sensor-events li { min-width: 0; max-width: 100%; }
+.sensor-events button { max-width: 100%; border-radius: var(--raggio-scheda); overflow-wrap: anywhere; }
 .ap-avviso:empty { display: none; }
 ul.ap-avviso { padding-left: 22px; }
 
