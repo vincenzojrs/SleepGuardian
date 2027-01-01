@@ -35,8 +35,8 @@ Tre livelli di pulsante, sempre a pillola e alti almeno 36 px al computer, 44 px
 
 | Livello | Classe | Quando |
 |---|---|---|
-| Principale | `ap-btn ap-btn--principale` | Una sola per app, in testata: l'azione da cui parte tutto |
-| Di contesto | `ap-btn ap-btn--contesto` | La conferma dentro una scheda o una finestra, una per gruppo |
+| Principale | `ap-btn ap-btn--principale` | Una sola per app, in testata: l'azione da cui parte tutto. Anche la conferma della finestra Esporta |
+| Di contesto | `ap-btn ap-btn--contesto` | La conferma dentro una scheda o un'altra finestra, una per gruppo |
 | Neutro | `ap-btn` | Tutto il resto, "Annulla" compreso |
 
 - Nelle app da computer (`ap-telaio`, `ap-finestra`) il Principale è alto come gli altri, 36 px.
@@ -287,7 +287,7 @@ La scelta, in quest'ordine:
 5. Orari, Pacchetto, Salva in con "Cambia...": etichette 12 px grigie, valori 14 px peso 400, la stessa distanza fra le tre coppie.
 6. "Annulla" ed "Esporta".
 
-"Orari": "Come registrati: nessuno shift temporale.", oppure "Shift temporale di X: si applica a tutto il pacchetto."; su una copia già spostata, "Già spostata di X." davanti.
+"Orari": "Come registrati: nessuno shift temporale.", oppure "Shift temporale di X: si applica a tutto il pacchetto."; su una copia già spostata, "Già spostata di X: nessun nuovo shift temporale.", oppure "Già spostata di X, nuovo shift temporale di Y: si applica a tutto il pacchetto."
 
 Gli altri stati:
 
@@ -324,7 +324,7 @@ Classi: `navigatore-posto` sul contenitore, le altre le crea il componente.
 La finestrella accanto al punto scelto sul grafico, per scrivere una Nota. Sta in [`comuni/`](comuni/ui), in `annota.js` e `annota.css`.
 
 - Si mette dove non copre il punto o il tratto scelto.
-- Nessun tipo suggerito in partenza. Le scelte rapide hanno un'etichetta: "Tipo" o "Testo rapido".
+- Nessun tipo suggerito in partenza; premere di nuovo il tipo scelto lo toglie. Le scelte rapide hanno un'etichetta: "Tipo" o "Testo rapido".
 - Titolo in 600, pulsanti compatti. L'etichetta delle scelte si passa con `etichettaScelte`.
 - Se un'ora compare due volte chiede quale. Se il salvataggio non riesce il pulsante diventa "Riprova" e il testo resta.
 - Una nota scritta e non salvata non si perde senza una Conferma.
