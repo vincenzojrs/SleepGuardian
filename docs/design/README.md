@@ -152,7 +152,7 @@ node tools/design.js copia <cartella ui dell'app>
 node tools/design.js confronta <cartella ui dell'app>
 ```
 
-Il primo comando copia i file e scrive `design.json`, con il commit di origine e le impronte. Il secondo dice quali copie sono cambiate o più vecchie dell'originale. Nell'app il test `design.test.js` fallisce se qualcuno ha modificato una copia. Gli aggiustamenti dell'app stanno solo nel suo `style.css`.
+Il primo comando copia i file e scrive `ui-tests/design.json`, con il commit di origine e le impronte. Se una copia è stata modificata nell'app si ferma e la elenca; `--sovrascrivi` la sostituisce. Il secondo dice quali copie sono cambiate o più vecchie dell'originale. Nell'app il test `design.test.js` fallisce se qualcuno ha modificato una copia. Gli aggiustamenti dell'app stanno solo nel suo `style.css`.
 
 Per ogni app crea una pagina come `sleepguardian.md` con quattro cose: azione principale, viste, significato dei colori `dato-*`, simboli propri. Se l'app non ha grafici, i colori `dato-*` non si usano.
 
