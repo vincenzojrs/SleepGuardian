@@ -515,3 +515,12 @@ test("un clic sulla riga, o sull'ora, porta il focus sul pulsante prima di scegl
   voce.ascolti.click({});
   assert.deepEqual(fatto, ["focus true", "scelta", "focus true", "scelta"]);
 });
+
+test("anche nella colonna un clic porta il focus sulla riga prima di sceglierla, senza scorrere", () => {
+  dom();
+  const fatto = [];
+  const voce = avv.riga({ chiave: "v1", ora: "01:00:00", tipo: "Nota", comandi: [], scegli: () => fatto.push("scelta") }).children[0];
+  voce.fuoco = (opzioni) => fatto.push(`focus ${opzioni?.preventScroll}`);
+  voce.ascolti.click({});
+  assert.deepEqual(fatto, ["focus true", "scelta"]);
+});

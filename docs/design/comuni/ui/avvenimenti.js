@@ -249,6 +249,13 @@
     return nodo;
   }
 
+  // Il focus va sul pulsante della riga, così le frecce valgono subito (in Safari un clic non lo dà).
+  // `scegli` può rifare le righe: chi le rifà lo tiene sulla riga nuova.
+  const conFuoco = (voce, scegli) => () => {
+    voce.focus({ preventScroll: true });
+    scegli();
+  };
+
   // Una riga dell'elenco: ora, testo (o tipo, se manca) e i suoi comandi.
   function riga({ chiave, ora, tipo, testo, scelta, sbarrata, comandi, scegli }) {
     const li = el("li", sbarrata ? "avv-riga avv-riga--eliminata" : "avv-riga");
@@ -259,7 +266,7 @@
     voce.append(el("span", "", ora), detto);
     if (sbarrata) voce.append(el("span", "solo-lettori", "eliminato"));
     if (scelta) voce.setAttribute("aria-current", "true");
-    voce.addEventListener("click", scegli);
+    voce.addEventListener("click", conFuoco(voce, scegli));
     const box = el("span", "avv-comandi");
     box.append(...comandi);
     li.append(voce, box);
@@ -276,12 +283,7 @@
     const voce = bottone("voce-riga");
     voce.textContent = ora;
     voce.setAttribute("aria-label", [ora, nome, dettaglio, sbarrata && "eliminato"].filter(Boolean).join(", "));
-    // Il focus va sul pulsante, così le frecce valgono subito (in Safari un clic non lo dà). `scegli`
-    // può rifare le righe: chi le rifà lo tiene sulla riga nuova.
-    const scelta = () => {
-      voce.focus({ preventScroll: true });
-      scegli();
-    };
+    const scelta = conFuoco(voce, scegli);
     voce.addEventListener("click", scelta);
     inizio.append(voce);
     const ultima = el("td");
