@@ -321,6 +321,19 @@ test("il pulsante Ripristina porta il tempo già passato, e un doppio clic non l
   assert.deepEqual(fatti, ["via"]);
 });
 
+test("Invio tenuto premuto sulla X non ripristina: le ripetizioni cadono nel vuoto", () => {
+  dom();
+  const nodo = avv.ripristino(0, "Ripristina N1", () => {});
+  const fermato = (evento) => {
+    let si = false;
+    nodo.ascolti.keydown({ ...evento, preventDefault: () => (si = true) });
+    return si;
+  };
+  assert.equal(fermato({ key: "Enter", repeat: true }), true);
+  assert.equal(fermato({ key: "Enter", repeat: false }), false);
+  assert.equal(fermato({ key: "Tab", repeat: true }), false);
+});
+
 test("l'assente ha due bordi di 1 px, sopra il suo grigio", () => {
   const { g, fatti } = tela();
   avv.sopra(g, [voce("assente", 300, 400)], geo, (t) => t);

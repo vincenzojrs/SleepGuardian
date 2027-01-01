@@ -195,10 +195,13 @@ test('un ostacolo nell\'app o un design.json rotto fermano la copia prima di scr
   assert.doesNotMatch(esito(lancia('copia', ui), 2), /\n\s+at /);
   assert.deepEqual(fotografia(app), prima);
   fs.rmSync(path.join(app, 'ui-tests'));
-  scrivi(path.join(app, 'ui-tests/design.json'), '<<<<<<< rotto');
-  prima = fotografia(app);
-  assert.match(esito(lancia('copia', ui), 2), /design\.json/);
-  assert.deepEqual(fotografia(app), prima);
+  for (const rotto of ['<<<<<<< rotto', '{}', '{"file": null}', 'null']) {
+    scrivi(path.join(app, 'ui-tests/design.json'), rotto);
+    prima = fotografia(app);
+    assert.match(esito(lancia('copia', ui), 2), /design\.json non si legge/, rotto);
+    assert.match(esito(lancia('confronta', ui), 2), /design\.json non si legge/, rotto);
+    assert.deepEqual(fotografia(app), prima);
+  }
 });
 
 test('un file tolto dagli originali resta segnalato, anche dopo altre copie, finché è nell\'app', t => {

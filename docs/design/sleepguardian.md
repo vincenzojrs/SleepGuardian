@@ -66,6 +66,7 @@ Scelti dal proprietario il 29 dicembre 2026. Con il mouse sono quelli di `README
 |---|---|---|
 | Frecce, sul grafico | Muovono il cursore, con Maiusc dieci volte tanto | Spostano la vista, come già fanno fuori dal grafico; con Maiusc spostano il punto |
 | A | Nessun effetto | Apre la nota sul punto fissato |
+| Invio, senza un punto fissato | Vale dove sta il cursore, o all'inizio della vista | Vale al centro della vista |
 | Invio una seconda volta, con la nota aperta | Chiude l'intervallo della nota | Non previsto: le ore si scrivono nella nota |
 
 Si allineano con i ticket dell'interfaccia. Prima va chiesto al proprietario se l'intervallo con due Invio resta, e in tal caso se vale per tutte le app. Ciò che si legge al passaggio del mouse sta anche nelle schede Eventi e Note.

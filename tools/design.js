@@ -44,7 +44,9 @@ const fileDesign = ui => path.join(path.dirname(ui), 'ui-tests/design.json');
 const precedente = ui => {
   if (!fs.existsSync(fileDesign(ui))) return null;
   try {
-    return JSON.parse(fs.readFileSync(fileDesign(ui), 'utf8'));
+    const letto = JSON.parse(fs.readFileSync(fileDesign(ui), 'utf8'));
+    if (!letto?.file) throw Error('mancano le impronte');
+    return letto;
   } catch (errore) {
     throw Error(`${fileDesign(ui)} non si legge: ${errore.message}`);
   }

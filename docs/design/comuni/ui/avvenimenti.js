@@ -368,6 +368,10 @@
     nodo.style.setProperty("--trascorso", `-${Math.round(trascorso)}ms`);
     // Il secondo clic di un doppio clic sulla X cade qui: non conta.
     nodo.addEventListener("click", (evento) => evento.detail > 1 || fai());
+    // Così anche le ripetizioni di Invio tenuto premuto sulla X.
+    nodo.addEventListener("keydown", (evento) => {
+      if (evento.repeat && evento.key === "Enter") evento.preventDefault();
+    });
     return nodo;
   }
 

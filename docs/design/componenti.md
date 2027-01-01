@@ -126,6 +126,7 @@ La domanda prima di perdere qualcosa che non si recupera. Per eliminare una nota
 | Caso | Pulsante di conferma |
 |---|---|
 | Non si torna indietro e si perde molto | `ap-btn--elimina`, rosso |
+| Una nota scritta e non salvata | `ap-btn`, neutro: "Scarta il testo", accanto a "Continua a scrivere" |
 | Si torna indietro (nascondere, escludere) | `ap-btn--contesto`, e il testo dice come tornare indietro |
 
 - Il titolo è la domanda; il testo dice che cosa sparisce e che cosa resta, citando la voce.

@@ -209,6 +209,15 @@ test('in WebKit: select di 36 px, grafico in vista, niente scorrimento di lato',
   } finally { await engine.close(); }
 });
 
+test('Invio tenuto premuto su Elimina non ripristina da solo', () => night('polarpap', {}, async page => {
+  const count = page.locator('#colonna-conta');
+  const before = await count.textContent();
+  await page.locator('#colonna-righe').getByRole('button', {name: /^Elimina/}).first().focus();
+  for (let i = 0; i < 4; i++) await page.keyboard.down('Enter');
+  await page.keyboard.up('Enter');
+  assert.notEqual(await count.textContent(), before);
+}));
+
 // Il focus era su "Ripristina": passati i 5 secondi va alla riga vicina, o al titolo della colonna, senza scorrere.
 for (const [where, list, after] of [['colonna', '#colonna-righe', '#colonna-titolo'], ['tabella', '#righe', '#tutti > summary']]) {
   test(`${where}: quando la riga eliminata sparisce il focus resta vicino`, () => night('polarpap', {}, async page => {
