@@ -1,6 +1,6 @@
 # 0015. Un design system comune a Sleep Guardian, PolarPAP ed EMGPAP
 
-**Stato:** proposta
+**Stato:** approvata
 **Aggiorna:** [0013](0013-grigi-e-azzurro.md)
 
 ## Contesto
