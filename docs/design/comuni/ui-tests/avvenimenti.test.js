@@ -94,6 +94,7 @@ function dom() {
     replaceChildren(...figli) { this.children = figli; },
     setAttribute(k, v) { this.attributi[k] = v; },
     addEventListener(tipo, fai) { this.ascolti[tipo] = fai; },
+    focus(opzioni) { this.fuoco?.(opzioni); },
   });
   const crea = (tag) => {
     const n = nodo(tag);
@@ -476,7 +477,7 @@ test("una riga eliminata lo dice anche a chi non vede la barra", () => {
   dom();
   const tr = avv.rigaTabella({ chiave: "v1", ora: "01:00:00", fine: "01:00:02", nome: "Breve", dettaglio: "2 s", sbarrata: true, comandi: [], scegli() {} });
   assert.equal(tr.className, "avv-tr avv-tr--eliminata");
-  assert.deepEqual(tr.children.map(cella).slice(0, 4), ["01:00:00eliminato", "01:00:02", "Breve", "2 s"]);
+  assert.deepEqual(tr.children.map(cella).slice(0, 4), ["01:00:00", "01:00:02", "Breve", "2 s"]);
 });
 
 test("la tabella si ferma a 500 righe e dice quante mancano", () => {
@@ -484,4 +485,33 @@ test("la tabella si ferma a 500 righe e dice quante mancano", () => {
   assert.deepEqual(avv.taglia(lista), { viste: lista.slice(0, 500), altre: "Altri 900: restringi con i filtri" });
   assert.deepEqual(avv.taglia(lista.slice(0, 500)), { viste: lista.slice(0, 500), altre: "" });
   assert.equal(avv.taglia(lista.slice(0, 501)).altre, "Un altro: restringi con i filtri");
+});
+
+test("il secondo clic di un doppio clic su un tasto tondo non conta", () => {
+  dom();
+  const fatto = [];
+  const tasto = avv.tasto("recupera", "recupera", "Recupera l'avvenimento delle 01:00:00", () => fatto.push("via"));
+  for (const detail of [1, 2, 3, 0]) tasto.ascolti.click({ detail });
+  // Il clic singolo e quello da tastiera (detail 0).
+  assert.deepEqual(fatto, ["via", "via"]);
+});
+
+test("il pulsante della riga di tabella dice tutta la riga, anche che è eliminata", () => {
+  dom();
+  const detto = (campi) => avv.rigaTabella({ chiave: "v", ora: "01:00:00", comandi: [], scegli() {}, ...campi }).children[0].children;
+  const [intera] = detto({ nome: "Breve", dettaglio: "2 s", sbarrata: true });
+  assert.equal(intera.attributi["aria-label"], "01:00:00, Breve, 2 s, eliminato");
+  assert.equal(detto({ nome: "Breve", dettaglio: "2 s", sbarrata: true }).length, 1);
+  assert.equal(detto({ nome: "Assente" })[0].attributi["aria-label"], "01:00:00, Assente");
+});
+
+test("un clic sulla riga, o sull'ora, porta il focus sul pulsante prima di scegliere, senza scorrere", () => {
+  dom();
+  const fatto = [];
+  const tr = avv.rigaTabella({ chiave: "v", ora: "01:00:00", nome: "Nota", comandi: [], scegli: () => fatto.push("scelta") });
+  const voce = tr.children[0].children[0];
+  voce.fuoco = (opzioni) => fatto.push(`focus ${opzioni?.preventScroll}`);
+  tr.ascolti.click({ target: { closest: () => null } });
+  voce.ascolti.click({});
+  assert.deepEqual(fatto, ["focus true", "scelta", "focus true", "scelta"]);
 });

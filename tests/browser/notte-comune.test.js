@@ -425,9 +425,10 @@ for (const app of APPS) {
     await open();
     await page.locator('#esporta-avvia').click();
     await page.keyboard.press('Escape');
-    await page.clock.runFor(3000);
     await open();
+    await page.clock.runFor(3000);
     assert.equal(await dialog.locator('h2').textContent(), 'Esporta per Sleep Guardian');
+    assert.equal(await page.locator('#esporta-avvia').textContent(), 'Esporta');
   }));
 
   test(`${app}: Esporta fallita offre Riprova e si può cambiare cartella`, () => night(app, {}, async page => {
@@ -455,3 +456,134 @@ for (const app of APPS) {
     assert.deepEqual(gaps, [6, 6]);
   }));
 }
+
+// Valori esatti: il confronto fra le due varianti da solo non vede un difetto comune.
+const type = (page, selector) => page.locator(selector).evaluateAll(list => [...new Set(list.map(el => `${getComputedStyle(el).fontSize} ${getComputedStyle(el).fontWeight}`))].join(', ') || 'manca');
+const types = async (page, wanted) => {
+  const found = {};
+  for (const selector of Object.keys(wanted)) found[selector] = await type(page, selector);
+  assert.deepEqual(found, wanted);
+};
+const write = async (page, sign, h, m = 0, s = 0) => {
+  await page.locator('#shift select').selectOption(sign);
+  for (const [i, value] of [h, m, s].entries()) await page.locator('#shift input').nth(i).fill(String(value));
+};
+const ready = async page => {
+  await page.clock.install();
+  await page.reload();
+  await page.locator('body[data-pronta]').waitFor();
+};
+const cells = page => page.locator('#shift-orari tbody td:last-child').allTextContents();
+
+for (const [app, found, names] of [
+  ['polarpap', 7, ['Segnali originali: ECG, battito, R-R e HRV', 'Note e avvenimenti: 2 note, 7 anomalie']],
+  ['emgpap', 11, ['Segnale originale: EMG in mV', 'Note e avvenimenti: 2 note, 11 rilevati']],
+]) {
+  test(`${app}: misure e pesi di Shift ed Esporta`, () => night(app, {}, async page => {
+    await openAll(page);
+    await types(page, {'#shift label': '12px 400', '#shift select, #shift input': '14px 400', '#shift-nota, #shift-resta': '12px 400',
+      '#shift-orari thead th': '12px 400', '#shift-orari tbody th, #shift-orari td': '13px 400', '#shift-riassunto': '13px 400'});
+    await page.locator('#esporta-apri').click();
+    await types(page, {'#esporta h2': '18px 600', '#esporta-testo': '14px 400', '#esporta .ap-scelta strong': '14px 600', '#esporta .ap-scelta .ap-nota': '12px 400',
+      '#esporta dt': '12px 400', '#esporta-orari, #esporta-nome, #esporta-cartella': '14px 400'});
+  }));
+
+  test(`${app}: conteggi dei filtri`, () => night(app, {}, async page => {
+    await openAll(page);
+    assert.deepEqual(await page.locator('#famiglie button').allTextContents(),
+      [`Tutto ${found + 4}`, `Rilevati ${found}`, 'Tuoi 2', 'Sospetto 1', 'Assente 1', 'Eliminati 1']);
+  }));
+
+  test(`${app}: Esporta dice lo shift, il contenuto, e non parte se lo shift non vale`, () => night(app, {}, async page => {
+    await ready(page);
+    await openAll(page);
+    const run = page.locator('#esporta-avvia');
+    await write(page, '-', 1, 2);
+    await page.locator('#esporta-apri').click();
+    assert.equal(await page.locator('#esporta-orari').textContent(), 'Shift temporale di -1 h 2 min: si applica a tutto il pacchetto.');
+    await run.click();
+    await page.clock.runFor(2000);
+    assert.deepEqual(await page.locator('#esporta-contenuto li').allTextContents(), [...names, 'Shift temporale: -1 h 2 min']);
+    await types(page, {'#esporta-contenuto li': '14px 400'});
+    await page.keyboard.press('Escape');
+    await write(page, '+', 0, 75);
+    await page.locator('#esporta-apri').click();
+    assert.equal(await run.isDisabled(), true);
+    assert.equal(await page.locator('#esporta-orari').isVisible(), false);
+    assert.equal(await page.locator('#esporta-errore').textContent(), 'Shift temporale non valido: correggilo prima di esportare.');
+  }));
+
+  test(`${app}: Esporta fallita dice che Riprova usa le stesse scelte`, () => night(app, {}, async page => {
+    await page.goto(`${ORIGIN}/docs/design/notte.html?app=${app}&esporta=errore`);
+    await page.locator('body[data-pronta]').waitFor();
+    await ready(page);
+    await page.locator('#esporta-apri').click();
+    await page.locator('#esporta-avvia').click();
+    await page.clock.runFor(2500);
+    assert.equal(await page.locator('#esporta-errore').textContent(), 'Nel disco non c\'è spazio. La sessione è invariata e non è rimasto nessun file incompleto. Riprova usa le stesse scelte.');
+  }));
+
+  test(`${app}: lo shift che cambia giorno lo dice accanto a ogni orario`, () => night(app, {}, async page => {
+    await openAll(page);
+    await write(page, '+', 24);
+    assert.deepEqual(await cells(page), ['22:46:00 giorno dopo', '05:40:00 giorno dopo']);
+    await types(page, {'#shift-orari td .ap-nota': '12px 400'});
+    await write(page, '-', 23);
+    assert.deepEqual(await cells(page), ['23:46:00 giorno prima', '06:40:00 giorno prima']);
+    await write(page, '+', 1, 2);
+    assert.deepEqual(await cells(page), ['23:48:00', '06:42:00']);
+    // La fine è già del giorno dopo l'inizio: ognuno si confronta col proprio.
+    await write(page, '+', 2);
+    assert.deepEqual(await cells(page), ['00:46:00 giorno dopo', '07:40:00']);
+  }));
+
+  test(`${app}: doppio clic su Recupera recupera una voce sola`, () => night(app, {}, async page => {
+    await ready(page);
+    await openAll(page);
+    // Un secondo rilevato tra gli eliminati.
+    await page.locator('#righe tr').first().getByRole('button', {name: /^Elimina/}).click();
+    await page.clock.runFor(5100);
+    await page.getByRole('button', {name: /^Eliminati/}).click();
+    assert.equal(await page.locator('#righe tr').count(), 2);
+    // Spazio sotto la tabella: togliendo una riga la pagina non scorre, e il secondo clic cade sulla riga che sale.
+    await page.addStyleTag({content: '.ap-principale{padding-bottom:900px}'});
+    const recover = page.locator('#righe tr').first().getByRole('button', {name: /^Recupera/});
+    await recover.evaluate(el => el.scrollIntoView({block: 'center'}));
+    await recover.dblclick();
+    assert.equal(await page.locator('#righe tr').count(), 1);
+  }));
+
+  test(`${app}: doppio clic su Recupera nella colonna non rimette in eliminazione`, () => night(app, {}, async page => {
+    const gone = page.locator('#colonna-righe li.avv-riga--eliminata');
+    await gone.getByRole('button', {name: /^Recupera/}).dblclick();
+    assert.equal(await page.locator('#colonna-righe').getByRole('button', {name: /^Ripristina/}).count(), 0);
+  }));
+
+  test(`${app}: dalla tabella, clic su una cella, frecce, poi Esc toglie la scelta`, () => night(app, {}, async page => {
+    await openAll(page);
+    const chosen = () => page.locator('#righe tr:has([aria-current])').count();
+    const here = () => page.evaluate(() => [...document.querySelectorAll('#righe tr')].indexOf(document.activeElement.closest('tr')));
+    await page.locator('#righe tr').nth(2).locator('td').nth(3).click();
+    assert.equal(await here(), 2);
+    assert.equal(await page.evaluate(() => document.activeElement.className), 'voce-riga');
+    await page.keyboard.press('ArrowDown');
+    assert.equal(await here(), 3);
+    assert.equal(await chosen(), 1);
+    await page.keyboard.press('Escape');
+    assert.equal(await point(page), '');
+    assert.equal(await chosen(), 0);
+  }));
+}
+
+test('dati d\'esempio: le anomalie HRV superano la soglia spiegata e le migliaia si scrivono in un modo solo', () => night('polarpap', {}, async page => {
+  await openAll(page);
+  const details = await page.locator('#righe tr td:nth-child(4)').allTextContents();
+  assert.deepEqual(details.filter(d => /\d\.\d{3}/.test(d)), []);
+  assert.ok(details.some(d => /\b1\d{3} ms/.test(d)) || details.some(d => /mediana 1030 ms/.test(d)));
+  const hrv = await page.locator('#righe tr', {hasText: 'Anomalia HRV'}).locator('td:nth-child(4)').allTextContents();
+  assert.equal(hrv.length, 2);
+  for (const text of hrv) {
+    const [value, median] = text.match(/\d+/g).map(Number);
+    assert.ok(Math.abs(value - median) / median >= 0.5, text);
+  }
+}));

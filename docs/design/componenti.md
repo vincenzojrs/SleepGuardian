@@ -227,7 +227,7 @@ In quest'ordine:
 1. Quattro campi in quattro colonne, Verso, Ore, Minuti, Secondi: alti 36 px, stesso raggio (`raggio-scheda`), stesso carattere (14 px); il Verso ha la freccia disegnata.
 2. Se il valore non vale, `ap-errore` sotto i campi, a tutta larghezza: "Shift temporale non valido: scrivi numeri interi senza segno, con minuti e secondi da 0 a 59, al massimo 24 ore." Ciò che è scritto resta.
 3. Nota 12 px: "+ : l'orologio del PAP è avanti, gli orari esportati si spostano in avanti".
-4. Tabella piccola (al massimo 420 px): righe Inizio e Fine, colonne "Originale" e "Con lo shift". Tutto a peso 400, 13 px; intestazioni 12 px grigie. Con un valore non valido "Con lo shift" mostra "-".
+4. Tabella piccola (al massimo 420 px): righe Inizio e Fine, colonne "Originale" e "Con lo shift". Tutto a peso 400, 13 px; intestazioni 12 px grigie. Con un valore non valido "Con lo shift" mostra "-". Quando la data cambia, accanto all'ora c'è "giorno dopo" o "giorno prima" (`ap-nota`, 12 px): ogni orario si confronta con la data del proprio originale.
 5. Nota 12 px: "Lo shift si applica a tutto ciò che esporti e resta ricordato per questa sessione. Gli originali non cambiano."
 
 Stati:
@@ -257,9 +257,9 @@ In quest'ordine:
 Righe:
 
 - L'ora è testo semplice, né collegamento né pillola. Tutta la riga si clicca e fissa il punto senza cambiare la durata della vista. Al passaggio fondo `superficie-quieta`, scelta `accento-tenue`.
-- Comandi: i tasti tondi a icona della colonna, 28 px (modifica, elimina, recupera). Scritto resta solo "Ripristina". Un comando non sceglie la riga.
+- Comandi: i tasti tondi a icona della colonna, 28 px (modifica, elimina, recupera). Scritto resta solo "Ripristina". Un comando non sceglie la riga; il secondo clic di un doppio clic non conta. Esc toglie la scelta anche dalla tabella.
 - Riga eliminata o in attesa: ora, avvenimento e dettaglio barrati e grigi.
-- Tastiera: l'ora è un pulsante senza ornamenti; un solo fermo del Tab per la tabella, frecce su e giù.
+- Tastiera: l'ora è un pulsante senza ornamenti, con nome per esteso (ora, avvenimento, dettaglio, "eliminato"); un solo fermo del Tab per la tabella, frecce su e giù. Un clic sulla riga porta il focus su quel pulsante.
 
 Classi e funzioni: `avv-tabella-filtri`, `ap-tabella` dentro `ap-scorre`, `avv-come` sul `<details>`. Le righe le crea `avvenimenti.rigaTabella`, il limite `avvenimenti.taglia`, la tastiera `avvenimenti.giro` e `avvenimenti.frecce` sul `tbody`; i tasti `avvenimenti.tasto` e `avvenimenti.ripristino`.
 
@@ -293,7 +293,7 @@ Gli altri stati:
 
 - In corso, "Esportazione in corso...": "Preparo il pacchetto. La sessione di partenza resta invariata.", barra, percentuale, "Annulla esportazione".
 - Riuscito, "Esportazione riuscita": "La sessione di partenza è invariata. Importa questo file in Sleep Guardian. Se esporti e importi di nuovo, la registrazione si aggiorna senza doppioni.", Pacchetto, Contenuto (elenco di ciò che c'è dentro, shift compreso), "Chiudi" e "Mostra nella cartella".
-- Errore, "Esportazione non riuscita": il motivo in `ap-errore`, "La sessione è invariata e non è rimasto nessun file incompleto. Le tue scelte sono ancora qui.", "Pacchetto non creato", "Salva in" con "Cambia...", "Chiudi" e "Riprova".
+- Errore, "Esportazione non riuscita": il motivo in `ap-errore`, "La sessione è invariata e non è rimasto nessun file incompleto. Riprova usa le stesse scelte.", "Pacchetto non creato", "Salva in" con "Cambia...", "Chiudi" e "Riprova".
 
 Classi: `ap-finestra`, `ap-scelta`, `ap-destinazione` (un `dl` con un `div` per coppia, poi il pulsante), `ap-avanzamento` (con `ap-barra`), `ap-comandi ap-finestra-azioni`.
 

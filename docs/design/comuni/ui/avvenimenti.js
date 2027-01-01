@@ -244,7 +244,8 @@
     nodo.setAttribute("aria-label", etichetta);
     nodo.title = etichetta;
     nodo.append(icona(quale));
-    nodo.addEventListener("click", fai);
+    // Il secondo clic di un doppio clic cade sul tasto che ha preso il posto del primo: non conta.
+    nodo.addEventListener("click", (evento) => evento.detail > 1 || fai(evento));
     return nodo;
   }
 
@@ -274,9 +275,15 @@
     const inizio = el("td");
     const voce = bottone("voce-riga");
     voce.textContent = ora;
-    voce.addEventListener("click", scegli);
+    voce.setAttribute("aria-label", [ora, nome, dettaglio, sbarrata && "eliminato"].filter(Boolean).join(", "));
+    // Il focus va sul pulsante, così le frecce valgono subito (in Safari un clic non lo dà). `scegli`
+    // può rifare le righe: chi le rifà lo tiene sulla riga nuova.
+    const scelta = () => {
+      voce.focus({ preventScroll: true });
+      scegli();
+    };
+    voce.addEventListener("click", scelta);
     inizio.append(voce);
-    if (sbarrata) inizio.append(el("span", "solo-lettori", "eliminato"));
     const ultima = el("td");
     if (comandi.length) {
       const box = el("span", "avv-comandi");
@@ -285,7 +292,7 @@
     }
     tr.append(inizio, cella(fine), cella(nome), cella(dettaglio), ultima);
     // Un clic ovunque nella riga la sceglie; i pulsanti fanno da sé.
-    tr.addEventListener("click", (evento) => evento.target.closest("button") || scegli());
+    tr.addEventListener("click", (evento) => evento.target.closest("button") || scelta());
     return tr;
   }
 

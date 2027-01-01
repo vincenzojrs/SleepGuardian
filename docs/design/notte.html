@@ -166,7 +166,7 @@ const CONFIG = {
     medie: 'Per includerle accendi "Media mobile" sopra un grafico.',
     escludi: true,
     rilevato: v => ({nome: {battito: 'Anomalia battito', rr: 'Anomalia R-R', hrv: 'Anomalia HRV'}[v.gruppo],
-      dettaglio: {battito: `${58 + v.forza} bpm, mediana 58 bpm`, rr: `${1030 - v.forza} ms, mediana 1.030 ms`, hrv: `${42 + v.forza} ms, mediana 42 ms`}[v.gruppo]}),
+      dettaglio: {battito: `${58 + v.forza} bpm, mediana 58 bpm`, rr: `${1030 - v.forza} ms, mediana 1030 ms`, hrv: `${42 + v.forza} ms, mediana 42 ms`}[v.gruppo]}),
     contati: n => `${n} ${n === 1 ? 'anomalia' : 'anomalie'}`,
     come: ['Le anomalie sono suggerite dall\'app quando un valore si allontana dalla mediana mobile della stessa notte: non sono una diagnosi.',
       ['Battito: almeno 15 bpm dalla mediana dei 5 minuti attorno.', 'R-R filtrati (candidati): almeno il 25% della mediana dei 5 minuti attorno.',
@@ -175,7 +175,7 @@ const CONFIG = {
       'Sopra i grafici, una barretta blu per ogni anomalia. Quelle non eliminate entrano nell\'esportazione come confermate; per correggerne una, eliminala e crea una nota. HRV: battiti NN non verificati. Non per diagnosi.'],
     riquadri: () => [['Durata', '6 h 54'], ['Battito medio', '58', 'bpm'], ['Interruzioni', '1', '11 min']],
     voci: rilevati([[38, 'battito', 'Battito alto', 40, 24], [97, 'rr', 'R-R corto', 3, 380], [126, 'hrv', 'HRV alta', 300, 22], [186, 'battito', 'Battito alto', 55, 19],
-      [214, 'rr', 'R-R lungo', 4, -320, true], [287, 'rr', 'R-R corto', 3, 340], [341, 'hrv', 'HRV bassa', 300, -18], [377, 'battito', 'Battito alto', 30, 21]]),
+      [214, 'rr', 'R-R lungo', 4, -320, true], [287, 'rr', 'R-R corto', 3, 340], [341, 'hrv', 'HRV bassa', 300, -23], [377, 'battito', 'Battito alto', 30, 21]]),
     grafici: [
       {titolo: 'Battito (bpm)', gruppo: 'battito', basso: 40, cima: 90, media: [10, 300, 10, 60], segnale: cuore},
       {titolo: 'R-R (ms)', gruppo: 'rr', basso: 500, cima: 1500, media: [10, 300, 10, 60],
@@ -687,7 +687,7 @@ gesti({
     apriNota();
   },
   punto: () => stato.punto,
-  libera: () => { stato.scelta = null; fissa(null); colonna(); },
+  libera: () => { stato.scelta = null; fissa(null); colonna(); tabella(); },
   intera: () => mostra(ORIGINE, FINE),
   annota: () => nota.isOpen() || apriNota(),
   sposta(verso) {
@@ -740,7 +740,11 @@ function shift() {
   [ORIGINE, FINE].forEach((ms, i) => {
     const [, originale, spostato] = $('shift-orari').tBodies[0].rows[i].cells;
     originale.textContent = ora(ms);
-    spostato.textContent = secondi === null ? '-' : ora(ms + secondi * 1000);
+    const nuovo = ms + (secondi ?? 0) * 1000;
+    spostato.textContent = secondi === null ? '-' : ora(nuovo);
+    // La data si confronta con quella del proprio originale: la notte passa già la mezzanotte.
+    const giorni = Math.floor(nuovo / 86400000) - Math.floor(ms / 86400000);
+    if (giorni) spostato.append(' ', el('span', 'ap-nota', giorni > 0 ? 'giorno dopo' : 'giorno prima'));
   });
 }
 $('shift').addEventListener('input', shift);
@@ -798,7 +802,7 @@ function passaA(fase) {
     fallita: '',
   }[fase];
   $('esporta-testo').hidden = fase === 'fallita';
-  const errore = fase === 'fallita' ? "Nel disco non c'è spazio. La sessione è invariata e non è rimasto nessun file incompleto. Le tue scelte sono ancora qui."
+  const errore = fase === 'fallita' ? "Nel disco non c'è spazio. La sessione è invariata e non è rimasto nessun file incompleto. Riprova usa le stesse scelte."
     : scegliendo && !valido ? 'Shift temporale non valido: correggilo prima di esportare.' : '';
   $('esporta-errore').hidden = !errore;
   $('esporta-errore').firstElementChild.textContent = errore;
