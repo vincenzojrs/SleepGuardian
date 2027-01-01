@@ -1,6 +1,6 @@
 # Componenti
 
-Le classi sono in [`componenti.css`](componenti.css), gli esempi in [`catalogo.html`](catalogo.html).
+Le classi sono in [`componenti.css`](componenti.css), gli esempi in [`catalogo.html`](catalogo.html). Come stanno insieme si vede nella [notte d'esempio](notte.html).
 
 ## Testata
 
@@ -39,6 +39,7 @@ Tre livelli di pulsante, sempre a pillola e alti almeno 36 px al computer, 44 px
 | Di contesto | `ap-btn ap-btn--contesto` | La conferma dentro una scheda o una finestra, una per gruppo |
 | Neutro | `ap-btn` | Tutto il resto, "Annulla" compreso |
 
+- Nelle app da computer (`ap-telaio`, `ap-finestra`) il Principale è alto come gli altri, 36 px.
 - Il testo dice cosa succede: "Collega 4 registrazioni", non "OK".
 - Se è disattivato, il testo dice cosa manca: "Manca l'ora di inizio".
 - Solo icona: `ap-btn--icona` con `aria-label`.
@@ -155,3 +156,162 @@ Un'attesa breve, di cui non si conosce la durata.
 - Se l'attesa ha un totale noto usa Avanzamento.
 
 Classe: `ap-scheletro`.
+
+## Pulsante compatto
+
+La misura piccola del Pulsante, per le righe fitte di tabelle ed elenchi.
+
+- Alto `comando-compatto`: 28 px al computer, 44 px su schermo stretto o al tocco. Testo 12 px.
+- Solo per comandi di riga come "Ripristina" o "Recupera". Mai per un'azione principale.
+- Con la sola icona è tondo, con `aria-label` che dice a quale riga si riferisce.
+
+Classi: `ap-btn ap-btn--compatto`, con `ap-btn--icona` per la sola icona.
+
+## Menu a sinistra
+
+Il menu delle app da computer: nome dell'app, aree, sessione aperta e avvertenza.
+
+- Largo 200 px. Nome, aree e avvertenza partono dalla stessa x. Resta fermo mentre la pagina scorre; se non ci sta in altezza, scorre da solo.
+- L'area attiva ha `aria-current="page"`: fondo `accento-tenue`, testo `accento-forte` in 600.
+- Il riquadro "Sessione aperta" ha "Chiudi sessione" largo quanto il riquadro. Senza sessione dice "Nessuna sessione aperta".
+- In fondo "Non è per diagnosi".
+
+Classi: `ap-telaio` sul contenitore del menu e del contenuto, `ap-fianco`, `ap-aree` sul `nav`, `ap-scheda ap-fianco-sessione`, `ap-piede`.
+
+## Testata della notte
+
+La scheda bassa in cima alla sessione aperta.
+
+- Una riga: "Elenco" con la freccia a sinistra, il titolo (`h1`), i comandi a destra.
+- Sotto, i dati della sessione in coppie nome e valore. Un valore lungo va a capo.
+- Da 1000 px in su i dati si vedono sempre. Sotto stanno in "Dettagli", chiuso. Sotto i 1000 px i comandi passano nella riga di "Dettagli", così il titolo ha la sua.
+- I dati sono scritti una volta sola. L'app apre e chiude il `<details>` quando cambia la larghezza; nell'HTML parte con `open`, così senza script i dati si vedono:
+
+```js
+const largo = matchMedia('(min-width: 1000px)');
+const apri = () => { dettagli.open = largo.matches; };
+largo.addEventListener('change', apri);
+apri();
+```
+
+Classi: `ap-scheda ap-notte`, `ap-notte-riga` (con `ap-titolo` e `ap-comandi`), `ap-dettagli` sul `<details>`, `ap-dati` sul `<dl>`, con un `div` per coppia.
+
+## Riquadri di sintesi
+
+I tre valori della notte, in una riga sopra i grafici.
+
+- Nome sopra, valore grande con il suo dettaglio accanto. Se non ci sta, il dettaglio scende sotto.
+- Sempre tre riquadri, anche senza valori: si scrive "Nessun dato".
+
+Classi: `ap-sintesi` sul `<dl>`, con un `div` per riquadro; il dettaglio in `small`.
+
+## Richiudibile
+
+Una scheda che si apre e si chiude, per ciò che non serve sempre.
+
+- Nel titolo: nome a sinistra, riassunto e freccia a destra. La freccia si gira quando è aperta.
+- Il riassunto dice lo stato senza aprire: "25 in elenco, 3 eliminati".
+- Parte chiusa.
+
+Classi: `ap-scheda ap-richiudibile` sul `<details>`, `ap-sezione`, `ap-riassunto`, `ap-freccia` sull'icona; il contenuto sta in un `div`.
+
+## Shift temporale
+
+I quattro campi per spostare gli orari: Verso, Ore, Minuti, Secondi.
+
+- Quattro colonne; sotto, la riga dei comandi.
+- Se non si può salvare, `ap-errore` sopra i comandi, a tutta larghezza. Ciò che è scritto resta.
+- Per spegnere tutto usa `disabled` sul `fieldset`.
+- Sta di solito in un Richiudibile, con il valore scelto nel riassunto.
+
+Classi: `ap-shift` sul `fieldset`, con `ap-campo` e `ap-comandi`.
+
+## Media mobile
+
+I comandi della media, accanto al nome del grafico.
+
+- Cursore "Ampiezza" con il suo valore e, dopo, la casella "Media mobile", a destra: accendendola la casella non si sposta.
+- La legenda sta sotto il nome: originale sottile in `accento-medio`, media più spessa in `accento`. Nome e legenda sono alti quanto i comandi, così accendendo la media il grafico non scende.
+- I comandi stanno sempre sulla riga del nome. Se il cursore non ci sta va sotto la casella, che resta in alto a destra.
+- A media spenta ampiezza e legenda spariscono e non occupano posto. Lo fa il CSS, guardando la casella.
+
+Classi: `ap-media` con `ap-media-nome` (`ap-sezione` e `ap-media-legenda`, con `ap-tratto` e `ap-tratto--media`) e `ap-media-comandi` (prima `ap-media-ampiezza`, poi `ap-casella`).
+
+## Esporta
+
+La finestra per esportare una sessione: scelta, in corso, riuscito, errore.
+
+- Un `<dialog>` aperto con `showModal()`, largo 560 px. Esc lo chiude.
+- Ogni scelta ha un titolo e una spiegazione. Ciò che è sempre incluso è spuntato e spento.
+- La destinazione si vede prima di esportare, con "Cambia...".
+- Se la finestra è bassa i pulsanti restano a portata.
+- In corso: nome della fase, barra e percentuale. L'errore segue le regole di "Errore" e lascia le scelte com'erano.
+
+Classi: `ap-finestra`, `ap-scelta`, `ap-destinazione`, `ap-avanzamento` (con `ap-barra`), `ap-comandi ap-finestra-azioni`.
+
+## Pagina della sessione
+
+La disposizione della sessione aperta nelle app da computer.
+
+- In colonna: testata, sintesi, Shift temporale, grafici, tabella, navigatore.
+- Da 1000 px la colonna degli avvenimenti, 320 px, sta a destra dei grafici; non decide l'altezza della riga.
+- Sotto i 1000 px la colonna sparisce e gli spazi si stringono.
+- In fondo resta lo spazio per il navigatore.
+
+Classi: `ap-principale`, `ap-grafici` con `ap-fogli` e `ap-colonna`; `chart ap-tela` attorno al canvas di un grafico; `ap-scorre` attorno a una tabella larga.
+
+## Navigatore
+
+La barra in basso con la notte in piccolo e il riquadro del tratto mostrato. Sta in [`comuni/`](comuni/ui), in `navigatore.js` e `navigatore.css`.
+
+- Il riquadro si sposta e si allarga dai bordi; "+" e "-" ingrandiscono attorno al punto fissato.
+- Sotto, le ore in 12 px. "Annota" apre la Finestra della nota; le frecce vanno all'Avvenimento precedente e successivo; "Notte intera" torna indietro.
+- Sta 48 px sopra il fondo della finestra.
+- Quando è nascosto tiene il suo posto, così la pagina non salta.
+
+Classi: `navigatore-posto` sul contenitore, le altre le crea il componente.
+
+## Finestra della nota
+
+La finestrella accanto al punto scelto sul grafico, per scrivere una Nota. Sta in [`comuni/`](comuni/ui), in `annota.js` e `annota.css`.
+
+- Si mette dove non copre il punto o il tratto scelto.
+- Nessun tipo suggerito in partenza. Le scelte rapide hanno un'etichetta: "Tipo" o "Testo rapido".
+- Titolo in 600, pulsanti compatti. L'etichetta delle scelte si passa con `etichettaScelte`.
+- Se un'ora compare due volte chiede quale. Se il salvataggio non riesce il pulsante diventa "Riprova" e il testo resta.
+- Una nota scritta e non salvata non si perde senza una Conferma.
+
+Classi: le crea il componente.
+
+## Colonna degli avvenimenti
+
+A destra dei grafici, il "Riepilogo avvenimenti" della notte. Sta in [`comuni/`](comuni/ui), in `avvenimenti.js` e `avvenimenti.css`.
+
+- Conta le righe attive e gli eliminati a parte: "25 in elenco, 3 eliminati".
+- Ogni riga mostra il testo della nota, o il tipo se il testo manca, a sinistra su una riga con i puntini. Il testo intero è nel `title` e nella finestra della nota.
+- Con Tab si entra in una sola riga; su e giù scorrono le altre.
+- Il tratto "Assente" ha due bordi di 1 px in `bordo-campo`, nel grafico e nel segno della legenda.
+- Un'eliminazione segue le regole di "Eliminare" in `README.md`.
+- Sotto i 1000 px lascia il posto alla tabella, con gli stessi filtri.
+
+Classi: le crea il componente.
+
+## Etichette
+
+I nomi e i numeri sopra un grafico. Stanno in [`comuni/`](comuni/ui), in `etichette.js` e `etichette.css`.
+
+- In alto i trattini, sotto le scritte, poi il segnale.
+- Le scritte che si toccherebbero diventano un gruppo con il numero; l'elenco compare sul numero.
+- Mai testo sotto 12 px.
+
+Classi: `chip-elenco` per l'elenco di un gruppo.
+
+## Gesti
+
+Mouse e tastiera dei grafici, uguali in tutte le app, in [`gesti.js`](comuni/ui/gesti.js).
+
+- Clic, trascina, doppio clic, Maiusc e trascina; Esc, A, Invio, frecce, Inizio e Fine.
+- Invio, sul grafico, fissa il punto al centro.
+- L'app passa al modulo le sue operazioni (`gesti({grafici, ...})`) e chiama `annulla()` quando cambia sessione.
+- Cosa fa ogni gesto è nella tabella "Gesti sui grafici di una notte" di `README.md`.
+- Ciò che si fa con il mouse si fa anche da tastiera o con i comandi del Navigatore.

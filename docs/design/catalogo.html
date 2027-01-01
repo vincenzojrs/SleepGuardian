@@ -6,7 +6,24 @@
 <title>Grigi e azzurro: catalogo</title>
 <link rel="stylesheet" href="../../app/tokens.css">
 <link rel="stylesheet" href="componenti.css">
-<style>body { margin: 0 } .catalogo-voce { display: flex; flex-direction: column; gap: 12px } .catalogo-voce > * { min-width: 0 }</style>
+<link rel="stylesheet" href="comuni/ui/avvenimenti.css">
+<link rel="stylesheet" href="comuni/ui/navigatore.css">
+<link rel="stylesheet" href="comuni/ui/annota.css">
+<style>body { margin: 0 } .catalogo-voce { display: flex; flex-direction: column; gap: 12px } .catalogo-voce > * { min-width: 0 } .catalogo-voce > h2 { font-weight: 600 }
+.catalogo-stati { display: flex; flex-direction: column; gap: 8px }
+.catalogo-stati > * { min-width: 0; margin-top: 0; margin-bottom: 0 }
+.catalogo-stati h3 { margin: 0 }
+.catalogo-stati > dialog:not(:modal) { position: static; margin: 0 }
+.catalogo-stati > p.ap-nota:not(:first-child) { margin-top: 10px }
+.catalogo-telaio { height: 420px; overflow: auto; border: 1px solid var(--filetto) }
+.catalogo-telaio .ap-telaio { min-height: 100% }
+.catalogo-telaio .ap-fianco { height: 418px }
+.catalogo-contenuto { padding: 16px }
+.catalogo-alto { height: 520px }
+/* Fuori da una pagina vera i pezzi dei grafici stanno fermi e si vedono anche stretti. */
+.catalogo-stati .annota { position: static; max-height: none }
+.catalogo-stati .avv-menu.avv-menu { display: flex; flex-direction: column; gap: 11px; position: static; max-height: none; width: 320px; max-width: 100% }
+.catalogo-stati .avv-menu .avv-righe { flex: none }</style>
 </head>
 <body class="ap">
 <main class="ap-pagina">
@@ -69,14 +86,184 @@
 <h2 class="ap-nota">Caricamento</h2>
 <div><div class="ap-scheda" style="display:flex;flex-direction:column;gap:18px" aria-hidden="true"><div class="ap-scheletro" style="height:14px"></div><div class="ap-scheletro" style="height:44px;width:320px;border-radius:9999px"></div><div class="ap-scheletro" style="height:66px"></div></div></div>
 </section>
+<section class="catalogo-voce" aria-label="Pulsante compatto">
+<h2 class="ap-nota">Pulsante compatto</h2>
+<div class="catalogo-stati">
+<p class="ap-nota">Nelle righe di una tabella</p>
+<div class="ap-scheda"><table class="ap-tabella"><thead><tr><th scope="col">Ora</th><th scope="col">Avvenimento</th><th scope="col">Comandi</th></tr></thead><tbody>
+<tr><td>02:14</td><td>Risveglio</td><td><div class="ap-comandi"><button class="ap-btn ap-btn--compatto ap-btn--icona" aria-label="Modifica la nota delle 02:14" title="Modifica"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 14v-2.5L11.5 4 14 6.5 6.5 14Z"></path></svg></button><button class="ap-btn ap-btn--compatto ap-btn--icona" aria-label="Elimina la nota delle 02:14" title="Elimina"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 5l8 8M13 5l-8 8"></path></svg></button></div></td></tr>
+<tr><td><s>03:40</s></td><td><s>Movimento</s></td><td><div class="ap-comandi"><button class="ap-btn ap-btn--compatto">Ripristina</button></div></td></tr>
+<tr><td>05:10</td><td>Assente</td><td><div class="ap-comandi"><button class="ap-btn ap-btn--compatto">Recupera</button><button class="ap-btn ap-btn--compatto" disabled>Recupera</button></div></td></tr>
+</tbody></table></div>
+</div>
+</section>
+<section class="catalogo-voce" aria-label="Menu a sinistra">
+<h2 class="ap-nota">Menu a sinistra</h2>
+<div class="catalogo-stati">
+<p class="ap-nota">Scorri il riquadro: il menu resta fermo</p>
+<div class="catalogo-telaio" tabindex="0" role="group" aria-label="Menu a sinistra, esempio"><div class="ap-telaio"><aside class="ap-fianco"><p class="ap-nome">Nome app</p><nav class="ap-aree" aria-label="Aree"><button type="button">Registrazione (in corso)</button><button type="button" aria-current="page">Consultazione</button></nav><section class="ap-scheda ap-fianco-sessione"><h2>Sessione aperta</h2><p>Notte tra il 15 e il 16 gennaio 2026</p><p class="ap-nota">Dalle 22:46, 6 h 54</p><button class="ap-btn">Chiudi sessione</button></section><div class="ap-piede"><p class="ap-nota">Non è per diagnosi.</p></div></aside><div class="catalogo-contenuto"><p>Il contenuto della pagina scorre.</p><div class="catalogo-alto"></div><p class="ap-nota">Fine del contenuto.</p></div></div></div>
+<p class="ap-nota">Senza una sessione aperta</p>
+<div class="catalogo-telaio" tabindex="0" role="group" aria-label="Menu a sinistra, nessuna sessione"><div class="ap-telaio"><aside class="ap-fianco"><p class="ap-nome">Nome app</p><nav class="ap-aree" aria-label="Aree"><button type="button">Registrazione</button><button type="button" aria-current="page">Consultazione</button></nav><section class="ap-scheda ap-fianco-sessione"><h2>Sessione aperta</h2><p class="ap-nota">Nessuna sessione aperta</p></section><div class="ap-piede"><p class="ap-nota">Non è per diagnosi.</p></div></aside><div class="catalogo-contenuto"><p class="ap-nota">Nessuna sessione aperta</p></div></div></div>
+</div>
+</section>
+<section class="catalogo-voce" aria-label="Testata della notte">
+<h2 class="ap-nota">Testata della notte</h2>
+<div class="catalogo-stati">
+<p class="ap-nota">Con Dettagli: sotto i 1000 px è chiuso, sopra i dati si vedono sempre</p>
+<header class="ap-scheda ap-notte"><div class="ap-notte-riga"><button class="ap-btn"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4 6 9l5 5"></path></svg>Elenco</button><h3 class="ap-titolo">Notte tra il 15 e il 16 gennaio 2026</h3><div class="ap-comandi"><button class="ap-btn">Mostra nella cartella</button><button class="ap-btn ap-btn--principale">Esporta</button></div></div>
+<details class="ap-dettagli" id="dettagli" open><summary>Dettagli</summary><dl class="ap-dati"><div><dt>Ora di inizio</dt><dd>22:46</dd></div><div><dt>Fuso orario</dt><dd>Europe/Rome</dd></div><div><dt>Fascia</dt><dd>Fascia di prova</dd></div><div><dt>Cartella</dt><dd>/esempio/registrazioni/notte-inventata-con-un-nome-molto-lungo-per-vedere-come-va-a-capo-2026-01-15</dd></div></dl></details></header>
+<p class="ap-nota">Dettagli aperto, con titolo lungo</p>
+<header class="ap-scheda ap-notte"><div class="ap-notte-riga"><button class="ap-btn"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4 6 9l5 5"></path></svg>Elenco</button><h3 class="ap-titolo">Notte tra il 31 dicembre 2025 e il 1 gennaio 2026, seconda registrazione</h3><div class="ap-comandi"><button class="ap-btn">Mostra nella cartella</button><button class="ap-btn ap-btn--principale">Esporta</button></div></div>
+<details class="ap-dettagli" open><summary>Dettagli</summary><dl class="ap-dati"><div><dt>Ora di inizio</dt><dd>22:46</dd></div><div><dt>Fuso orario</dt><dd>Europe/Rome</dd></div><div><dt>Fascia</dt><dd>Fascia di prova</dd></div><div><dt>Cartella</dt><dd>/esempio/registrazioni/notte-inventata-con-un-nome-molto-lungo-per-vedere-come-va-a-capo-2026-01-15</dd></div></dl></details></header>
+</div>
+</section>
+<section class="catalogo-voce" aria-label="Riquadri di sintesi">
+<h2 class="ap-nota">Riquadri di sintesi</h2>
+<div class="catalogo-stati">
+<p class="ap-nota">Con i valori</p>
+<dl class="ap-sintesi"><div><dt>Durata</dt><dd>6 h 54</dd></div><div><dt>Avvenimenti</dt><dd>25 <small>18 rilevati, 7 tuoi</small></dd></div><div><dt>Segnale non usabile</dt><dd>12 min <small>in 3 tratti, più del solito</small></dd></div></dl>
+<p class="ap-nota">Vuoto</p>
+<dl class="ap-sintesi"><div><dt>Durata</dt><dd><small>Nessun dato</small></dd></div><div><dt>Avvenimenti</dt><dd>0</dd></div><div><dt>Segnale non usabile</dt><dd><small>Nessun dato</small></dd></div></dl>
+</div>
+</section>
+<section class="catalogo-voce" aria-label="Richiudibile">
+<h2 class="ap-nota">Richiudibile</h2>
+<div class="catalogo-stati">
+<p class="ap-nota">Chiuso</p>
+<details class="ap-scheda ap-richiudibile"><summary><h3 class="ap-sezione">Avvenimenti della notte</h3><span class="ap-riassunto">25 in elenco, 3 eliminati</span><svg class="ap-freccia" aria-hidden="true" width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 7 9 11.5 13.5 7"></path></svg></summary><div><p>Qui sta la tabella degli avvenimenti.</p></div></details>
+<p class="ap-nota">Aperto e vuoto</p>
+<details class="ap-scheda ap-richiudibile" open><summary><h3 class="ap-sezione">Avvenimenti della notte</h3><span class="ap-riassunto">0 in elenco</span><svg class="ap-freccia" aria-hidden="true" width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 7 9 11.5 13.5 7"></path></svg></summary><div><p class="ap-nota">Non ci sono avvenimenti.</p></div></details>
+<p class="ap-nota">Riassunto lungo</p>
+<details class="ap-scheda ap-richiudibile"><summary><h3 class="ap-sezione">Shift temporale</h3><span class="ap-riassunto">+ 1 h 02 min 30 s, gli orari esportati si spostano in avanti e restano ricordati per questa sessione</span><svg class="ap-freccia" aria-hidden="true" width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 7 9 11.5 13.5 7"></path></svg></summary><div><p>Contenuto.</p></div></details>
+</div>
+</section>
+<section class="catalogo-voce" aria-label="Shift temporale">
+<h2 class="ap-nota">Shift temporale</h2>
+<div class="catalogo-stati">
+<p class="ap-nota">Con un valore</p>
+<div class="ap-scheda"><fieldset class="ap-shift" aria-label="Shift temporale"><label class="ap-campo">Verso<select><option>+</option><option>-</option></select></label><label class="ap-campo">Ore<input type="number" min="0" max="24" value="1" placeholder="0"></label><label class="ap-campo">Minuti<input type="number" min="0" max="59" value="2" placeholder="0"></label><label class="ap-campo">Secondi<input type="number" min="0" max="59" value="30" placeholder="0"></label><div class="ap-comandi"><button type="button" class="ap-btn">Azzera</button><button type="button" class="ap-btn ap-btn--contesto">Salva</button></div></fieldset></div>
+<p class="ap-nota">Vuoto</p>
+<div class="ap-scheda"><fieldset class="ap-shift" aria-label="Shift temporale"><label class="ap-campo">Verso<select><option>+</option><option>-</option></select></label><label class="ap-campo">Ore<input type="number" min="0" max="24" value="" placeholder="0"></label><label class="ap-campo">Minuti<input type="number" min="0" max="59" value="" placeholder="0"></label><label class="ap-campo">Secondi<input type="number" min="0" max="59" value="" placeholder="0"></label><div class="ap-comandi"><button type="button" class="ap-btn">Azzera</button><button type="button" class="ap-btn ap-btn--contesto">Salva</button></div></fieldset></div>
+<p class="ap-nota">Spento</p>
+<div class="ap-scheda"><fieldset class="ap-shift" aria-label="Shift temporale" disabled><label class="ap-campo">Verso<select><option>+</option><option>-</option></select></label><label class="ap-campo">Ore<input type="number" min="0" max="24" value="1" placeholder="0"></label><label class="ap-campo">Minuti<input type="number" min="0" max="59" value="2" placeholder="0"></label><label class="ap-campo">Secondi<input type="number" min="0" max="59" value="30" placeholder="0"></label><div class="ap-comandi"><button type="button" class="ap-btn">Azzera</button><button type="button" class="ap-btn ap-btn--contesto">Salva</button></div></fieldset></div>
+<p class="ap-nota">Errore</p>
+<div class="ap-scheda"><fieldset class="ap-shift" aria-label="Shift temporale"><label class="ap-campo">Verso<select><option>-</option><option>+</option></select></label><label class="ap-campo">Ore<input type="number" min="0" max="24" value="30" placeholder="0"></label><label class="ap-campo">Minuti<input type="number" min="0" max="59" value="0" placeholder="0"></label><label class="ap-campo">Secondi<input type="number" min="0" max="59" value="0" placeholder="0"></label><div class="ap-errore" role="alert" style="grid-column:1/-1"><span><strong style="font-weight:600">Shift temporale non salvato: al massimo 24 ore.</strong> Quello di prima resta. Correggi le ore.</span></div><div class="ap-comandi"><button type="button" class="ap-btn">Azzera</button><button type="button" class="ap-btn ap-btn--contesto">Salva</button></div></fieldset></div>
+</div>
+</section>
+<section class="catalogo-voce" aria-label="Media mobile">
+<h2 class="ap-nota">Media mobile</h2>
+<div class="catalogo-stati">
+<p class="ap-nota">Accesa</p>
+<div class="ap-scheda" role="group" aria-label="Media mobile, esempio"><div class="ap-media"><div class="ap-media-nome"><h3 class="ap-sezione">Battito (bpm)</h3><p class="ap-nota ap-media-legenda"><span><span class="ap-tratto" aria-hidden="true"></span>Originale</span><span><span class="ap-tratto ap-tratto--media" aria-hidden="true"></span>Media mobile</span></p></div><div class="ap-media-comandi" role="group" aria-label="Media mobile"><label class="ap-media-ampiezza"><span>Ampiezza</span><input type="range" min="1" max="60" value="10"><output>10 s</output></label><label class="ap-casella"><input type="checkbox" checked>Media mobile</label></div></div></div>
+<p class="ap-nota">Spenta</p>
+<div class="ap-scheda" role="group" aria-label="Media mobile spenta"><div class="ap-media"><div class="ap-media-nome"><h3 class="ap-sezione">Battito (bpm)</h3><p class="ap-nota ap-media-legenda"><span><span class="ap-tratto" aria-hidden="true"></span>Originale</span><span><span class="ap-tratto ap-tratto--media" aria-hidden="true"></span>Media mobile</span></p></div><div class="ap-media-comandi" role="group" aria-label="Media mobile"><label class="ap-media-ampiezza"><span>Ampiezza</span><input type="range" min="1" max="60" value="10"><output>10 s</output></label><label class="ap-casella"><input type="checkbox">Media mobile</label></div></div></div>
+<p class="ap-nota">Titolo lungo</p>
+<div class="ap-scheda" role="group" aria-label="Media mobile, titolo lungo"><div class="ap-media"><div class="ap-media-nome"><h3 class="ap-sezione">Segnale del sensore con un nome molto lungo, scelto dalla persona (mV, 100 Hz)</h3><p class="ap-nota ap-media-legenda"><span><span class="ap-tratto" aria-hidden="true"></span>Originale</span><span><span class="ap-tratto ap-tratto--media" aria-hidden="true"></span>Media mobile</span></p></div><div class="ap-media-comandi" role="group" aria-label="Media mobile"><label class="ap-media-ampiezza"><span>Ampiezza</span><input type="range" min="1" max="60" value="10"><output>10 s</output></label><label class="ap-casella"><input type="checkbox" checked>Media mobile</label></div></div></div>
+</div>
+</section>
+<section class="catalogo-voce" aria-label="Esporta">
+<h2 class="ap-nota">Esporta</h2>
+<div class="catalogo-stati">
+<p class="ap-nota">La scelta</p>
+<dialog open class="ap-finestra" aria-label="Esporta"><h3 class="ap-sezione">Esporta</h3><p>Scegli che cosa aggiungere ai dati originali. La sessione resta com'è.</p><div><label class="ap-scelta"><input type="checkbox" checked disabled><span><strong>Segnale originale</strong><span class="ap-nota">Sempre incluso, compresi i tratti con difetti.</span></span></label><label class="ap-scelta"><input type="checkbox" checked><span><strong>Note e avvenimenti</strong><span class="ap-nota">25 in elenco. Quelli eliminati restano fuori.</span></span></label><label class="ap-scelta"><input type="checkbox"><span><strong>Medie mobili</strong><span class="ap-nota">La media con l'ampiezza scelta, accanto all'originale.</span></span></label></div><div class="ap-destinazione"><dl><dt>Salva in</dt><dd>/esempio/esportazioni/una-cartella-con-un-nome-molto-lungo-che-va-a-capo</dd></dl><button type="button" class="ap-btn">Cambia...</button></div><div class="ap-comandi ap-finestra-azioni"><button type="button" class="ap-btn">Annulla</button><button type="button" class="ap-btn ap-btn--principale">Esporta</button></div></dialog>
+<p class="ap-nota">In corso</p>
+<dialog open class="ap-finestra" aria-label="Esporta"><h3 class="ap-sezione">Esporta</h3><p role="status">Preparo il pacchetto. La sessione resta com'è.</p><div class="ap-avanzamento"><div class="ap-barra" role="progressbar" aria-label="Avanzamento dell'esportazione" aria-valuemin="0" aria-valuemax="100" aria-valuenow="40"><div style="width:40%"></div></div><output>40%</output></div><div class="ap-comandi ap-finestra-azioni"><button type="button" class="ap-btn">Annulla esportazione</button></div></dialog>
+<p class="ap-nota">Riuscito</p>
+<dialog open class="ap-finestra" aria-label="Esportazione completata"><h3 class="ap-sezione">Esportazione completata</h3><dl><dt>Pacchetto</dt><dd>notte-inventata-2026-01-15.zip</dd></dl><div class="ap-comandi ap-finestra-azioni"><button type="button" class="ap-btn">Chiudi</button><button type="button" class="ap-btn ap-btn--principale">Mostra nella cartella</button></div></dialog>
+<p class="ap-nota">Errore</p>
+<dialog open class="ap-finestra" aria-label="Esporta"><h3 class="ap-sezione">Esporta</h3><div class="ap-errore" role="alert"><span><strong style="font-weight:600">Esportazione non riuscita: nel disco non c'è spazio.</strong> La sessione è invariata e le tue scelte sono ancora qui. Libera spazio e riprova.</span></div><div class="ap-comandi ap-finestra-azioni"><button type="button" class="ap-btn">Chiudi</button><button type="button" class="ap-btn ap-btn--principale">Riprova</button></div></dialog>
+<p class="ap-nota">Come finestra vera, con Esc per chiudere</p>
+<div><button type="button" class="ap-btn" id="finestra-apri">Apri la finestra</button></div><dialog class="ap-finestra" id="finestra-prova" aria-labelledby="finestra-t"><h3 class="ap-sezione" id="finestra-t">Esporta</h3><form method="dialog" style="display:contents"><p>Scegli che cosa aggiungere ai dati originali. La sessione resta com'è.</p><div><label class="ap-scelta"><input type="checkbox" checked disabled><span><strong>Segnale originale</strong><span class="ap-nota">Sempre incluso, compresi i tratti con difetti.</span></span></label><label class="ap-scelta"><input type="checkbox" checked><span><strong>Note e avvenimenti</strong><span class="ap-nota">25 in elenco. Quelli eliminati restano fuori.</span></span></label><label class="ap-scelta"><input type="checkbox"><span><strong>Medie mobili</strong><span class="ap-nota">La media con l'ampiezza scelta, accanto all'originale.</span></span></label></div><div class="ap-destinazione"><dl><dt>Salva in</dt><dd>/esempio/esportazioni/una-cartella-con-un-nome-molto-lungo-che-va-a-capo</dd></dl><button class="ap-btn">Cambia...</button></div><div class="ap-comandi ap-finestra-azioni"><button class="ap-btn">Annulla</button><button class="ap-btn ap-btn--principale">Esporta</button></div></form></dialog>
+</div>
+</section>
+<section class="catalogo-voce" aria-label="Notte d'esempio">
+<h2 class="ap-nota">Notte d'esempio</h2>
+<div class="catalogo-stati">
+<p class="ap-nota">I componenti insieme, in una pagina intera con dati inventati. La stessa pagina, con due configurazioni.</p>
+<div class="ap-comandi"><a class="ap-btn" href="notte.html?app=polarpap">Apri la notte di PolarPAP</a><a class="ap-btn" href="notte.html?app=emgpap">Apri la notte di EMGPAP</a></div>
+</div>
+</section>
+<section class="catalogo-voce" aria-label="Finestra della nota">
+<h2 class="ap-nota">Finestra della nota</h2>
+<div class="catalogo-stati">
+<p class="ap-nota">Nuova</p>
+<div id="nota-nuova"></div>
+<p class="ap-nota">Non salvata</p>
+<div id="nota-errore"></div>
+<p class="ap-nota">Un'ora che compare due volte</p>
+<div id="nota-volta"></div>
+</div>
+</section>
+<section class="catalogo-voce" aria-label="Colonna degli avvenimenti">
+<h2 class="ap-nota">Colonna degli avvenimenti</h2>
+<div class="catalogo-stati">
+<p class="ap-nota">Una riga, una in attesa di essere eliminata, una eliminata</p>
+<div class="avv-menu"><ul class="avv-righe" id="righe-stati" aria-label="Avvenimenti di esempio"></ul></div>
+<p class="ap-nota">Vuota</p>
+<section id="colonna-vuota-esempio" aria-labelledby="colonna-titolo"></section>
+</div>
+</section>
+<section class="catalogo-voce" aria-label="Navigatore">
+<h2 class="ap-nota">Navigatore</h2>
+<div class="catalogo-stati">
+<p class="ap-nota">Spento: la notte è tutta in vista e non c'è un punto fissato</p>
+<div id="navigatore-spento"></div>
+</div>
+</section>
+<section class="catalogo-voce" aria-label="Grafico senza dati">
+<h2 class="ap-nota">Grafico senza dati</h2>
+<div class="catalogo-stati">
+<div class="ap-scheda"><h3 class="ap-sezione">Battito (bpm)</h3><p class="ap-nota" style="margin:0;padding:64px 0;text-align:center">Nessun dato</p></div>
+</div>
+</section>
 </main>
+<script src="comuni/ui/etichette.js"></script>
+<script src="comuni/ui/avvenimenti.js"></script>
+<script src="comuni/ui/navigatore.js"></script>
+<script src="comuni/ui/annota.js"></script>
 <script>
+// I pezzi dei grafici, ciascuno fermo in uno stato. Nessun comando salva niente.
+const fermo = () => {};
+const finestrella = (id, draft) => {
+  const nota = window.annota(document.getElementById(id), {etichettaScelte: 'Tipo', choices: ['Risveglio', 'Movimento'].map(label => ({label, tipo: label})), submit: fermo, cancel: fermo});
+  nota.open(draft);
+  return nota;
+};
+finestrella('nota-nuova', {title: 'Nuova nota', inizio: '02:14:00'});
+finestrella('nota-errore', {title: 'Modifica la nota', inizio: '05:10:00', nota: 'Rumore del ventilatore.', tipo: 'Risveglio'}).error('Il disco non risponde. Il testo resta qui: riprova.', true);
+finestrella('nota-volta', {title: 'Nuova nota', inizio: '02:30:00'}).twice(true);
+
+const righe = document.getElementById('righe-stati');
+const tondo = (icona, verbo) => window.avvenimenti.tasto(icona, verbo.toLowerCase(), `${verbo} la nota`, fermo);
+righe.append(...[
+  {chiave: 'a', ora: '02:14:00', testo: 'Mi sono svegliato e ho bevuto un bicchiere d\'acqua prima di riaddormentarmi', comandi: [tondo('modifica', 'Modifica'), tondo('elimina', 'Elimina')]},
+  {chiave: 'b', ora: '03:40:00', testo: 'Bagno', sbarrata: true, comandi: [window.avvenimenti.ripristino(0, 'Ripristina la nota delle 03:40', fermo)]},
+  {chiave: 'c', ora: '05:10:00', tipo: 'Battito alto', sbarrata: true, comandi: [tondo('recupera', 'Recupera')]},
+].map(riga => window.avvenimenti.riga({scegli: fermo, ...riga})));
+
+const colonna = window.avvenimenti.menu(document.getElementById('colonna-vuota-esempio'), {filtri: [['tutte', 'Tutte'], ['lunghe', 'Lunghe'], ['brevi', 'Brevi'], ['punte', 'Punte']], classeErrore: 'ap-errore', scegli: fermo});
+window.avvenimenti.legenda(document.getElementById('avv-legenda'), {rilevati: 0, tuoi: 0, sospetto: 0, assente: 0});
+colonna.filtro('tutte');
+colonna.conta(0);
+Object.assign(document.getElementById('colonna-vuota'), {hidden: false, textContent: 'Nessun avvenimento in questo tratto.'});
+
+const notte = {origin: 0, end: 25200000};
+const ora = ms => new Date(ms + 79200000).toISOString().slice(11, 19);
+window.navigatore(document.getElementById('navigatore-spento'), {view: fermo, point: fermo, annotate: fermo})
+  .update({night: notte, curve: null, ticks: [0, 7200000, 14400000, 21600000].map(ms => ({ms, testo: ora(ms)})), view: {start: 0, stop: notte.end}, point: null, marks: [], zones: [], clock: ora, annotate: false});
+
 document.getElementById('tema').addEventListener('click', event => {
   if (event.target.tagName !== 'BUTTON') return;
   for (const button of event.currentTarget.children) button.setAttribute('aria-pressed', button === event.target);
   if (event.target.value) document.documentElement.dataset.theme = event.target.value;
   else delete document.documentElement.dataset.theme;
 });
+// Come fa un'app con Dettagli: aperto da 1000 px, chiuso sotto.
+const largo = matchMedia('(min-width: 1000px)');
+const dettagli = () => { document.getElementById('dettagli').open = largo.matches; };
+largo.addEventListener('change', dettagli);
+dettagli();
+document.getElementById('finestra-apri').addEventListener('click', () => document.getElementById('finestra-prova').showModal());
 </script>
 </body>
 </html>

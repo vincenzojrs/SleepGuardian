@@ -8,7 +8,15 @@
 .avv-segno--tuoi { height: 0; width: 0; border-left: 4px solid transparent; border-right: 4px solid transparent; border-top: 7px solid var(--accento); }
 .avv-segno--sospetto { background: repeating-linear-gradient(135deg, var(--bordo-campo) 0 1px, var(--superficie) 1px 3px); }
 .avv-segno--assente { background: var(--dato-passato); box-shadow: inset 1px 0 var(--bordo-campo), inset -1px 0 var(--bordo-campo); }
+/* In riga sta su una linea sola: nome e conteggio affiancati. */
+@media (max-width: 999px) {
+  .avv-legenda--riga .avv-voce { padding: var(--spazio-1) 0; }
+  .avv-legenda--riga .avv-conta { flex-basis: auto; margin-left: var(--spazio-2); font-size: 16px; line-height: 20px; }
+}
 @media (min-width: 1000px) { .avv-legenda--riga { display: none; } }
+/* Testo solo per i lettori di schermo, e ciò che è nascosto lo resta. */
+.solo-lettori { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.avv-menu [hidden] { display: none !important; }
 
 /* Il menu di destra, da 1000 px in su: sotto c'è la tabella. Resta in cima mentre si scorre; l'altezza la decide l'app, ma non finisce mai sotto il navigatore (--navigatore-ingombro, da navigatore.css). */
 .avv-menu.avv-menu { display: none; }

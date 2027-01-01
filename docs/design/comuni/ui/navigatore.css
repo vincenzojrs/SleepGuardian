@@ -1,6 +1,8 @@
 /* Il navigatore dei grafici (navigatore.js). Blocco autonomo, con i soli token di tokens.css. Comune a Sleep Guardian, PolarPAP ed EMGPAP. L'originale è in Sleep Guardian, docs/design/comuni: le copie non si modificano. */
 /* Lo spazio che il navigatore occupa in basso: lo legge anche avvenimenti.css. */
 :root { --navigatore-ingombro: 147px; }
+/* Ciò che prende il focus non finisce sotto il navigatore. */
+html { scroll-padding-bottom: var(--navigatore-ingombro); }
 /* Il contenitore adesivo del navigatore. Lascia passare i clic ai lati. */
 .navigatore-posto { position: sticky; bottom: var(--spazio-9); z-index: 4; display: flex; flex-wrap: wrap; justify-content: center; gap: var(--spazio-2); pointer-events: none; }
 .navigatore-posto > * { pointer-events: auto; }
