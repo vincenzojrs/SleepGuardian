@@ -1,14 +1,14 @@
 # Grigi e azzurro
 
-Un'identità visiva calma e chiara per app personali che mostrano dati. È comune a SleepGuardian e PolarPAP e si può usare uguale in altre app.
+Un'identità visiva calma e chiara per app personali che mostrano dati. È comune a Sleep Guardian, PolarPAP ed EMGPAP. L'originale sta in questa repository; le altre app ne tengono copie identiche e aggiungono solo i loro aggiustamenti.
 
 **Stato: scelto dal proprietario il 27 dicembre 2026** ([ADR 0013](../architecture/decisions/0013-grigi-e-azzurro.md)), al posto di "Azzurro polvere". Le pagine attuali dell'app usano già colori, carattere e comandi; la disposizione delle schermate è ancora da fare (SG-43). Le parti non ancora decise sono in "Da decidere": non inventarle, chiedi.
 
 ## Come usarlo (per Claude)
 
 1. Leggi questa pagina, poi [`tokens.css`](../../app/tokens.css): accanto a ogni variabile c'è quando si usa. Per ogni elemento che disegni leggi la sua voce in [`componenti.md`](componenti.md). Per vederli tutti apri [`catalogo.html`](catalogo.html) nel browser.
-2. Usa le classi di [`componenti.css`](componenti.css) e le variabili con il nome del token, per esempio `var(--accento)`. Mai un colore o un raggio scritto a mano.
-3. Se l'app è SleepGuardian leggi anche [`sleepguardian.md`](sleepguardian.md), con le schermate di riferimento. Per un'altra app applica "Usarlo in un'altra app".
+2. Usa le classi di [`componenti.css`](componenti.css) e le variabili con il nome del token, per esempio `var(--accento)`. Mai un colore o un raggio scritto a mano. Per i grafici di una notte usa i componenti di [`comuni/`](comuni/ui), descritti in [`componenti.md`](componenti.md).
+3. Leggi la pagina dell'app: [`sleepguardian.md`](sleepguardian.md), [`polarpap.md`](polarpap.md) o [`emgpap.md`](emgpap.md). Per una nuova applica "Usarlo in un'altra app".
 4. Se serve qualcosa che qui non c'è, componilo con ciò che esiste e segnalalo. Non aggiungere colori, ombre o misure.
 5. Prima di consegnare passa la lista in fondo.
 
@@ -76,21 +76,83 @@ A linea, senza riempimento, tratto 1,4-1,8 px con estremi tondi, 18-20 px, nel c
 - Numeri all'italiana: 9,3 L/min, 6 h 54, 1.825.
 - Trattino `-`, niente emoji, niente punti esclamativi.
 
+Le stesse parole in tutte le app. Valgono per ciò che si legge a schermo: i formati dei file non cambiano.
+
+| Si scrive | Per dire | Non si scrive |
+|---|---|---|
+| Avvenimento | Tutto ciò che è segnato su un grafico | segnaposto, marcatore, voce, evento dell'app |
+| Rilevati, Tuoi, Sospetto, Assente | Le quattro famiglie di avvenimenti | |
+| Nota | Ciò che scrive la persona | annotazione |
+| Shift temporale | Lo spostamento degli orari | scarto, offset |
+| Elimina, Ripristina | Togliere, e ripensarci entro 5 secondi | rimuovi, scarta |
+| Recupera | Rimettere ciò che era già stato eliminato | |
+| Notte tra il 15 e il 16 gennaio 2026 | Il titolo di una sessione iniziata di sera o di notte; l'ora di inizio sta accanto | la sola data |
+| Sleep Guardian | Il nome dell'app, due parole | SleepGuardian |
+
+In Sleep Guardian "evento" resta la parola per gli eventi respiratori.
+
 ## Accessibilità
 
-Testo 4,5:1, campi e contorno del focus 3:1. Comandi alti almeno 36 px al computer, 44 px su schermo stretto o al tocco. Tutto si fa da tastiera, focus sempre visibile. Nessuna informazione solo al passaggio del mouse. Se aggiungi animazioni, rispetta "riduci movimento".
+Testo 4,5:1, campi e contorno del focus 3:1. Comandi alti almeno 36 px al computer, 44 px su schermo stretto o al tocco. Nelle righe fitte di tabelle ed elenchi è ammessa la misura compatta, 28 px (`comando-compatto`), mai per un'azione principale. Tutto si fa da tastiera, focus sempre visibile. Nessuna informazione solo al passaggio del mouse. Se aggiungi animazioni, rispetta "riduci movimento".
+
+## Eliminare
+
+Chi elimina può ripensarci: la riga resta al suo posto, barrata, con "Ripristina" per 5 secondi. Poi sparisce. Nessuna domanda prima.
+
+- La Conferma resta solo per ciò che non si recupera in nessun modo o che fa perdere molto lavoro, e per una nota scritta e non salvata.
+- Uscire, esportare o cambiare sessione non aspetta i 5 secondi: l'eliminazione si compie subito.
+- Se non riesce, la voce torna com'era e un messaggio dice perché.
+- Fermare una registrazione viene prima di tutto: parte al primo clic anche se un'eliminazione fallisce, e un avviso fisso dice che la nota è rimasta.
+
+## Gesti sui grafici di una notte
+
+Uguali in tutte le app, in [`comuni/ui/gesti.js`](comuni/ui/gesti.js).
+
+| Gesto | Senza nota aperta | Con la nota aperta |
+|---|---|---|
+| Clic | Fissa il punto | Sceglie l'istante |
+| Trascinare | Ingrandisce | Sceglie l'intervallo |
+| Doppio clic | Apre la nota su quell'istante | Come il clic |
+| Maiusc e trascinare | Sposta la vista | Sposta la vista |
+
+| Tasto | Cosa fa |
+|---|---|
+| Esc | Toglie il punto; senza punto torna alla notte intera |
+| A | Apre la nota sul punto fissato |
+| Invio, sul grafico | Fissa il punto al centro |
+| Frecce | Spostano la vista; con Maiusc spostano il punto |
+| Inizio, Fine, sul grafico | Portano il punto ai bordi della vista |
+| Su e giù, nella colonna di destra | Scorrono gli avvenimenti |
+
+## La notte aperta
+
+- Il grafico si vede subito, senza scorrere, a 1120 x 760. Ciò che sta sopra resta basso: titolo e comandi, tre riquadri, la riga dello Shift.
+- La barra di navigazione sta 48 px sopra il fondo della finestra.
+- Il menu a sinistra non scorre con la pagina.
+- Sotto i 1000 px la colonna di destra lascia il posto alla tabella, con gli stessi filtri, e i dettagli della sessione si chiudono in "Dettagli".
+- Un grafico senza nessun dato mostra solo "Nessun dato": niente avvenimenti, perché non ci sarebbe una curva a cui riferirli.
 
 ## Usarlo in un'altra app
 
 | Resta uguale | Cambia |
 |---|---|
 | Carattere, colori di base, accento, raggi, ombre, spazi | Il nome dell'app in testata |
-| Tutti i componenti e il tono dei testi | Le viste del menu e l'azione principale |
-| Regole dei grafici | Cosa significa ogni colore `dato-*` |
+| Tutti i componenti, le parole e il tono dei testi | Le viste del menu e l'azione principale |
+| Gesti, tasti e regole dei grafici | Numero e altezza dei grafici, filtri, contenuto dei riquadri |
+| Regole per eliminare, avvisi ed errori | Cosa significa ogni colore `dato-*`, le schermate proprie |
 
-Il menu può stare in alto (SleepGuardian) o a sinistra (PolarPAP): cambia la posizione, non lo stile.
+Una differenza è ammessa solo se dipende dai dati. Le altre sono errori, anche se piccole.
 
-`app/tokens.css` di questa repository è l'originale. Un'altra app ne tiene una copia identica, con la cartella `fonts/`: i valori si cambiano qui e poi si ricopiano.
+Il menu può stare in alto (Sleep Guardian) o a sinistra (PolarPAP, EMGPAP): cambia la posizione, non lo stile.
+
+L'originale è in questa repository. Le altre app ne tengono copie identiche, che non si modificano a mano: si cambia qui e si ricopia.
+
+```
+node tools/design.js copia <cartella ui dell'app>
+node tools/design.js confronta <cartella ui dell'app>
+```
+
+Il primo comando copia i file e scrive `design.json`, con il commit di origine e le impronte. Il secondo dice quali copie sono cambiate o più vecchie dell'originale. Nell'app il test `design.test.js` fallisce se qualcuno ha modificato una copia. Gli aggiustamenti dell'app stanno solo nel suo `style.css`.
 
 Per ogni app crea una pagina come `sleepguardian.md` con quattro cose: azione principale, viste, significato dei colori `dato-*`, simboli propri. Se l'app non ha grafici, i colori `dato-*` non si usano.
 
@@ -100,7 +162,6 @@ Chiedi al proprietario prima di disegnare queste parti:
 
 - come distinguere molte metriche insieme nell'andamento: per ora usano tinte spente fuori dai token, in `app/style.css`;
 - logo o simbolo dell'app;
-- gesti sui grafici (cursore, zoom, trascinamenti) come regola comune a tutte le app: in SleepGuardian valgono quelli di [`sleepguardian.md`](sleepguardian.md);
 - tablet: per ora vale la versione per computer, con la colonna laterale sotto;
 - un comando nell'app per scegliere il tema a mano.
 
@@ -111,5 +172,6 @@ Chiedi al proprietario prima di disegnare queste parti:
 3. Il titolo dice il risultato o cosa fare.
 4. Ogni numero ha nome, unità e, se serve, confronto.
 5. Stati vuoto, parziale ed errore disegnati, non solo quello pieno.
-6. Nessun testo sotto 12 px, nessun testo tagliato, contrasti rispettati.
-7. Provato da tastiera, in tema chiaro e scuro, e largo 390 px.
+6. Nessun testo sotto 12 px, nessun peso oltre 600, nessun testo tagliato, contrasti rispettati.
+7. Provato da tastiera, in tema chiaro e scuro, e largo 390 px (900 x 600 nelle app da computer).
+8. Le parole sono quelle della tabella in "Testi".

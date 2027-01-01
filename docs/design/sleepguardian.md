@@ -1,12 +1,12 @@
-# SleepGuardian
+# Sleep Guardian
 
-Le scelte valide solo per SleepGuardian. Tutto il resto viene da `README.md`.
+Le scelte valide solo per Sleep Guardian. Tutto il resto viene da `README.md`.
 
 - **Azione principale:** "Importa dati PAP", in testata su ogni pagina.
 - **Viste:** Recap, Notti, Note. A destra Impostazioni e "Aggiungi altri dati" (Polar, sensori).
 - **Telefono e tablet:** fuori dalla 2.0 ([ADR 0011](../architecture/decisions/0011-senza-server-telefono-e-link.md)). Le schermate per telefono restano come riferimento e la riga "Telefono" qui sotto non si realizza.
 - **Telefono:** si consulta e si annota. L'import si fa dal computer, quindi "Importa dati PAP" non c'è e "Altro" lo spiega. "Escludi dai calcoli" compare nella schermata del telefono ma non è in SG-35: da confermare, chiedi prima di farlo.
-- **Cancellazione:** solo le note e i loro allegati si rimuovono. Una registrazione Polar o di un sensore si nasconde, una notte si esclude: i file originali restano sempre.
+- **Cancellazione:** solo le note e i loro allegati si rimuovono. Una registrazione Polar o di un sensore si nasconde, una notte si esclude: i file originali restano sempre. Oggi per una nota c'è la Conferma: la regola comune sono i 5 secondi di "Ripristina", da adottare con i ticket dell'interfaccia.
 
 ## Schermate di riferimento
 
@@ -60,16 +60,7 @@ Curve Glasgow: al massimo 3 insieme, in `testo`, distinte dal tratto (continuo, 
 
 ## Gesti sui grafici della notte
 
-Scelti dal proprietario il 29 dicembre 2026.
-
-| Gesto | Senza nota aperta | Con il modulo aperto |
-|---|---|---|
-| Trascinare | Ingrandisce | Sceglie l'intervallo della nota |
-| Clic | Fissa il punto | Sceglie l'istante |
-| Doppio clic | Apre la nota su quell'istante | Come il clic |
-| Maiusc e trascinare | Sposta la vista | Sposta la vista |
-
-Esc toglie il punto fissato; senza punto torna alla notte intera. Ciò che si legge al passaggio del mouse sta anche nelle schede Eventi e Note.
+Scelti dal proprietario il 29 dicembre 2026, oggi comuni a tutte le app: stanno in `README.md`. Ciò che si legge al passaggio del mouse sta anche nelle schede Eventi e Note.
 
 ## Simboli degli eventi
 

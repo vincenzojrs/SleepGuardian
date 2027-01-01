@@ -120,16 +120,16 @@ Qualcosa non è riuscito. Dice sempre tre cose, in quest'ordine: che cosa è suc
 
 ## Conferma
 
-La domanda prima di togliere qualcosa.
+La domanda prima di perdere qualcosa che non si recupera. Per eliminare una nota o un avvenimento non si usa: valgono i 5 secondi di "Ripristina" (vedi "Eliminare" in `README.md`).
 
 | Caso | Pulsante di conferma |
 |---|---|
-| Non si torna indietro (rimuovere una nota) | `ap-btn--elimina`, rosso |
+| Non si torna indietro e si perde molto | `ap-btn--elimina`, rosso |
 | Si torna indietro (nascondere, escludere) | `ap-btn--contesto`, e il testo dice come tornare indietro |
 
 - Il titolo è la domanda; il testo dice che cosa sparisce e che cosa resta, citando la voce.
-- Il pulsante ripete l'azione: "Rimuovi la nota", mai "OK" o "Sì".
-- All'apertura il focus è su "Annulla". Esc annulla. Dopo, il focus torna da dove si era partiti e un messaggio breve dice "Nota rimossa".
+- Il pulsante ripete l'azione: "Scarta il testo", mai "OK" o "Sì".
+- All'apertura il focus è su "Annulla". Esc annulla. Dopo, il focus torna da dove si era partiti e un messaggio breve dice che cosa è successo.
 - Sul telefono sale dal basso, a tutta larghezza.
 
 Classi: `ap-velo` attorno, `ap-conferma` dentro.
