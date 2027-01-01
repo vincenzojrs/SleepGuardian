@@ -1,0 +1,868 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Grigi e azzurro: notte d'esempio</title>
+<link rel="stylesheet" href="../../app/tokens.css">
+<link rel="stylesheet" href="componenti.css">
+<link rel="stylesheet" href="comuni/ui/avvenimenti.css">
+<link rel="stylesheet" href="comuni/ui/navigatore.css">
+<link rel="stylesheet" href="comuni/ui/annota.css">
+<link rel="stylesheet" href="comuni/ui/etichette.css">
+<script src="comuni/ui/etichette.js" defer></script>
+<script src="comuni/ui/avvenimenti.js" defer></script>
+<script src="comuni/ui/navigatore.js" defer></script>
+<script src="comuni/ui/annota.js" defer></script>
+<script src="comuni/ui/gesti.js" defer></script>
+<style>
+/* Solo ciò che è di questa pagina: il resto viene da componenti.css e da comuni/ui. */
+body { margin: 0 }
+.riferimenti { display: flex; gap: var(--spazio-5); margin-top: var(--spazio-2) }
+.riferimenti span { display: flex; align-items: center; gap: var(--spazio-2) }
+.riferimenti i { width: 24px; border-top: 2px solid var(--testo) }
+.riferimenti i.riposo { border-top-style: dashed }
+</style>
+</head>
+<body class="ap">
+<div class="ap-telaio">
+<aside class="ap-fianco">
+  <p class="ap-nome" id="nome"></p>
+  <nav class="ap-aree" aria-label="Aree" id="aree"></nav>
+  <section class="ap-scheda ap-fianco-sessione" aria-labelledby="sessione-t">
+    <h2 id="sessione-t">Sessione aperta</h2>
+    <p>Notte tra il 15 e il 16 gennaio 2026</p>
+    <p class="ap-nota">Dalle 22:46, 6 h 54</p>
+    <button type="button" class="ap-btn">Chiudi sessione</button>
+  </section>
+  <div class="ap-piede">
+    <p class="ap-nota">Esempio con dati inventati: niente viene salvato.</p>
+    <p class="ap-nota">Non è per diagnosi.</p>
+  </div>
+</aside>
+<main class="ap-principale">
+  <header class="ap-scheda ap-notte">
+    <div class="ap-notte-riga">
+      <button type="button" class="ap-btn"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4 6 9l5 5"></path></svg>Elenco</button>
+      <h1 class="ap-titolo">Notte tra il 15 e il 16 gennaio 2026</h1>
+      <div class="ap-comandi"><button type="button" class="ap-btn">Mostra nella cartella</button><button type="button" class="ap-btn ap-btn--principale" id="esporta-apri">Esporta</button></div>
+    </div>
+    <details class="ap-dettagli" id="dettagli" open><summary>Dettagli</summary><dl class="ap-dati" id="dati"></dl></details>
+  </header>
+
+  <dl class="ap-sintesi" id="sintesi"></dl>
+
+  <details class="ap-scheda ap-richiudibile">
+    <summary><h2 class="ap-sezione" id="shift-t">Shift temporale</h2><span class="ap-riassunto" id="shift-riassunto">Nessuno</span><svg class="ap-freccia" aria-hidden="true" width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 7 9 11.5 13.5 7"></path></svg></summary>
+    <div>
+      <fieldset class="ap-shift" id="shift" aria-labelledby="shift-t">
+        <label class="ap-campo">Verso<select><option value="+">+</option><option value="-">-</option></select></label>
+        <label class="ap-campo">Ore<input type="number" min="0" max="24" value="0"></label>
+        <label class="ap-campo">Minuti<input type="number" min="0" max="59" value="0"></label>
+        <label class="ap-campo">Secondi<input type="number" min="0" max="59" value="0"></label>
+      </fieldset>
+      <div class="ap-errore" id="shift-errore" role="alert" hidden><span>Shift temporale non valido: scrivi numeri interi senza segno, con minuti e secondi da 0 a 59, al massimo 24 ore.</span></div>
+      <p class="ap-nota" id="shift-nota">+ : l'orologio del PAP è avanti, gli orari esportati si spostano in avanti</p>
+      <table class="ap-tabella ap-shift-orari" id="shift-orari">
+        <thead><tr><th scope="col"><span class="solo-lettori">Estremo</span></th><th scope="col">Originale</th><th scope="col">Con lo shift</th></tr></thead>
+        <tbody><tr><th scope="row">Inizio</th><td></td><td></td></tr><tr><th scope="row">Fine</th><td></td><td></td></tr></tbody>
+      </table>
+      <p class="ap-nota" id="shift-resta">Lo shift si applica a tutto ciò che esporti e resta ricordato per questa sessione. Gli originali non cambiano.</p>
+    </div>
+  </details>
+
+  <p class="solo-lettori" id="punto" role="status"></p>
+  <div id="legenda-riga" class="avv-legenda--riga"></div>
+  <div class="ap-grafici">
+    <div class="ap-fogli" id="fogli"></div>
+    <div class="ap-colonna"><section id="colonna" aria-labelledby="colonna-titolo"></section></div>
+  </div>
+
+  <details class="ap-scheda ap-richiudibile" id="tutti">
+    <summary><h2 class="ap-sezione">Avvenimenti della notte</h2><span class="ap-riassunto" id="tutti-riassunto"></span><svg class="ap-freccia" aria-hidden="true" width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 7 9 11.5 13.5 7"></path></svg></summary>
+    <div>
+      <div class="avv-tabella-filtri">
+        <div class="ap-selettore" role="group" aria-label="Avvenimenti in tabella" id="famiglie"></div>
+        <select id="tipo" aria-label="Tipo di rilevato" hidden></select>
+      </div>
+      <div class="ap-scorre"><table class="ap-tabella"><thead><tr><th scope="col" class="avv-inizio">Inizio</th><th scope="col">Fine</th><th scope="col">Avvenimento</th><th scope="col">Dettaglio</th><th scope="col"><span class="solo-lettori">Comandi</span></th></tr></thead><tbody id="righe"></tbody></table></div>
+      <p class="ap-nota" id="righe-vuote" hidden>Non ci sono voci.</p>
+      <p class="ap-nota" id="righe-altre" hidden></p>
+      <p class="ap-nota" id="tutti-nota">Un clic su una riga fissa lì il punto, senza cambiare la durata. Non è una diagnosi.</p>
+      <details class="avv-come" id="tutti-come"><summary>Come vengono trovati</summary></details>
+    </div>
+  </details>
+
+  <div class="navigatore-posto"><div id="navigatore"></div></div>
+  <div id="nota"></div>
+</main>
+</div>
+
+<dialog class="ap-finestra" id="esporta" aria-labelledby="esporta-t">
+  <h2 id="esporta-t" tabindex="-1"></h2>
+  <p id="esporta-testo" role="status"></p>
+  <div class="ap-errore" id="esporta-errore" role="alert" hidden><span></span></div>
+  <div id="esporta-scelte"></div>
+  <div class="ap-avanzamento" id="esporta-avanzamento"><div class="ap-barra" role="progressbar" aria-label="Avanzamento dell'esportazione" aria-valuemin="0" aria-valuemax="100"><div></div></div><output></output></div>
+  <div class="ap-destinazione" id="esporta-destinazione">
+    <dl>
+      <div><dt>Orari</dt><dd id="esporta-orari"></dd></div>
+      <div><dt>Pacchetto</dt><dd id="esporta-nome"></dd></div>
+      <div><dt>Salva in</dt><dd id="esporta-cartella"></dd></div>
+      <div><dt>Contenuto</dt><dd><ul id="esporta-contenuto"></ul></dd></div>
+    </dl>
+    <button type="button" class="ap-btn" id="esporta-cambia">Cambia...</button>
+  </div>
+  <div class="ap-comandi ap-finestra-azioni"><button type="button" class="ap-btn" id="esporta-annulla"></button><button type="button" class="ap-btn ap-btn--principale" id="esporta-avvia"></button></div>
+</dialog>
+
+<dialog class="ap-finestra" id="bozza" aria-labelledby="bozza-t">
+  <h2 id="bozza-t">Nota non salvata</h2>
+  <p>Ciò che hai scritto andrà perso.</p>
+  <form method="dialog" class="ap-comandi ap-finestra-azioni"><button class="ap-btn" autofocus>Continua a scrivere</button><button class="ap-btn" value="scarta">Scarta il testo</button></form>
+</dialog>
+
+<script type="module">
+const {avvenimenti, navigatore, annota, gesti, etichette} = window;
+const $ = id => document.getElementById(id);
+const el = (tag, className = '', text = '') => {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  node.textContent = text;
+  return node;
+};
+
+// Dati inventati, sempre uguali: la notte, e un rumore calcolato da un numero.
+const ORIGINE = Date.UTC(2026, 0, 15, 22, 46);
+const FINE = ORIGINE + (6 * 60 + 54) * 60000;
+const NOTTE = {origin: ORIGINE, end: FINE};
+const min = m => ORIGINE + m * 60000;
+const rumore = i => { const x = Math.sin(i * 12.9898) * 43758.5453; return x - Math.floor(x); };
+const ora = ms => new Date(ms).toISOString().slice(11, 19);
+const lento = (ms, minuti) => Math.sin((ms - ORIGINE) / (minuti * 60000));
+
+// Avvenimenti: quelli comuni alle due varianti, poi i rilevati di ciascuna.
+const comuni = [
+  {famiglia: 'tuoi', tipo: 'Nota', da_ms: min(62), testo: "Mi sono svegliato per il rumore del ventilatore, ho bevuto un bicchiere d'acqua e mi sono riaddormentato dopo qualche minuto."},
+  {famiglia: 'tuoi', tipo: 'Nota', da_ms: min(262), testo: 'Bagno'},
+  {famiglia: 'sospetto', tipo: 'Sospetto', da_ms: min(148), a_ms: min(159), testo: 'Sospetto: contatto instabile'},
+  {famiglia: 'assente', tipo: 'Assente', da_ms: min(318), a_ms: min(329), testo: 'Assente: nessun dato'},
+];
+const rilevati = (lista) => lista.map(([m, gruppo, tipo, secondi, forza, eliminata]) =>
+  ({famiglia: 'rilevati', gruppo, tipo, da_ms: min(m), a_ms: min(m) + secondi * 1000, testo: '', forza, eliminata}));
+
+const battiti = t => 58 + 5 * lento(t, 47) + 2 * lento(t, 7) + 2 * (rumore(Math.floor(t / 4000)) - 0.5);
+const picco = (t, gruppo) => stato.voci.reduce((somma, v) =>
+  somma + (v.gruppo === gruppo ? v.forza * Math.exp(-(((t - v.da_ms) / 60000) ** 2)) : 0), 0);
+const cuore = t => battiti(t) + picco(t, 'battito');
+
+const CONFIG = {
+  polarpap: {
+    nome: 'PolarPAP', aree: ['Registrazione', 'Consultazione'], alto: 200, etichettaScelte: 'Tipo',
+    scelte: ['Risveglio', 'Movimento'].map(label => ({label, tipo: label})),
+    filtri: [['tutte', 'Tutte'], ['battito', 'Battito'], ['rr', 'R-R'], ['hrv', 'HRV']],
+    dati: [['Ora di inizio', '22:46'], ['Fascia', 'Fascia di prova'], ['Fuso orario', 'Europe/Rome'], ['Cartella', '/esempio/registrazioni/notte-inventata-2026-01-15']],
+    segnali: ['Segnali originali', 'ai segnali originali', 'Sempre inclusi: ECG, battito, R-R e HRV con i valori registrati', 'ECG, battito, R-R e HRV'],
+    medie: 'Per includerle accendi "Media mobile" sopra un grafico.',
+    escludi: true,
+    rilevato: v => ({nome: {battito: 'Anomalia battito', rr: 'Anomalia R-R', hrv: 'Anomalia HRV'}[v.gruppo],
+      dettaglio: {battito: `${58 + v.forza} bpm, mediana 58 bpm`, rr: `${1030 - v.forza} ms, mediana 1030 ms`, hrv: `${42 + v.forza} ms, mediana 42 ms`}[v.gruppo]}),
+    contati: n => `${n} ${n === 1 ? 'anomalia' : 'anomalie'}`,
+    come: ['Le anomalie sono suggerite dall\'app quando un valore si allontana dalla mediana mobile della stessa notte: non sono una diagnosi.',
+      ['Battito: almeno 15 bpm dalla mediana dei 5 minuti attorno.', 'R-R filtrati (candidati): almeno il 25% della mediana dei 5 minuti attorno.',
+        'HRV - RMSSD (candidati): almeno il 50% della mediana della finestra di 5 minuti e di fino a 6 per lato, circa 1 ora.'],
+      'La mediana non attraversa interruzioni, cambi di collegamento e dati non validi. Servono almeno 10 valori (3 finestre per HRV). Battito e R-R fuori soglia a non più di 30 secondi l\'uno dall\'altro sono una sola proposta. Valori di partenza, non validati.',
+      'Sopra i grafici, una barretta blu per ogni anomalia. Quelle non eliminate entrano nell\'esportazione come confermate; per correggerne una, eliminala e crea una nota. HRV: battiti NN non verificati. Non per diagnosi.'],
+    riquadri: () => [['Durata', '6 h 54'], ['Battito medio', '58', 'bpm'], ['Interruzioni', '1', '11 min']],
+    voci: rilevati([[38, 'battito', 'Battito alto', 40, 24], [97, 'rr', 'R-R corto', 3, 380], [126, 'hrv', 'HRV alta', 300, 22], [186, 'battito', 'Battito alto', 55, 19],
+      [214, 'rr', 'R-R lungo', 4, -320, true], [287, 'rr', 'R-R corto', 3, 340], [341, 'hrv', 'HRV bassa', 300, -23], [377, 'battito', 'Battito alto', 30, 21]]),
+    grafici: [
+      {titolo: 'Battito (bpm)', gruppo: 'battito', basso: 40, cima: 90, media: [10, 300, 10, 60], segnale: cuore},
+      {titolo: 'R-R (ms)', gruppo: 'rr', basso: 500, cima: 1500, media: [10, 300, 10, 60],
+        segnale: t => 60000 / cuore(t) + 90 * (rumore(Math.floor(t / 900)) - 0.5) - picco(t, 'rr')},
+      {titolo: 'HRV - RMSSD (ms)', gruppo: 'hrv', basso: 0, cima: 90, media: [3, 9, 2, 3], finestre: true,
+        segnale: t => { const w = Math.floor(t / 300000) * 300000; return 42 + 9 * lento(w, 53) + 8 * (rumore(w / 300000) - 0.5) + picco(w, 'hrv'); }},
+      // L'ECG è un battito disegnato: da lontano si vede la sua ampiezza.
+      {titolo: 'ECG (mV)', gruppo: 'ecg', basso: -0.5, cima: 1.5, fitto: true,
+        segnale: t => {
+          const p = (((t - ORIGINE) * battiti(t)) / 60000) % 1;
+          const onda = (dove, larga, alta) => alta * Math.exp(-(((p - dove) / larga) ** 2));
+          return onda(0.18, 0.03, 0.14) + onda(0.3, 0.012, 1.05) - onda(0.33, 0.012, 0.22) + onda(0.55, 0.05, 0.28) + 0.04 * (rumore(Math.floor(t / 20)) - 0.5);
+        }},
+    ],
+  },
+  emgpap: {
+    nome: 'EMGPAP', aree: ['Consultazione'], alto: 312, etichettaScelte: 'Testo rapido',
+    scelte: ['Risveglio', 'Movimento'].map(label => ({label})),
+    filtri: [['tutte', 'Tutte'], ['lunghe', 'Lunghe'], ['brevi', 'Brevi'], ['punte', 'Punte']],
+    dati: [['Difetti', '1 tratto'], ['Ora di inizio', '22:46'], ['Origine dell\'ora', 'Orologio del logger'], ['Fuso orario', 'Europe/Rome'], ['File originali', 'EMG012.CSV'], ['Cartella', '/esempio/registrazioni/notte-inventata-2026-01-15']],
+    segnali: ['Segnale originale', 'al segnale originale', 'Sempre incluso: EMG in mV a 100 Hz, compresi i tratti difettosi', 'EMG in mV'],
+    medie: 'Per includerle accendi "Media mobile" sopra un grafico.',
+    rilevato: v => ({nome: v.tipo.split(',')[0], dettaglio: `${v.tipo.split(', ')[1]}, +${v.forza} mV, forza ${Math.round((v.a_ms - v.da_ms) / 1000 * v.forza)}`}),
+    contati: n => `${n} ${n === 1 ? 'rilevato' : 'rilevati'}`,
+    come: ['I rilevati sono trovati in automatico, almeno 5 mV sopra il riposo per almeno 50 ms: punte sotto 0,25 s, brevi fino a 2 s, lunghe oltre. La forza è in mV per secondi. Quelli che non servono si eliminano; per correggerne uno, eliminalo e crea una nota.'],
+    riquadri: (attivi) => [['Durata', '6 h 54'], ['Avvenimenti', String(attivi.length), `${attivi.filter(v => v.famiglia === 'rilevati').length} rilevati`], ['Segnale non usabile', '11 min', 'in 1 tratto']],
+    voci: rilevati([[21, 'brevi', 'Breve, 0,8 s', 0.8, 14], [37, 'punte', 'Punta, 0,1 s', 0.1, 19], [44, 'lunghe', 'Lunga, 4,2 s', 4.2, 27], [83, 'brevi', 'Breve, 1,4 s', 1.4, 16],
+      [112, 'lunghe', 'Lunga, 3,1 s', 3.1, 22], [129, 'punte', 'Punta, 0,2 s', 0.2, 17], [171, 'brevi', 'Breve, 0,6 s', 0.6, 12], [203, 'lunghe', 'Lunga, 5,6 s', 5.6, 31],
+      [224, 'punte', 'Punta, 0,1 s', 0.1, 13, true], [246, 'brevi', 'Breve, 1,9 s', 1.9, 18], [293, 'lunghe', 'Lunga, 2,4 s', 2.4, 20], [356, 'brevi', 'Breve, 1,1 s', 1.1, 15]]),
+    grafici: [
+      {titolo: 'Segnale (mV, 100 Hz)', basso: 0, cima: 40, media: [1, 60, 1, 10], soglia: 8.5, riposo: 3.5, picchi: true,
+        segnale: t => 2 + 3 * rumore(Math.floor(t / 250)) + stato.voci.reduce((s, v) => s + (v.gruppo && t >= v.da_ms && t <= v.a_ms ? v.forza : 0), 0)},
+    ],
+  },
+};
+
+const app = CONFIG[new URLSearchParams(location.search).get('app')] ?? CONFIG.polarpap;
+let prossima = 0;
+const stato = {famiglia: 'tutto', voci: [...comuni, ...app.voci].map(v => ({a_ms: null, ...v, id: `v${prossima++}`})), vista: {start: ORIGINE, stop: FINE}, punto: null, selezione: null, scelta: null, filtro: 'tutte', modifica: null};
+const attese = avvenimenti.rimozioni();
+
+const eliminata = v => Boolean(v.eliminata) || attese.trascorso(v.id) !== null;
+const attivi = () => stato.voci.filter(v => !eliminata(v));
+const passa = v => stato.filtro === 'tutte' || v.gruppo === stato.filtro;
+const inOrdine = lista => [...lista].sort((a, b) => a.da_ms - b.da_ms);
+const riassunto = lista => {
+  const via = lista.filter(eliminata).length;
+  return `${lista.length - via} in elenco${via ? `, ${via} ${via === 1 ? 'eliminato' : 'eliminati'}` : ''}`;
+};
+
+// Pagina: ciò che dipende solo dalla configurazione.
+document.title = `${app.nome}: notte d'esempio`;
+$('nome').textContent = app.nome;
+for (const area of app.aree) {
+  const voce = el('button', '', area);
+  voce.type = 'button';
+  if (area === 'Consultazione') voce.setAttribute('aria-current', 'page');
+  $('aree').append(voce);
+}
+for (const [nome, valore] of app.dati) {
+  const coppia = el('div');
+  coppia.append(el('dt', '', nome), el('dd', '', valore));
+  $('dati').append(coppia);
+}
+const largo = matchMedia('(min-width: 1000px)');
+const dettagli = () => { $('dettagli').open = largo.matches; };
+largo.addEventListener('change', dettagli);
+dettagli();
+
+// I grafici, con i loro comandi della media.
+const ampiezza = (g, n) => (g.finestre ? `${n} finestre, ${n * 5} min` : n < 60 ? `${n} s` : `${Math.floor(n / 60)} min${n % 60 ? ` ${n % 60} s` : ''}`);
+const grafici = app.grafici.map((g, i) => {
+  const scheda = el('div', 'ap-scheda');
+  const testa = el('div', 'ap-media');
+  const nome = el('div', 'ap-media-nome');
+  nome.append(el('h2', 'ap-sezione', g.titolo));
+  testa.append(nome);
+  let media = null;
+  if (g.media) {
+    const [minimo, massimo, passo, valore] = g.media;
+    const comandi = el('div', 'ap-media-comandi');
+    comandi.setAttribute('role', 'group');
+    comandi.setAttribute('aria-label', `Media mobile, ${g.titolo}`);
+    const box = el('label', 'ap-media-ampiezza');
+    const cursore = Object.assign(el('input'), {type: 'range', min: minimo, max: massimo, step: passo, value: valore});
+    const detto = el('output', '', ampiezza(g, valore));
+    box.append(el('span', '', 'Ampiezza'), cursore, detto);
+    const casella = el('label', 'ap-casella');
+    const attiva = Object.assign(el('input'), {type: 'checkbox'});
+    casella.append(attiva, 'Media mobile');
+    comandi.append(box, casella);
+    testa.append(comandi);
+    media = {cursore, attiva};
+    comandi.addEventListener('input', () => { detto.textContent = ampiezza(g, Number(cursore.value)); disegna(); });
+  }
+  scheda.append(testa);
+  if (g.media) {
+    const legenda = el('p', 'ap-nota ap-media-legenda');
+    for (const [classe, nome] of [['ap-tratto', 'Originale'], ['ap-tratto ap-tratto--media', 'Media mobile']]) {
+      const voce = el('span');
+      voce.append(el('span', classe), nome);
+      legenda.append(voce);
+    }
+    nome.append(legenda);
+  }
+  const riquadro = el('div', 'chart ap-tela');
+  riquadro.tabIndex = 0;
+  riquadro.setAttribute('role', 'group');
+  riquadro.setAttribute('aria-label', `Grafico ${g.titolo}: Invio fissa il punto, frecce per spostarti, Esc per la notte intera`);
+  const tela = el('canvas');
+  tela.id = `grafico-${i}`;
+  tela.style.height = `${app.alto}px`;
+  tela.setAttribute('role', 'img');
+  tela.setAttribute('aria-label', g.titolo);
+  const elenco = el('p', 'chip-elenco');
+  elenco.hidden = true;
+  riquadro.append(tela, elenco);
+  scheda.append(riquadro);
+  if (g.soglia !== undefined) {
+    const riferimenti = el('p', 'ap-nota riferimenti');
+    for (const [classe, nome] of [['', 'Soglia'], ['riposo', 'Riposo']]) {
+      const voce = el('span');
+      voce.append(el('i', classe), nome);
+      riferimenti.append(voce);
+    }
+    scheda.append(riferimenti);
+  }
+  $('fogli').append(scheda);
+  return {...g, tela, elenco, media, geo: null, scritte: [], curva: null};
+});
+
+// Disegno: la curva è essenziale, il resto lo fanno avvenimenti.js ed etichette.js.
+const color = token => getComputedStyle(document.documentElement).getPropertyValue(token).trim();
+const assente = stato.voci.find(v => v.famiglia === 'assente');
+
+// Minimo e massimo per ogni colonna di pixel; `null` dove i dati mancano.
+function colonne(g, da, a, quante, finestra = 0) {
+  const passo = (a - da) / quante;
+  return Array.from({length: quante}, (_, i) => {
+    const t = da + i * passo;
+    if (t >= assente.da_ms && t < assente.a_ms) return null;
+    if (finestra) {
+      let somma = 0;
+      for (let k = 0; k < 12; k++) somma += g.segnale(t + (k / 11 - 0.5) * finestra);
+      return [somma / 12, somma / 12];
+    }
+    const campioni = g.fitto ? Math.min(160, Math.max(2, Math.ceil(passo / 12))) : 6;
+    const valori = Array.from({length: campioni}, (_, k) => g.segnale(t + (k * passo) / campioni));
+    if (g.fitto && passo > 2000) valori.push(-0.22, 1.04 + 0.06 * rumore(i));
+    // Un picco più breve di una colonna si vede lo stesso.
+    if (g.picchi) for (const v of stato.voci) if (v.gruppo && v.da_ms >= t && v.da_ms < t + passo) valori.push(v.forza + 3);
+    return [Math.min(...valori), Math.max(...valori)];
+  });
+}
+
+function traccia(ctx, punti, x, y, colore, spesso) {
+  ctx.strokeStyle = colore;
+  ctx.lineWidth = spesso;
+  ctx.beginPath();
+  let aperta = false;
+  punti.forEach((p, i) => {
+    if (!p) { aperta = false; return; }
+    if (aperta) ctx.lineTo(x(i), y(p[0])); else ctx.moveTo(x(i), y(p[0]));
+    ctx.lineTo(x(i), y(p[1]));
+    aperta = true;
+  });
+  ctx.stroke();
+}
+
+function disegnaGrafico(g) {
+  const larga = g.tela.clientWidth;
+  if (!larga) return;
+  const ratio = window.devicePixelRatio || 1;
+  g.tela.width = larga * ratio;
+  g.tela.height = app.alto * ratio;
+  const ctx = g.tela.getContext('2d');
+  ctx.scale(ratio, ratio);
+  ctx.font = `${etichette.FONT_SIZE}px ${getComputedStyle(document.body).fontFamily}`;
+  const geo = g.geo = {da: stato.vista.start, a: stato.vista.stop, sinistra: 44, larghezza: larga - 52, alto: etichette.PLOT_TOP, altezza: app.alto - etichette.PLOT_TOP - 20};
+  const x = ms => geo.sinistra + ((ms - geo.da) / (geo.a - geo.da)) * geo.larghezza;
+  const y = v => geo.alto + geo.altezza - ((Math.max(g.basso, Math.min(g.cima, v)) - g.basso) / (g.cima - g.basso)) * geo.altezza;
+  const voci = attivi().filter(v => v.famiglia !== 'rilevati' || !g.gruppo || v.gruppo === g.gruppo)
+    .map(v => ({...v, selected: v.id === stato.scelta}));
+  avvenimenti.sfondo(ctx, voci, geo, color);
+
+  ctx.textBaseline = 'middle';
+  ctx.lineWidth = 1;
+  for (const valore of [g.basso, (g.basso + g.cima) / 2, g.cima]) {
+    ctx.strokeStyle = color('--filetto');
+    ctx.beginPath();
+    ctx.moveTo(geo.sinistra, y(valore));
+    ctx.lineTo(geo.sinistra + geo.larghezza, y(valore));
+    ctx.stroke();
+    ctx.fillStyle = color('--testo-secondario');
+    ctx.textAlign = 'right';
+    ctx.fillText(valore.toLocaleString('it-IT'), geo.sinistra - 6, y(valore));
+  }
+  ctx.textAlign = 'center';
+  for (const ms of tacche(geo.da, geo.a)) {
+    const scritta = ora(ms).slice(0, geo.a - geo.da < 300000 ? 8 : 5);
+    const meta = ctx.measureText(scritta).width / 2;
+    ctx.fillText(scritta, Math.max(geo.sinistra + meta, Math.min(larga - meta, x(ms))), app.alto - 8);
+  }
+  ctx.textAlign = 'left';
+
+  const quante = Math.round(geo.larghezza);
+  const xi = i => geo.sinistra + (i / quante) * geo.larghezza;
+  const accesa = g.media?.attiva.checked;
+  g.curva = colonne(g, geo.da, geo.a, quante);
+  traccia(ctx, g.curva, xi, y, color(accesa ? '--accento-medio' : '--testo-secondario'), 1);
+  if (accesa) {
+    const n = Number(g.media.cursore.value);
+    traccia(ctx, colonne(g, geo.da, geo.a, quante, n * (g.finestre ? 300000 : 1000)), xi, y, color('--accento'), 2.5);
+  }
+  if (g.soglia !== undefined) {
+    for (const [valore, tratteggio] of [[g.soglia, []], [g.riposo, [5, 4]]]) {
+      ctx.setLineDash(tratteggio);
+      // La soglia ha un alone che la stacca dalla curva.
+      for (const [colore, spesso] of tratteggio.length ? [['--testo', 1]] : [['--superficie', 4], ['--testo', 1.5]]) {
+        traccia(ctx, [[valore, valore], [valore, valore]], i => geo.sinistra + i * geo.larghezza, y, color(colore), spesso);
+      }
+    }
+    ctx.setLineDash([]);
+  }
+  ({scritte: g.scritte} = avvenimenti.sopra(ctx, voci, geo, color));
+  if (stato.selezione) {
+    const [da, a] = stato.selezione;
+    ctx.globalAlpha = 0.2;
+    ctx.fillStyle = color('--accento');
+    ctx.fillRect(x(da), geo.alto, x(a) - x(da), geo.altezza);
+    ctx.globalAlpha = 1;
+  }
+  if (stato.punto !== null && stato.punto >= geo.da && stato.punto <= geo.a) {
+    ctx.fillStyle = color('--testo');
+    ctx.fillRect(x(stato.punto), geo.alto, 1, geo.altezza);
+  }
+}
+
+// Al massimo una tacca ogni quarto di riquadro, su un orario tondo.
+function tacche(da, a) {
+  const passo = [1, 5, 10, 30, 60, 300, 600, 1800, 3600, 7200].map(s => s * 1000).find(p => (a - da) / p <= 7) ?? 14400000;
+  const lista = [];
+  for (let ms = Math.ceil(da / passo) * passo; ms <= a; ms += passo) lista.push(ms);
+  return lista;
+}
+
+const nav = navigatore($('navigatore'), {view: v => mostra(v.start, v.stop), point: ms => fissa(ms), annotate: () => apriNota()});
+let miniatura = null;
+nav.watch([$('fogli')]);
+
+function disegna() {
+  for (const g of grafici) disegnaGrafico(g);
+  const curva = miniatura ??= grafici[0].curva && (() => {
+    const punti = colonne(grafici[0], ORIGINE, FINE, 400);
+    const tratti = [[]];
+    punti.forEach((p, i) => {
+      if (p) tratti.at(-1).push([ORIGINE + (i / 400) * (FINE - ORIGINE), ...p]);
+      else if (tratti.at(-1).length) tratti.push([]);
+    });
+    return {tratti, basso: grafici[0].basso, alto: grafici[0].cima};
+  })();
+  const voci = attivi();
+  nav.update({night: NOTTE, curve: curva, ticks: tacche(ORIGINE, FINE).map(ms => ({ms, testo: ora(ms)})), view: stato.vista, point: stato.punto,
+    marks: voci.filter(v => v.famiglia === 'rilevati' || v.famiglia === 'tuoi').map(v => v.da_ms), zones: voci, clock: ora, annotate: stato.punto !== null});
+  const conteggi = avvenimenti.conta(voci, stato.vista.start, stato.vista.stop);
+  avvenimenti.legenda($('legenda-riga'), conteggi);
+  avvenimenti.legenda($('avv-legenda'), conteggi);
+  $('punto').textContent = stato.punto === null ? '' : `Punto alle ${ora(stato.punto)}`;
+}
+
+// Colonna, tabella e riquadri: si rifanno quando cambia un avvenimento, il filtro o il tratto.
+const menu = avvenimenti.menu($('colonna'), {filtri: app.filtri, classeErrore: 'ap-errore', scegli: filtra});
+const righeColonna = $('colonna-righe');
+const nomeDi = v => v.testo || v.tipo;
+
+function comandiDi(v) {
+  const etichetta = verbo => `${verbo} ${v.famiglia === 'tuoi' ? 'la nota' : "l'avvenimento"} delle ${ora(v.da_ms)}`;
+  const attesa = attese.trascorso(v.id);
+  const comando = (azione, verbo, fai) => avvenimenti.tasto(azione, azione, etichetta(verbo), fai);
+  if (attesa !== null) return [avvenimenti.ripristino(attesa, etichetta('Ripristina'), () => attese.ripristina(v.id))];
+  if (v.eliminata) return [comando('recupera', 'Recupera', () => { v.eliminata = false; rifai(); })];
+  if (v.famiglia !== 'rilevati' && v.famiglia !== 'tuoi') return [];
+  const via = comando('elimina', 'Elimina', () => attese.avvia(v.id, async () => {
+    // Una nota sparisce; un rilevato resta tra gli eliminati e si può recuperare.
+    if (v.famiglia === 'tuoi') stato.voci.splice(stato.voci.indexOf(v), 1);
+    else v.eliminata = true;
+  }, () => {}));
+  return v.famiglia === 'tuoi' ? [comando('modifica', 'Modifica', () => apriNota(v)), via] : [via];
+}
+
+function scegli(chiave) {
+  const v = stato.voci.find(voce => voce.id === chiave);
+  stato.scelta = chiave;
+  stato.punto = v.da_ms;
+  if (v.da_ms < stato.vista.start || v.da_ms > stato.vista.stop) {
+    const lungo = stato.vista.stop - stato.vista.start;
+    stato.vista = navigatore.fit(NOTTE, v.da_ms - lungo / 2, lungo);
+  }
+  rifai();
+}
+
+// Rifà le righe di `lista` senza perdere il focus: resta sulla riga; se è sparita passa a quella
+// vicina, o ad `altrimenti`. La pagina non scorre.
+function conFuoco(lista, altrimenti, rifalle) {
+  const qui = document.activeElement?.closest?.('[data-chiave]');
+  if (!lista.contains(qui)) return rifalle();
+  const {azione} = document.activeElement.dataset;
+  const chiavi = [...lista.children].map(riga => riga.dataset.chiave);
+  const posto = chiavi.indexOf(qui.dataset.chiave);
+  rifalle();
+  const trova = chiave => lista.querySelector(`[data-chiave="${chiave}"]`);
+  const riga = trova(qui.dataset.chiave);
+  const vicina = [...chiavi.slice(posto + 1), ...chiavi.slice(0, posto).reverse()].map(trova).find(altra => altra?.querySelector('button'));
+  const comando = riga && azione && (riga.querySelector(`[data-azione="${azione}"]`) ?? riga.querySelector('[data-azione="ripristina"]'));
+  (comando || (riga ?? vicina)?.querySelector('button') || altrimenti).focus({preventScroll: true});
+}
+
+function colonna() {
+  const {start, stop} = stato.vista;
+  const visibili = inOrdine(avvenimenti.nelTratto(stato.voci, start, stop));
+  const mostrate = visibili.filter(passa);
+  const via = visibili.filter(eliminata).length;
+  menu.filtro(stato.filtro);
+  menu.conta(visibili.length - via, via);
+  menu.altre(visibili.filter(v => !eliminata(v) && !passa(v)).length);
+  $('colonna-vuota').hidden = mostrate.length > 0;
+  $('colonna-vuota').textContent = 'Nessun avvenimento in questo tratto.';
+  conFuoco(righeColonna, $('colonna-titolo'), () => {
+    righeColonna.replaceChildren(...mostrate.map(v => avvenimenti.riga({chiave: v.id, ora: ora(v.da_ms), tipo: v.tipo, testo: v.testo,
+      scelta: v.id === stato.scelta, sbarrata: eliminata(v), comandi: comandiDi(v), scegli: () => scegli(v.id)})));
+    avvenimenti.giro(righeColonna, stato.scelta);
+  });
+}
+avvenimenti.frecce(righeColonna, scegli);
+
+// Come la tabella chiama un avvenimento e che cosa ne dice.
+const inTabella = v => {
+  if (v.famiglia === 'rilevati') return app.rilevato(v);
+  if (v.famiglia === 'tuoi') return {nome: 'Nota', dettaglio: v.testo};
+  const [nome, dettaglio] = v.testo.split(': ');
+  return {nome, dettaglio};
+};
+// "Tutto" lascia fuori gli eliminati, che hanno il loro filtro; il tipo vale solo tra i rilevati.
+const FAMIGLIE = [['tutto', 'Tutto'], ['rilevati', 'Rilevati'], ['tuoi', 'Tuoi'], ['sospetto', 'Sospetto'], ['assente', 'Assente'], ['eliminati', 'Eliminati']];
+const nellaFamiglia = (v, quale) => quale === 'eliminati' ? Boolean(v.eliminata) : !v.eliminata && (quale === 'tutto' || v.famiglia === quale);
+
+function tabella() {
+  $('tutti-riassunto').textContent = riassunto(stato.voci);
+  for (const b of $('famiglie').children) {
+    b.textContent = `${b.dataset.nome} ${stato.voci.filter(v => nellaFamiglia(v, b.value)).length}`;
+    b.setAttribute('aria-pressed', String(b.value === stato.famiglia));
+  }
+  const conTipo = stato.famiglia === 'rilevati';
+  $('tipo').hidden = !conTipo;
+  $('tipo').value = stato.filtro;
+  const {viste, altre} = avvenimenti.taglia(inOrdine(stato.voci).filter(v => nellaFamiglia(v, stato.famiglia) && (!conTipo || passa(v))));
+  $('righe-vuote').hidden = viste.length > 0;
+  $('righe-altre').hidden = !altre;
+  $('righe-altre').textContent = altre;
+  conFuoco($('righe'), document.querySelector('#tutti > summary'), () => {
+    $('righe').replaceChildren(...viste.map(v => avvenimenti.rigaTabella({chiave: v.id, ora: ora(v.da_ms), fine: v.a_ms ? ora(v.a_ms) : '', ...inTabella(v),
+      sbarrata: eliminata(v), comandi: comandiDi(v), scegli: () => scegli(v.id)})));
+    avvenimenti.giro($('righe'), stato.scelta);
+  });
+}
+avvenimenti.frecce($('righe'), scegli);
+
+function riquadri() {
+  $('sintesi').replaceChildren(...app.riquadri(attivi()).map(([nome, valore, dettaglio]) => {
+    const box = el('div');
+    const dd = el('dd', '', valore);
+    if (dettaglio) dd.append(el('small', '', dettaglio));
+    box.append(el('dt', '', nome), dd);
+    return box;
+  }));
+}
+
+function filtra(valore) {
+  stato.filtro = valore;
+  rifai();
+}
+for (const [valore, nome] of FAMIGLIE) {
+  const b = Object.assign(el('button'), {type: 'button', value: valore});
+  b.dataset.nome = nome;
+  b.addEventListener('click', () => { stato.famiglia = valore; rifai(); });
+  $('famiglie').append(b);
+}
+$('tipo').append(...app.filtri.map(([valore, nome], i) => new Option(i ? nome : 'Tutti', valore)));
+$('tipo').addEventListener('change', () => filtra($('tipo').value));
+for (const parte of app.come) {
+  if (!Array.isArray(parte)) $('tutti-come').append(el('p', 'ap-nota', parte));
+  else {
+    const lista = el('ul', 'ap-nota');
+    lista.append(...parte.map(riga => el('li', '', riga)));
+    $('tutti-come').append(lista);
+  }
+}
+
+function rifai() {
+  colonna();
+  tabella();
+  riquadri();
+  disegna();
+}
+attese.ascolta(rifai);
+
+function mostra(da, a) {
+  stato.vista = navigatore.fit(NOTTE, da, a - da);
+  colonna();
+  disegna();
+}
+function fissa(ms) {
+  stato.punto = ms === null ? null : Math.round(Math.max(ORIGINE, Math.min(FINE, ms)));
+  disegna();
+  posa();
+}
+
+// La finestrella della nota.
+const nota = annota($('nota'), {
+  choices: app.scelte,
+  etichettaScelte: app.etichettaScelte,
+  submit({inizio, fine, nota: testo, tipo}) {
+    const da = leggi(inizio);
+    const a = fine ? leggi(fine) : null;
+    if (da === null || (fine && (a === null || a <= da))) {
+      return nota.error('Scrivi le ore come hh:mm:ss, dentro la notte, con la fine dopo l\'inizio.');
+    }
+    const campi = {famiglia: 'tuoi', tipo: tipo || 'Nota', da_ms: da, a_ms: a, testo: testo.trim() || tipo || 'Nota'};
+    if (stato.modifica) Object.assign(stato.modifica, campi);
+    else stato.voci.push({...campi, id: `v${prossima++}`});
+    chiudi();
+    rifai();
+  },
+  cancel() {
+    if (nota.dirty()) $('bozza').showModal();
+    else chiudi();
+  },
+});
+$('bozza').addEventListener('close', () => {
+  if ($('bozza').returnValue === 'scarta') chiudi();
+  else nota.focus();
+  $('bozza').returnValue = '';
+});
+
+// Chiusa la finestrella, il focus torna al grafico: da un campo nascosto i tasti non varrebbero.
+function chiudi() {
+  nota.close();
+  grafici[0].tela.parentElement.focus({preventScroll: true});
+}
+
+// "hh:mm:ss" nella notte: dopo mezzanotte è il giorno dopo.
+function leggi(testo) {
+  const parti = /^(\d\d?):(\d\d)(?::(\d\d))?$/.exec(testo.trim());
+  if (!parti) return null;
+  const [, h, m, s = 0] = parti.map(Number);
+  let ms = Date.UTC(2026, 0, 15, h, m, s || 0);
+  if (ms < ORIGINE) ms += 86400000;
+  return h < 24 && m < 60 && ms <= FINE ? ms : null;
+}
+
+function posa() {
+  if (!nota.isOpen()) return;
+  const g = grafici[0];
+  const box = g.tela.getBoundingClientRect();
+  const ms = stato.punto ?? stato.vista.start;
+  const x = box.left + g.geo.sinistra + Math.max(0, Math.min(1, (ms - g.geo.da) / (g.geo.a - g.geo.da))) * g.geo.larghezza;
+  nota.place({left: x, right: x, top: box.top + g.geo.alto});
+}
+addEventListener('scroll', posa, {passive: true});
+
+function apriNota(voce) {
+  if (voce) {
+    stato.modifica = voce;
+    stato.punto = voce.da_ms;
+  } else if (stato.punto === null) return false;
+  else stato.modifica = null;
+  nota.open({title: voce ? 'Modifica la nota' : 'Nuova nota', inizio: ora(stato.punto), fine: voce?.a_ms ? ora(voce.a_ms) : '', nota: voce?.testo ?? '', tipo: voce && app.scelte.some(s => s.tipo === voce.tipo) ? voce.tipo : ''});
+  disegna();
+  posa();
+  nota.focus();
+  return true;
+}
+
+// Mouse e tastiera: le regole sono di gesti.js, qui ci sono solo le operazioni.
+const istante = (tela, evento, disegnato) => {
+  const geo = grafici.find(g => g.tela === tela).geo;
+  const dx = evento.clientX - tela.getBoundingClientRect().left - geo.sinistra;
+  return Math.round(disegnato.da + Math.max(0, Math.min(1, dx / geo.larghezza)) * (disegnato.a - disegnato.da));
+};
+gesti({
+  grafici: grafici.map(g => g.tela),
+  disegnato: () => ({da: stato.vista.start, a: stato.vista.stop}),
+  vista: () => ({da: stato.vista.start, a: stato.vista.stop}),
+  mostra,
+  istante,
+  largo: tela => grafici.find(g => g.tela === tela).geo.larghezza,
+  perLaNota(da, a) {
+    if (!nota.isOpen()) return false;
+    stato.punto = da;
+    nota.set({inizio: ora(da), fine: a === null ? '' : ora(a)});
+    disegna();
+    posa();
+    return true;
+  },
+  clic: fissa,
+  apriNota(ms) {
+    if (nota.isOpen()) return;
+    stato.punto = ms;
+    apriNota();
+  },
+  punto: () => stato.punto,
+  libera: () => { stato.scelta = null; fissa(null); colonna(); tabella(); },
+  intera: () => mostra(ORIGINE, FINE),
+  annota: () => nota.isOpen() || apriNota(),
+  sposta(verso) {
+    const {start, stop} = stato.vista;
+    const di = (verso * (stop - start)) / 10;
+    mostra(start + di, stop + di);
+  },
+  passo(verso) {
+    const {start, stop} = stato.vista;
+    fissa((stato.punto ?? (start + stop) / 2) + verso * Math.max(1000, (stop - start) / 200));
+  },
+  fissa,
+  selezione(tratto) {
+    if (!tratto && !stato.selezione) return;
+    stato.selezione = tratto;
+    disegna();
+  },
+  // Sul numero di un gruppo e sulle zone grigie si legge cosa c'è.
+  passa(evento, tela) {
+    const g = grafici.find(uno => uno.tela === tela);
+    let testo = null;
+    if (evento) {
+      const box = tela.getBoundingClientRect();
+      const x = evento.clientX - box.left, y = evento.clientY - box.top;
+      const gruppo = etichette.at(g.scritte, x, y);
+      testo = gruppo ? etichette.list(gruppo) : avvenimenti.motivo(attivi(), g.geo, x, y);
+      if (testo) {
+        g.elenco.style.left = `${Math.min(x, box.width / 2)}px`;
+        g.elenco.style.top = `${y + 14}px`;
+      }
+    }
+    g.elenco.hidden = !testo;
+    g.elenco.textContent = testo ?? '';
+  },
+});
+
+// I secondi scritti nei quattro campi, col segno; `null` se non valgono.
+function shiftScritto() {
+  const [verso, ...campi] = [...$('shift').querySelectorAll('select,input')];
+  const [h, m, s] = campi.map(campo => (campo.validity.badInput ? NaN : Number(campo.value)));
+  const valido = [h, m, s].every(n => Number.isInteger(n) && n >= 0) && m < 60 && s < 60 && h * 3600 + m * 60 + s <= 86400;
+  return valido ? (verso.value === '-' ? -1 : 1) * (h * 3600 + m * 60 + s) : null;
+}
+const detto = secondi => `${secondi < 0 ? '-' : '+'}${[[Math.floor(Math.abs(secondi) / 3600), 'h'], [Math.floor(Math.abs(secondi) / 60) % 60, 'min'], [Math.abs(secondi) % 60, 's']]
+  .filter(([n]) => n).map(([n, unita]) => `${n} ${unita}`).join(' ')}`;
+function shift() {
+  const secondi = shiftScritto();
+  $('shift-errore').hidden = secondi !== null;
+  $('shift-riassunto').textContent = secondi === null ? 'Non valido' : secondi ? detto(secondi) : 'Nessuno';
+  [ORIGINE, FINE].forEach((ms, i) => {
+    const [, originale, spostato] = $('shift-orari').tBodies[0].rows[i].cells;
+    originale.textContent = ora(ms);
+    const nuovo = ms + (secondi ?? 0) * 1000;
+    spostato.textContent = secondi === null ? '-' : ora(nuovo);
+    // La data si confronta con quella del proprio originale: la notte passa già la mezzanotte.
+    const giorni = Math.floor(nuovo / 86400000) - Math.floor(ms / 86400000);
+    if (giorni) spostato.append(' ', el('span', 'ap-nota', giorni > 0 ? 'giorno dopo' : 'giorno prima'));
+  });
+}
+$('shift').addEventListener('input', shift);
+shift();
+
+// Esporta: una finestra sola nelle due app. L'avanzamento è finto e non si scrive niente; con `&esporta=errore` fallisce.
+const CARTELLE = ['/esempio/esportazioni', '/esempio/esportazioni/una-cartella-con-un-nome-molto-lungo-che-va-a-capo'];
+const PACCHETTO = `${app.nome}-2026-01-15.zip`;
+const fallisce = new URLSearchParams(location.search).get('esporta') === 'errore';
+const esporta = {fase: 'scelta', cartella: 0, timer: 0};
+const TITOLI = {scelta: 'Esporta per Sleep Guardian', corso: 'Esportazione in corso...', riuscita: 'Esportazione riuscita', fallita: 'Esportazione non riuscita'};
+const TASTI = {scelta: ['Annulla', 'Esporta'], corso: ['Annulla esportazione', ''], riuscita: ['Chiudi', 'Mostra nella cartella'], fallita: ['Chiudi', 'Riprova']};
+
+// `contenuto` è la riga con cui la scelta compare tra ciò che il pacchetto contiene.
+function scelta(id, titolo, spiegazione, accesa, spenta, contenuto = titolo) {
+  const box = el('label', 'ap-scelta');
+  const casella = Object.assign(el('input'), {type: 'checkbox', id, checked: accesa, disabled: spenta});
+  casella.dataset.contenuto = contenuto;
+  const detta = el('span');
+  detta.append(el('strong', '', titolo), el('span', 'ap-nota', spiegazione));
+  box.append(casella, detta);
+  return box;
+}
+
+function scelte() {
+  const secondi = shiftScritto();
+  const note = stato.voci.filter(v => v.famiglia === 'tuoi' && !eliminata(v)).length;
+  const rilevate = stato.voci.filter(v => v.famiglia === 'rilevati' && !eliminata(v)).length;
+  const accese = grafici.filter(g => g.media?.attiva.checked).map(g => `${g.titolo.replace(/ \(.*/, '')} ${ampiezza(g, Number(g.media.cursore.value))}`);
+  const [titolo, , incluso, breve] = app.segnali;
+  const conNote = `${note} ${note === 1 ? 'nota' : 'note'}, ${app.contati(rilevate)}`;
+  const medie = accese.join('; ');
+  $('esporta-scelte').replaceChildren(
+    scelta('esporta-segnali', titolo, `${incluso}${secondi ? ', agli orari spostati dallo Shift temporale' : ''}.`, true, true, `${titolo}: ${breve}`),
+    scelta('esporta-note', 'Note e avvenimenti', `${conNote}. Quelli eliminati restano fuori.`, true, false, `Note e avvenimenti: ${conNote}`),
+    scelta('esporta-medie', 'Medie mobili', medie ? `${medie}.` : app.medie, Boolean(medie), !medie, `Medie mobili: ${medie}`),
+    ...(app.escludi ? [scelta('esporta-escludi', 'Escludi gli R-R che tornano indietro nel tempo', 'Toglie quei valori dalla copia esportata.', false, false)] : []),
+  );
+  $('esporta-orari').textContent = secondi ? `Shift temporale di ${detto(secondi)}: si applica a tutto il pacchetto.` : 'Come registrati: nessuno shift temporale.';
+}
+
+// Ciò che il pacchetto contiene, dalle scelte fatte.
+const contenuto = () => [...[...$('esporta-scelte').querySelectorAll('input:checked')].map(casella => casella.dataset.contenuto),
+  `Shift temporale: ${shiftScritto() ? detto(shiftScritto()) : 'Nessuno'}`];
+
+function passaA(fase) {
+  esporta.fase = fase;
+  const scegliendo = fase === 'scelta';
+  const valido = shiftScritto() !== null;
+  $('esporta-t').textContent = TITOLI[fase];
+  $('esporta-testo').textContent = {
+    scelta: `Sleep Guardian riceve un solo file con tutti i dati. Scegli che cosa aggiungere ${app.segnali[1]}: la sessione resta invariata.`,
+    corso: 'Preparo il pacchetto. La sessione di partenza resta invariata.',
+    riuscita: 'La sessione di partenza è invariata. Importa questo file in Sleep Guardian. Se esporti e importi di nuovo, la registrazione si aggiorna senza doppioni.',
+    fallita: '',
+  }[fase];
+  $('esporta-testo').hidden = fase === 'fallita';
+  const errore = fase === 'fallita' ? "Nel disco non c'è spazio. La sessione è invariata e non è rimasto nessun file incompleto. Riprova usa le stesse scelte."
+    : scegliendo && !valido ? 'Shift temporale non valido: correggilo prima di esportare.' : '';
+  $('esporta-errore').hidden = !errore;
+  $('esporta-errore').firstElementChild.textContent = errore;
+  $('esporta-scelte').hidden = !scegliendo;
+  $('esporta-avanzamento').hidden = fase !== 'corso';
+  $('esporta-destinazione').hidden = fase === 'corso';
+  const riga = id => $(id).closest('dl > div');
+  riga('esporta-orari').hidden = !scegliendo || !valido;
+  riga('esporta-cartella').hidden = $('esporta-cambia').hidden = fase === 'riuscita';
+  riga('esporta-contenuto').hidden = fase !== 'riuscita';
+  riga('esporta-nome').firstElementChild.textContent = fase === 'fallita' ? 'Pacchetto non creato' : 'Pacchetto';
+  $('esporta-nome').textContent = PACCHETTO;
+  $('esporta-cartella').textContent = CARTELLE[esporta.cartella];
+  const [sinistra, destra] = TASTI[fase];
+  $('esporta-annulla').textContent = sinistra;
+  $('esporta-avvia').textContent = destra;
+  $('esporta-avvia').hidden = !destra;
+  $('esporta-avvia').disabled = scegliendo && !valido;
+}
+
+function avanza(percento) {
+  const barra = $('esporta-avanzamento').firstElementChild;
+  barra.setAttribute('aria-valuenow', percento);
+  barra.firstElementChild.style.width = `${percento}%`;
+  $('esporta-avanzamento').querySelector('output').textContent = `${percento}%`;
+}
+
+$('esporta-apri').addEventListener('click', () => {
+  scelte();
+  passaA('scelta');
+  $('esporta').showModal();
+  $('esporta-t').focus();
+});
+$('esporta-avvia').addEventListener('click', () => {
+  if (esporta.fase === 'riuscita') return;
+  $('esporta-contenuto').replaceChildren(...contenuto().map(riga => el('li', '', riga)));
+  let percento = 0;
+  avanza(percento);
+  passaA('corso');
+  $('esporta-t').focus();
+  esporta.timer = setInterval(() => {
+    avanza(percento += 10);
+    if (percento < (fallisce ? 60 : 100)) return;
+    clearInterval(esporta.timer);
+    passaA(fallisce ? 'fallita' : 'riuscita');
+  }, 100);
+});
+$('esporta-annulla').addEventListener('click', () => $('esporta').close());
+$('esporta').addEventListener('close', () => clearInterval(esporta.timer));
+$('esporta-cambia').addEventListener('click', () => {
+  esporta.cartella = (esporta.cartella + 1) % CARTELLE.length;
+  $('esporta-cartella').textContent = CARTELLE[esporta.cartella];
+});
+
+rifai();
+new ResizeObserver(disegna).observe($('fogli'));
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', disegna);
+await document.fonts.ready;
+disegna();
+document.body.dataset.pronta = '';
+</script>
+</body>
+</html>
