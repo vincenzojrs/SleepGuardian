@@ -92,6 +92,17 @@ Le stesse parole in tutte le app. Valgono per ciò che si legge a schermo: i for
 
 In Sleep Guardian "evento" resta la parola per gli eventi respiratori.
 
+Il titolo di una sessione si ricava dall'ora di inizio, nello stesso modo nell'elenco, in testata e nel menu:
+
+| Inizio | Titolo |
+|---|---|
+| Dalle 18:00 alle 04:59 | La notte a cui appartiene. Il 15 gennaio alle 22:46 e il 16 gennaio alle 01:11 sono entrambe "Notte tra il 15 e il 16 gennaio 2026" |
+| Dalle 05:00 alle 17:59 | Il giorno: "16 gennaio 2026" |
+
+- L'ora di inizio non sta nel titolo ma accanto, tra i dati della sessione.
+- A cavallo di un mese o di un anno: "Notte tra il 31 dicembre 2026 e il 1 gennaio 2027".
+- Articolo davanti a ogni giorno, con l'apostrofo per 8 e 11: "Notte tra l'8 e il 9".
+
 ## Accessibilità
 
 Testo 4,5:1, campi e contorno del focus 3:1. Comandi alti almeno 36 px al computer, 44 px su schermo stretto o al tocco. Nelle righe fitte di tabelle ed elenchi è ammessa la misura compatta, 28 px (`comando-compatto`), mai per un'azione principale. Tutto si fa da tastiera, focus sempre visibile. Nessuna informazione solo al passaggio del mouse. Se aggiungi animazioni, rispetta "riduci movimento".
