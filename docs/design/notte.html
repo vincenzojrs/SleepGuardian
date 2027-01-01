@@ -603,7 +603,7 @@ const nota = annota($('nota'), {
     if (da === null || (fine && (a === null || a <= da))) {
       return nota.error('Scrivi le ore come hh:mm:ss, dentro la notte, con la fine dopo l\'inizio.');
     }
-    const campi = {famiglia: 'tuoi', tipo: tipo || 'Nota', da_ms: da, a_ms: a, testo: testo.trim() || tipo || 'Nota'};
+    const campi = {famiglia: 'tuoi', tipo: tipo || 'Nota', da_ms: da, a_ms: a, testo: testo.trim()};
     if (stato.modifica) Object.assign(stato.modifica, campi);
     else stato.voci.push({...campi, id: `v${prossima++}`});
     chiudi();
