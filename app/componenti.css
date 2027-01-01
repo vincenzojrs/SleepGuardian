@@ -128,8 +128,8 @@
 .ap-shift :disabled{background-color:var(--filetto);border-color:var(--filetto)}
 .ap-shift>.ap-comandi{grid-column:1/-1}
 /* Nelle app da computer la freccia è disegnata: il select di sistema in WebKit è più basso dei campi accanto. */
-:is(.ap-telaio,.ap-finestra,.ap-shift) select{-webkit-appearance:none;appearance:none;padding-right:var(--spazio-8);background-image:linear-gradient(45deg,transparent 50%,var(--testo-secondario) 50%),linear-gradient(135deg,var(--testo-secondario) 50%,transparent 50%);background-position:right 16px center,right 11px center;background-size:5px 5px;background-repeat:no-repeat}
-:is(.ap-telaio,.ap-finestra,.ap-shift) select:disabled{background-color:var(--filetto);border-color:var(--filetto);cursor:default}
+:is(.ap-telaio,.ap-finestra,.ap-shift,.avv-tabella-filtri) select{-webkit-appearance:none;appearance:none;padding-right:var(--spazio-8);background-image:linear-gradient(45deg,transparent 50%,var(--testo-secondario) 50%),linear-gradient(135deg,var(--testo-secondario) 50%,transparent 50%);background-position:right 16px center,right 11px center;background-size:5px 5px;background-repeat:no-repeat}
+:is(.ap-telaio,.ap-finestra,.ap-shift,.avv-tabella-filtri) select:disabled{background-color:var(--filetto);border-color:var(--filetto);cursor:default}
 /* I comandi stanno sempre accanto al nome. Se l'ampiezza non ci sta va sotto, e la casella resta in alto a destra. */
 .ap-media{display:flex;align-items:flex-start;gap:var(--spazio-2) var(--spazio-4)}
 /* Nome e legenda insieme sono alti quanto i comandi: accendendo la media il grafico non scende. */
@@ -157,11 +157,18 @@
 .ap-scelta{display:grid;grid-template-columns:18px minmax(0,1fr);gap:var(--spazio-3);align-items:start;padding:var(--spazio-3) 0;border-bottom:1px solid var(--filetto);cursor:pointer}
 :not(.ap-scelta)+.ap-scelta{border-top:1px solid var(--filetto)}
 .ap-scelta input{width:18px;height:18px;margin:1px 0 0;accent-color:var(--accento)}
-.ap-scelta strong{display:block;font-weight:600}
+.ap-scelta strong{display:block;font-size:14px;font-weight:600}
 .ap-scelta .ap-nota{display:block}
 .ap-scelta:has(:disabled){cursor:default}
-.ap-destinazione{display:flex;align-items:center;justify-content:space-between;gap:var(--spazio-4)}
-.ap-destinazione>dl{min-width:0}
+.ap-destinazione{display:flex;align-items:flex-end;justify-content:space-between;gap:var(--spazio-4)}
+.ap-destinazione>dl{display:flex;flex-direction:column;gap:var(--spazio-3);min-width:0}
+.ap-destinazione dd{font-size:14px;font-weight:400;font-variant-numeric:tabular-nums}
+.ap-destinazione ul{margin:0;padding-left:var(--spazio-5)}
+/* Il titolo riceve il focus solo per i lettori di schermo. */
+.ap-finestra h2[tabindex="-1"]:focus{outline:none}
+.ap-finestra [hidden],.ap-avanzamento[hidden]{display:none}
+/* La piccola tabella degli orari sotto i campi dello Shift. */
+.ap-shift-orari{max-width:420px}
 .ap-avanzamento{display:flex;align-items:center;gap:var(--spazio-3)}
 .ap-avanzamento .ap-barra{flex:1}
 .ap-avanzamento output{min-width:5ch;text-align:right;font-variant-numeric:tabular-nums}

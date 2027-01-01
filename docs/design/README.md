@@ -141,7 +141,10 @@ La regola comune, in [`comuni/ui/gesti.js`](comuni/ui/gesti.js). Sleep Guardian 
 - Il grafico si vede subito, senza scorrere, a 1120 x 760. Ciò che sta sopra resta basso: titolo e comandi, tre riquadri, la riga dello Shift.
 - La barra di navigazione sta 48 px sopra il fondo della finestra.
 - Il menu a sinistra non scorre con la pagina.
-- Sotto i 1000 px la colonna di destra lascia il posto alla tabella, con gli stessi filtri, e i dettagli della sessione si chiudono in "Dettagli".
+- Sotto i 1000 px la colonna di destra lascia il posto alla tabella, che ha i filtri per famiglia e, con "Rilevati", quelli per tipo, e i dettagli della sessione si chiudono in "Dettagli".
+- "Avvenimenti della notte" parla come la colonna di destra: una sola dimensione di testo, l'ora come testo semplice, tutta la riga cliccabile, gli stessi tasti a icona. Niente collegamenti e niente pillole nelle righe.
+- "Esporta" ha lo stesso ordine ovunque: scelte, Orari, Pacchetto, Salva in, pulsanti.
+- Le spiegazioni lunghe stanno chiuse in "Come vengono trovati". A vista resta una riga.
 - Un grafico senza nessun dato mostra solo "Nessun dato": niente avvenimenti, perché non ci sarebbe una curva a cui riferirli.
 
 ## Usarlo in un'altra app

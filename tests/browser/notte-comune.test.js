@@ -253,3 +253,205 @@ for (const [where, list, after] of [['colonna', '#colonna-righe', '#colonna-tito
     }
   }));
 }
+
+// Le tre zone confrontate con le app vere: Shift temporale, tabella ed Esporta.
+const APPS = ['polarpap', 'emgpap'];
+const LOOK = ['font-size', 'font-weight', 'color', 'background-color', 'border-top-left-radius', 'border-top-color'];
+// Lo stile calcolato del primo elemento di ogni selettore; l'altezza solo per i comandi, le righe dipendono dal testo.
+const looks = (page, parts) => page.evaluate(([parts, LOOK]) => Object.fromEntries(parts.map(selector => {
+  const el = document.querySelector(selector);
+  if (!el) return [selector, 'manca'];
+  const style = getComputedStyle(el);
+  const found = LOOK.map(name => style.getPropertyValue(name));
+  if (el.matches('input,select,button')) found.push(`${el.getBoundingClientRect().height}px`);
+  return [selector, found.join('; ')];
+})), [parts, LOOK]);
+const openAll = page => page.evaluate(() => { for (const d of document.querySelectorAll('details')) d.open = true; });
+const SHIFT = ['#shift label', '#shift select', '#shift input', '#shift-nota', '#shift-orari th:nth-child(2)', '#shift-orari tbody th', '#shift-orari td', '#shift-resta', '#shift-riassunto'];
+const TABLE = ['#famiglie button', '#famiglie button[aria-pressed="true"]', '#tutti thead th', '#righe .voce-riga', '#righe td:nth-child(3)', '#righe td:nth-child(4)', '#righe .avv-vuota', '#righe .avv-tasto', '#tutti-nota', '#tutti-come summary', '#tutti-come p'];
+const EXPORT = ['#esporta h2', '#esporta-testo', '#esporta .ap-scelta strong', '#esporta .ap-scelta .ap-nota', '#esporta dt', '#esporta-orari', '#esporta-nome', '#esporta-cartella', '#esporta-cambia', '#esporta-annulla', '#esporta-avvia'];
+
+const compare = async (engine, t) => {
+  const found = {};
+  for (const app of APPS) await night(app, {engine}, async page => {
+    await openAll(page);
+    const shift = await looks(page, SHIFT);
+    const table = await looks(page, TABLE);
+    await page.locator('#esporta-apri').click();
+    found[app] = {...shift, ...table, ...await looks(page, EXPORT)};
+  });
+  assert.deepEqual(Object.entries(found.polarpap).filter(([, v]) => v === 'manca'), []);
+  assert.deepEqual(found.emgpap, found.polarpap);
+};
+test('Shift, tabella ed Esporta hanno gli stessi stili calcolati nelle due varianti', () => compare(browser));
+test('in WebKit: stessi stili nelle due varianti', async t => {
+  let engine;
+  try { engine = await webkit.launch(); } catch { return t.skip('WebKit non installato'); }
+  try { await compare(engine); } finally { await engine.close(); }
+});
+
+for (const app of APPS) {
+  test(`${app}: Shift temporale, note, tabella e riassunto`, () => night(app, {}, async page => {
+    await openAll(page);
+    const summary = page.locator('#shift-riassunto');
+    const shifted = () => page.locator('#shift-orari tbody tr').evaluateAll(rows => rows.map(r => [...r.children].map(c => c.textContent)));
+    assert.equal(await page.locator('#shift-nota').textContent(), '+ : l\'orologio del PAP è avanti, gli orari esportati si spostano in avanti');
+    assert.equal(await page.locator('#shift-resta').textContent(), 'Lo shift si applica a tutto ciò che esporti e resta ricordato per questa sessione. Gli originali non cambiano.');
+    assert.deepEqual(await page.locator('#shift-orari thead th').allTextContents(), ['Estremo', 'Originale', 'Con lo shift']);
+    assert.equal(await summary.textContent(), 'Nessuno');
+    await page.getByLabel('Ore', {exact: true}).fill('1');
+    await page.getByLabel('Minuti', {exact: true}).fill('2');
+    assert.equal(await summary.textContent(), '+1 h 2 min');
+    assert.deepEqual(await shifted(), [['Inizio', '22:46:00', '23:48:00'], ['Fine', '05:40:00', '06:42:00']]);
+    await page.locator('#shift select').selectOption('-');
+    assert.equal(await summary.textContent(), '-1 h 2 min');
+    assert.deepEqual((await shifted())[0], ['Inizio', '22:46:00', '21:44:00']);
+    const error = page.locator('#shift-errore');
+    assert.equal(await error.isVisible(), false);
+    await page.getByLabel('Minuti', {exact: true}).fill('75');
+    assert.equal(await error.isVisible(), true);
+    assert.equal(await summary.textContent(), 'Non valido');
+    assert.deepEqual((await shifted())[0], ['Inizio', '22:46:00', '-']);
+    const [field, shown] = await Promise.all([page.locator('#shift').boundingBox(), error.boundingBox()]);
+    assert.ok(shown.y >= field.y + field.height, 'l\'errore sta sotto i campi');
+  }));
+
+  for (const width of [1120, 900]) {
+    test(`${app} a ${width}: la tabella ha un solo testo, senza collegamenti né pillole`, () => night(app, {width}, async page => {
+      await openAll(page);
+      const styles = await page.locator('#righe td, #righe .voce-riga').evaluateAll(cells => [...new Set(cells.map(c => `${getComputedStyle(c).fontSize} ${getComputedStyle(c).fontWeight}`))]);
+      assert.deepEqual(styles, ['13px 400']);
+      const heads = await page.locator('#tutti thead th').evaluateAll(cells => [...new Set(cells.map(c => `${getComputedStyle(c).fontSize} ${getComputedStyle(c).fontWeight}`))]);
+      assert.deepEqual(heads, ['12px 400']);
+      assert.deepEqual(await page.locator('#tutti thead th').allTextContents(), ['Inizio', 'Fine', 'Avvenimento', 'Dettaglio', 'Comandi']);
+      assert.equal(await page.locator('#righe a').count(), 0);
+      const time = await page.locator('#righe .voce-riga').first().evaluate(b => [getComputedStyle(b).borderTopWidth, getComputedStyle(b).backgroundColor, getComputedStyle(b).textDecorationLine, getComputedStyle(b).paddingLeft]);
+      assert.deepEqual(time, ['0px', 'rgba(0, 0, 0, 0)', 'none', '0px']);
+      // Nessun comando scritto: solo tondi a icona da 28 px.
+      const commands = await page.locator('#righe .avv-comandi button').evaluateAll(list => [...new Set(list.map(b => `${b.textContent}|${b.getBoundingClientRect().width}x${b.getBoundingClientRect().height}|${getComputedStyle(b).borderRadius}`))]);
+      assert.deepEqual(commands, ['|28x28|50%']);
+      const [scroll, client] = await page.locator('#tutti .ap-scorre').evaluate(el => [el.scrollWidth, el.clientWidth]);
+      assert.ok(scroll <= client, `la tabella è larga ${scroll} su ${client}`);
+    }));
+  }
+
+  test(`${app}: filtri con il conteggio, tipo dei rilevati e riga eliminata`, () => night(app, {}, async page => {
+    await page.clock.install();
+    await page.reload();
+    await page.locator('body[data-pronta]').waitFor();
+    await openAll(page);
+    const filters = page.locator('#famiglie button');
+    assert.deepEqual((await filters.allTextContents()).map(s => s.replace(/ \d+$/, '')), ['Tutto', 'Rilevati', 'Tuoi', 'Sospetto', 'Assente', 'Eliminati']);
+    const kind = page.locator('#tipo');
+    assert.equal(await kind.isVisible(), false);
+    await page.getByRole('button', {name: /^Rilevati/}).click();
+    assert.equal(await kind.isVisible(), true);
+    assert.deepEqual(await kind.evaluate(el => [el.getBoundingClientRect().height, getComputedStyle(el).appearance]), [36, 'none']);
+    assert.deepEqual(await kind.locator('option').allTextContents(), app === 'polarpap' ? ['Tutti', 'Battito', 'R-R', 'HRV'] : ['Tutti', 'Lunghe', 'Brevi', 'Punte']);
+    const all = await page.locator('#righe tr').count();
+    await kind.selectOption({index: 1});
+    assert.ok(await page.locator('#righe tr').count() < all);
+    await kind.selectOption({index: 0});
+    await page.getByRole('button', {name: /^Eliminati/}).click();
+    const gone = page.locator('#righe tr').first();
+    const lines = await gone.locator('td:nth-child(-n+4)').evaluateAll(cells => cells.map(c => getComputedStyle(c).textDecorationLine));
+    assert.deepEqual(lines, Array(4).fill('line-through'));
+    assert.equal(await gone.locator('.voce-riga').evaluate(b => getComputedStyle(b).textDecorationLine), 'line-through');
+    assert.equal(await gone.getByRole('button', {name: /^Recupera/}).count(), 1);
+  }));
+
+  test(`${app}: nella tabella un clic sceglie la riga, un comando no, e le frecce si muovono`, () => night(app, {}, async page => {
+    await openAll(page);
+    const zoom = async () => view(page);
+    const before = await zoom();
+    const chosen = () => page.locator('#righe tr:has([aria-current])').evaluateAll(rows => rows.map(r => r.dataset.chiave));
+    const third = page.locator('#righe tr').nth(2);
+    await third.locator('td').nth(3).click();
+    assert.deepEqual(await chosen(), [await third.getAttribute('data-chiave')]);
+    assert.match(await point(page), /^Punto alle /);
+    assert.equal(await zoom(), before);
+    assert.notEqual(await third.evaluate(tr => getComputedStyle(tr).backgroundColor), 'rgba(0, 0, 0, 0)');
+    await page.locator('#righe tr').nth(1).getByRole('button', {name: /^Elimina/}).click();
+    assert.deepEqual(await chosen(), [await third.getAttribute('data-chiave')]);
+    // Un solo fermo del Tab: la riga scelta.
+    const stops = await page.locator('#righe button').evaluateAll(list => [...new Set(list.filter(b => b.tabIndex === 0).map(b => b.closest('tr').dataset.chiave))]);
+    assert.equal(stops.length, 1);
+    await third.locator('.voce-riga').focus();
+    const here = () => page.evaluate(() => [...document.querySelectorAll('#righe tr')].indexOf(document.activeElement.closest('tr')));
+    await page.keyboard.press('ArrowDown');
+    assert.equal(await here(), 3);
+    assert.deepEqual(await chosen(), [await page.locator('#righe tr').nth(3).getAttribute('data-chiave')]);
+    await page.keyboard.press('ArrowUp');
+    assert.equal(await here(), 2);
+    assert.equal(await zoom(), before);
+  }));
+
+  test(`${app}: Esporta si apre, ha sempre lo stesso ordine, avanza e riesce`, () => night(app, {}, async page => {
+    await page.clock.install();
+    await page.reload();
+    await page.locator('body[data-pronta]').waitFor();
+    const dialog = page.locator('#esporta');
+    const open = async () => page.locator('#esporta-apri').click();
+    await open();
+    assert.equal(await dialog.locator('h2').textContent(), 'Esporta per Sleep Guardian');
+    assert.equal(await page.locator('#esporta-testo').textContent(),
+      `Sleep Guardian riceve un solo file con tutti i dati. Scegli che cosa aggiungere ${app === 'polarpap' ? 'ai segnali originali' : 'al segnale originale'}: la sessione resta invariata.`);
+    assert.deepEqual(await dialog.locator('.ap-scelta strong').allTextContents(), app === 'polarpap'
+      ? ['Segnali originali', 'Note e avvenimenti', 'Medie mobili', 'Escludi gli R-R che tornano indietro nel tempo']
+      : ['Segnale originale', 'Note e avvenimenti', 'Medie mobili']);
+    const first = dialog.getByRole('checkbox').first();
+    assert.deepEqual([await first.isChecked(), await first.isDisabled()], [true, true]);
+    assert.deepEqual(await dialog.locator('dt:visible').allTextContents(), ['Orari', 'Pacchetto', 'Salva in']);
+    const gaps = await dialog.locator('.ap-destinazione dl > div:visible').evaluateAll(list => list.slice(1).map((el, i) => el.getBoundingClientRect().top - list[i].getBoundingClientRect().bottom));
+    assert.equal(gaps.length, 2);
+    assert.equal(gaps[0], gaps[1]);
+    await page.keyboard.press('Escape');
+    assert.equal(await dialog.isVisible(), false);
+    await open();
+    await page.locator('#esporta-annulla').click();
+    assert.equal(await dialog.isVisible(), false);
+    await open();
+    await page.locator('#esporta-avvia').click();
+    assert.equal(await dialog.locator('h2').textContent(), 'Esportazione in corso...');
+    assert.equal(await page.locator('#esporta-cambia').isVisible(), false);
+    await page.clock.runFor(500);
+    assert.match(await dialog.locator('output').textContent(), /^\d+%$/);
+    await page.clock.runFor(2000);
+    assert.equal(await dialog.locator('h2').textContent(), 'Esportazione riuscita');
+    assert.deepEqual(await dialog.locator('dt:visible').allTextContents(), ['Pacchetto', 'Contenuto']);
+    await page.locator('#esporta-annulla').click();
+    assert.equal(await dialog.isVisible(), false);
+    // Dopo aver chiuso durante l'avanzamento, riaprendo si riparte dalle scelte.
+    await open();
+    await page.locator('#esporta-avvia').click();
+    await page.keyboard.press('Escape');
+    await page.clock.runFor(3000);
+    await open();
+    assert.equal(await dialog.locator('h2').textContent(), 'Esporta per Sleep Guardian');
+  }));
+
+  test(`${app}: Esporta fallita offre Riprova e si può cambiare cartella`, () => night(app, {}, async page => {
+    await page.goto(`${ORIGIN}/docs/design/notte.html?app=${app}&esporta=errore`);
+    await page.locator('body[data-pronta]').waitFor();
+    await page.clock.install();
+    await page.locator('#esporta-apri').click();
+    await page.locator('#esporta-avvia').click();
+    await page.clock.runFor(2500);
+    assert.equal(await page.locator('#esporta h2').textContent(), 'Esportazione non riuscita');
+    assert.equal(await page.locator('#esporta .ap-errore').isVisible(), true);
+    assert.equal(await page.locator('#esporta-avvia').textContent(), 'Riprova');
+    const folder = page.locator('#esporta-cartella');
+    const was = await folder.textContent();
+    await page.locator('#esporta-cambia').click();
+    assert.notEqual(await folder.textContent(), was);
+  }));
+
+  test(`${app} sotto i 1000 px: legenda equidistante da Shift e primo grafico`, () => night(app, {width: 900}, async page => {
+    const gaps = await page.evaluate(() => {
+      const box = s => document.querySelector(s).getBoundingClientRect();
+      const legend = box('#legenda-riga');
+      return [legend.top - document.getElementById('shift').closest('details').getBoundingClientRect().bottom, box('.ap-grafici').top - legend.bottom];
+    });
+    assert.deepEqual(gaps, [6, 6]);
+  }));
+}

@@ -265,6 +265,38 @@
     return li;
   }
 
+  // Una riga della tabella degli avvenimenti: Inizio, Fine, Avvenimento, Dettaglio, comandi.
+  // L'ora è il pulsante della riga (`voce-riga`: `giro` e `frecce` valgono anche sul `tbody`).
+  function rigaTabella({ chiave, ora, fine, nome, dettaglio, sbarrata, comandi, scegli }) {
+    const tr = el("tr", sbarrata ? "avv-tr avv-tr--eliminata" : "avv-tr");
+    tr.dataset.chiave = chiave;
+    const cella = (testo) => (testo ? el("td", "", testo) : el("td", "avv-vuota", "-"));
+    const inizio = el("td");
+    const voce = bottone("voce-riga");
+    voce.textContent = ora;
+    voce.addEventListener("click", scegli);
+    inizio.append(voce);
+    if (sbarrata) inizio.append(el("span", "solo-lettori", "eliminato"));
+    const ultima = el("td");
+    if (comandi.length) {
+      const box = el("span", "avv-comandi");
+      box.append(...comandi);
+      ultima.append(box);
+    }
+    tr.append(inizio, cella(fine), cella(nome), cella(dettaglio), ultima);
+    // Un clic ovunque nella riga la sceglie; i pulsanti fanno da sé.
+    tr.addEventListener("click", (evento) => evento.target.closest("button") || scegli());
+    return tr;
+  }
+
+  // Quante righe mostra la tabella: oltre, si restringe con i filtri.
+  const RIGHE = 500;
+  function taglia(lista) {
+    const oltre = lista.length - RIGHE;
+    const altre = oltre > 0 ? `${oltre === 1 ? "Un altro" : `Altri ${oltre}`}: restringi con i filtri` : "";
+    return { viste: lista.slice(0, RIGHE), altre };
+  }
+
   // Nel giro del Tab resta una riga sola: quella di `chiave`, che è la scelta, o la prima.
   function giro(ul, chiave) {
     const righe = [...ul.children];
@@ -285,7 +317,7 @@
       const verso = { ArrowUp: -1, ArrowDown: 1 }[evento.key];
       if (!verso || evento.altKey || evento.ctrlKey || evento.metaKey || evento.shiftKey) return;
       const righe = [...ul.children];
-      const qui = righe.indexOf(evento.target.closest("li"));
+      const qui = righe.indexOf(evento.target.closest("li") ?? evento.target.closest("tr"));
       if (qui < 0) return;
       evento.preventDefault();
       evento.stopPropagation();
@@ -375,7 +407,7 @@
     return nodo;
   }
 
-  const avvenimenti = { FAMIGLIE, nelTratto, conta, sfondo, sopra, motivo, miniatura, legenda, menu, tasto, riga, giro, frecce, icona, rimozioni, ripristino, attese: rimozioni() };
+  const avvenimenti = { FAMIGLIE, nelTratto, conta, sfondo, sopra, motivo, miniatura, legenda, menu, tasto, riga, rigaTabella, taglia, giro, frecce, icona, rimozioni, ripristino, attese: rimozioni() };
   if (typeof module === "object") module.exports = avvenimenti;
   else window.avvenimenti = avvenimenti;
 })();

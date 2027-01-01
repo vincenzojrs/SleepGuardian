@@ -42,10 +42,10 @@
 .avv-menu .avv-riga--eliminata .voce-riga { text-decoration: line-through; color: var(--testo-secondario); }
 /* La stessa larghezza con uno, due o nessun pulsante: ore e testi restano incolonnati. */
 .avv-comandi { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--spazio-1); min-width: calc(2 * var(--comando-compatto) + var(--spazio-1)); margin-left: auto; }
-.avv-menu .avv-comandi button { min-height: var(--comando-compatto); padding: 0 var(--spazio-2); border: 1px solid var(--bordo-comando); border-radius: var(--raggio-pillola); background: var(--superficie); color: var(--testo); font: inherit; font-size: 12px; cursor: pointer; }
-.avv-menu .avv-comandi button.avv-tasto { display: grid; place-items: center; box-sizing: border-box; flex: none; width: var(--comando-compatto); min-width: var(--comando-compatto); height: var(--comando-compatto); padding: 0; border-radius: 50%; }
-.avv-menu .avv-comandi button:hover { background: var(--superficie-quieta); }
-.avv-menu .avv-comandi button[aria-pressed="true"] { background: var(--accento-tenue); border-color: var(--accento-contorno); color: var(--accento-forte); }
+:is(.avv-menu, .avv-tr) .avv-comandi button { min-height: var(--comando-compatto); padding: 0 var(--spazio-2); border: 1px solid var(--bordo-comando); border-radius: var(--raggio-pillola); background: var(--superficie); color: var(--testo); font: inherit; font-size: 12px; cursor: pointer; }
+:is(.avv-menu, .avv-tr) .avv-comandi button.avv-tasto { display: grid; place-items: center; box-sizing: border-box; flex: none; width: var(--comando-compatto); min-width: var(--comando-compatto); height: var(--comando-compatto); padding: 0; border-radius: 50%; }
+:is(.avv-menu, .avv-tr) .avv-comandi button:hover { background: var(--superficie-quieta); }
+:is(.avv-menu, .avv-tr) .avv-comandi button[aria-pressed="true"] { background: var(--accento-tenue); border-color: var(--accento-contorno); color: var(--accento-forte); }
 .avv-icona { display: block; flex: none; width: 10px; height: 10px; background: currentColor; }
 .avv-icona--elimina { clip-path: polygon(1px 0, 5px 4px, 9px 0, 10px 1px, 6px 5px, 10px 9px, 9px 10px, 5px 6px, 1px 10px, 0 9px, 4px 5px, 0 1px); }
 .avv-icona--modifica { clip-path: path("M0 10 0 7.5 5.8 1.7 8.3 4.2 2.5 10ZM6.5 1 7.5 0 10 2.5 9 3.5Z"); }
@@ -53,10 +53,33 @@
 .avv-icona--elenco { clip-path: path("M0 1H2V3H0ZM3.5 1H10V3H3.5ZM0 4H2V6H0ZM3.5 4H10V6H3.5ZM0 7H2V9H0ZM3.5 7H10V9H3.5Z"); }
 
 /* La riga in attesa di essere rimossa: barrata, con "Ripristina" e il tempo che scorre. */
-.avv-ripristina, .avv-menu .avv-comandi button.avv-ripristina { position: relative; overflow: hidden; min-height: var(--comando-compatto); padding: 0 var(--spazio-3); border: 1px solid var(--accento-contorno); border-radius: var(--raggio-pillola); background: var(--superficie); color: var(--accento-forte); font: inherit; font-size: 12px; cursor: pointer; }
+.avv-ripristina, :is(.avv-menu, .avv-tr) .avv-comandi button.avv-ripristina { position: relative; overflow: hidden; min-height: var(--comando-compatto); padding: 0 var(--spazio-3); border: 1px solid var(--accento-contorno); border-radius: var(--raggio-pillola); background: var(--superficie); color: var(--accento-forte); font: inherit; font-size: 12px; cursor: pointer; }
 .avv-ripristina::after { content: ""; position: absolute; left: 0; bottom: 0; height: 3px; width: 100%; background: var(--accento); transform-origin: left; animation: avv-scorre 5s linear var(--trascorso, 0ms) forwards; }
 @keyframes avv-scorre { to { transform: scaleX(0); } }
 tr:has(.avv-ripristina) > :not(:last-child) { text-decoration: line-through; color: var(--testo-secondario); }
+
+/* La tabella degli avvenimenti: le stesse parole della colonna, un testo solo (13 px, peso 400). La riga intera si clicca. */
+.avv-tabella-filtri { display: flex; flex-wrap: wrap; align-items: center; gap: var(--spazio-2); }
+.avv-tabella-filtri .ap-selettore { flex-wrap: wrap; }
+.avv-tabella-filtri .ap-selettore button { font-size: 13px; font-weight: 500; }
+.avv-tabella-filtri select { min-height: var(--spazio-8); padding-left: var(--spazio-3); border: 1px solid var(--bordo-campo); border-radius: var(--raggio-scheda); background-color: var(--superficie); color: var(--testo); font: inherit; font-size: 13px; }
+.ap-tabella tbody tr.avv-tr > td { padding: var(--spazio-2) var(--spazio-4) var(--spazio-2) 0; vertical-align: middle; }
+.ap-tabella tbody tr:last-child.avv-tr > td { border-bottom: 0; }
+.ap-tabella th:first-child.avv-inizio, .ap-tabella tbody tr.avv-tr > td:first-child { padding-left: var(--spazio-2); white-space: nowrap; }
+.avv-tr > td:nth-child(2), .avv-tr > td:nth-child(3) { white-space: nowrap; }
+.avv-tr > td:last-child { text-align: right; }
+.avv-tr > td:nth-child(4) { width: 100%; white-space: pre-line; overflow-wrap: anywhere; }
+.avv-tr { cursor: pointer; }
+.avv-tr:hover { background: var(--superficie-quieta); }
+.avv-tr:has(.voce-riga[aria-current="true"]) { background: var(--accento-tenue); }
+.avv-tr .voce-riga { min-height: var(--comando-compatto); padding: 0; border: 0; border-radius: 0; background: none; color: inherit; font: inherit; text-decoration: inherit; cursor: pointer; }
+.avv-tr .avv-comandi { flex-wrap: nowrap; }
+.avv-tr > .avv-vuota { color: var(--testo-secondario); }
+.avv-tr--eliminata > :not(:last-child) { text-decoration: line-through; color: var(--testo-secondario); }
+.avv-come { font-size: 12px; line-height: 18px; color: var(--testo-secondario); }
+.avv-come summary { min-height: var(--comando-compatto); line-height: var(--comando-compatto); cursor: pointer; }
+.avv-come p { margin: var(--spazio-1) 0 0; }
+.avv-come ul { margin: var(--spazio-1) 0 0; padding-left: var(--spazio-5); }
 
 /* Le icone dei pulsanti con un solo simbolo, disegnate: al centro per costruzione. */
 .avv-icona--piu { clip-path: polygon(4px 0, 6px 0, 6px 4px, 10px 4px, 10px 6px, 6px 6px, 6px 10px, 4px 10px, 4px 6px, 0 6px, 0 4px, 4px 4px); }

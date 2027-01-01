@@ -27,4 +27,5 @@ Quattro: Battito (bpm), R-R (ms), HRV - RMSSD (ms), ECG (mV), alti 200 px. Filtr
 - Riquadri della notte: Durata, Battito medio, Interruzioni.
 - Dettagli della sessione: Stato se non è "Completata", Fascia, Fuso orario, Cartella.
 - Scelte rapide della nota, con l'etichetta "Tipo": Risveglio, Movimento. Nessuna è scelta in partenza.
-- Esporta: note e anomalie, medie mobili, "Escludi gli R-R che tornano indietro nel tempo".
+- Esporta: "Segnali originali": "Sempre inclusi: ECG, battito, R-R e HRV con i valori registrati."; note e avvenimenti, medie mobili (la HRV vale solo per RMSSD su R-R filtrati, e se resta fuori lo si dice) e per ultima "Escludi gli R-R che tornano indietro nel tempo" (non sta più nello Shift temporale).
+- Tabella degli avvenimenti: Anomalia battito, Anomalia R-R, Anomalia HRV, Interruzione, Nota; dettaglio come "82 bpm, mediana 60 bpm". In "Come vengono trovati": le soglie per battito, R-R e HRV, la regola della mediana, "Valori di partenza, non validati.", la barretta sopra i grafici, "Quelle non eliminate entrano nell'esportazione come confermate", "HRV: battiti NN non verificati. Non per diagnosi."

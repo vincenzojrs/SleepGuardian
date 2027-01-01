@@ -439,3 +439,49 @@ test("un assente tagliato dal margine non ha il bordo da quel lato", () => {
   assert.deepEqual(bordi(-100, 2000), []);
   assert.deepEqual(bordi(0, 1000), [50, 1049]);
 });
+
+const cella = (td) => tutti(td).map((n) => n.textContent).join("");
+
+test("una riga di tabella: inizio, fine, avvenimento, dettaglio e comandi; le celle vuote hanno il trattino", () => {
+  dom();
+  const fatto = [];
+  const croce = avv.tasto("elimina", "elimina", "Elimina la nota delle 01:00:00", () => {});
+  const tr = avv.rigaTabella({ chiave: "v1", ora: "01:00:00", nome: "Nota", dettaglio: "Bagno", comandi: [croce], scegli: () => fatto.push("scelta") });
+  assert.equal(tr.tag, "tr");
+  assert.equal(tr.dataset.chiave, "v1");
+  assert.equal(tr.className, "avv-tr");
+  assert.deepEqual(tr.children.map(cella), ["01:00:00", "-", "Nota", "Bagno", ""]);
+  assert.equal(tr.children[1].className, "avv-vuota");
+  const ora = tr.children[0].children[0];
+  assert.deepEqual([ora.tag, ora.type, ora.className], ["button", "button", "voce-riga"]);
+  assert.deepEqual(tr.children[4].children[0].children, [croce]);
+  // Senza dettaglio e fine due trattini grigi; senza comandi la cella resta vuota.
+  const vuota = avv.rigaTabella({ chiave: "v2", ora: "02:00:00", nome: "Assente", comandi: [], scegli() {} });
+  assert.deepEqual(vuota.children.map((td) => [cella(td), td.className]), [["02:00:00", ""], ["-", "avv-vuota"], ["Assente", ""], ["-", "avv-vuota"], ["", ""]]);
+});
+
+test("il clic sulla riga la sceglie, quello su un comando no", () => {
+  dom();
+  const fatto = [];
+  const tr = avv.rigaTabella({ chiave: "v1", ora: "01:00:00", nome: "Nota", comandi: [], scegli: () => fatto.push("scelta") });
+  tr.ascolti.click({ target: { closest: () => null } });
+  tr.ascolti.click({ target: { closest: (s) => (s === "button" ? {} : null) } });
+  assert.deepEqual(fatto, ["scelta"]);
+  // L'ora è un pulsante: il suo clic (anche da Invio) sceglie da sé.
+  tr.children[0].children[0].ascolti.click({});
+  assert.deepEqual(fatto, ["scelta", "scelta"]);
+});
+
+test("una riga eliminata lo dice anche a chi non vede la barra", () => {
+  dom();
+  const tr = avv.rigaTabella({ chiave: "v1", ora: "01:00:00", fine: "01:00:02", nome: "Breve", dettaglio: "2 s", sbarrata: true, comandi: [], scegli() {} });
+  assert.equal(tr.className, "avv-tr avv-tr--eliminata");
+  assert.deepEqual(tr.children.map(cella).slice(0, 4), ["01:00:00eliminato", "01:00:02", "Breve", "2 s"]);
+});
+
+test("la tabella si ferma a 500 righe e dice quante mancano", () => {
+  const lista = Array.from({ length: 1400 }, (_, i) => i);
+  assert.deepEqual(avv.taglia(lista), { viste: lista.slice(0, 500), altre: "Altri 900: restringi con i filtri" });
+  assert.deepEqual(avv.taglia(lista.slice(0, 500)), { viste: lista.slice(0, 500), altre: "" });
+  assert.equal(avv.taglia(lista.slice(0, 501)).altre, "Un altro: restringi con i filtri");
+});

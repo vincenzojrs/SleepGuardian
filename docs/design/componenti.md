@@ -218,14 +218,50 @@ Classi: `ap-scheda ap-richiudibile` sul `<details>`, `ap-sezione`, `ap-riassunto
 
 ## Shift temporale
 
-I quattro campi per spostare gli orari: Verso, Ore, Minuti, Secondi.
+I campi per spostare gli orari e ciò che ne segue. Uguale nelle due app.
 
-- Quattro colonne; sotto, la riga dei comandi.
-- Se non si può salvare, `ap-errore` sopra i comandi, a tutta larghezza. Ciò che è scritto resta.
-- Per spegnere tutto usa `disabled` sul `fieldset`.
-- Sta di solito in un Richiudibile, con il valore scelto nel riassunto.
+Sta in un Richiudibile. Nel riassunto, chiuso: "Nessuno", oppure il valore col segno ("+1 h 2 min"; le parti a zero non si scrivono), "Non valido", o "Non disponibile".
 
-Classi: `ap-shift` sul `fieldset`, con `ap-campo` e `ap-comandi`.
+In quest'ordine:
+
+1. Quattro campi in quattro colonne, Verso, Ore, Minuti, Secondi: alti 36 px, stesso raggio (`raggio-scheda`), stesso carattere (14 px); il Verso ha la freccia disegnata.
+2. Se il valore non vale, `ap-errore` sotto i campi, a tutta larghezza: "Shift temporale non valido: scrivi numeri interi senza segno, con minuti e secondi da 0 a 59, al massimo 24 ore." Ciò che è scritto resta.
+3. Nota 12 px: "+ : l'orologio del PAP è avanti, gli orari esportati si spostano in avanti".
+4. Tabella piccola (al massimo 420 px): righe Inizio e Fine, colonne "Originale" e "Con lo shift". Tutto a peso 400, 13 px; intestazioni 12 px grigie. Con un valore non valido "Con lo shift" mostra "-".
+5. Nota 12 px: "Lo shift si applica a tutto ciò che esporti e resta ricordato per questa sessione. Gli originali non cambiano."
+
+Stati:
+
+- Già applicato (copia con shift): `ap-avviso` prima dell'ultima nota: "Shift già applicato. Questa sessione è già una copia con shift X. Un nuovo shift si somma a quello. Sleep Guardian legge lo shift dalla sessione e non lo applica una seconda volta. In totale Y."
+- Non disponibile: al posto di tutto, una nota con il motivo.
+- Avviso sugli orari della sessione (per esempio il fuso): `ap-avviso` sopra i campi.
+- Per spegnere tutto usa `disabled` sul `fieldset`. Un errore di salvataggio segue le regole di "Errore".
+
+Classi: `ap-shift` sul `fieldset` con `ap-campo`, `ap-nota`, `ap-tabella ap-shift-orari`.
+
+## Tabella degli avvenimenti
+
+Tutti gli avvenimenti della notte, in un Richiudibile "Avvenimenti della notte". Parla la lingua della colonna di destra, con un solo testo.
+
+In quest'ordine:
+
+1. Avvisi, se servono: errore di un comando, note bloccate, dati incompleti.
+2. Filtri per famiglia con il conteggio: Tutto, Rilevati, Tuoi, Sospetto, Assente, Eliminati (`ap-selettore`, 13 px, peso 500; vanno a capo se non ci stanno). Se un conteggio non si sa, "-". "Tutto" lascia fuori gli eliminati.
+3. Con "Rilevati" scelto, accanto, un select per tipo: Tutti, Lunghe, Brevi, Punte in EMGPAP; Tutti, Battito, R-R, HRV in PolarPAP. È lo stesso filtro della colonna, e la sostituisce quando la colonna non c'è.
+4. Colonne: Inizio, Fine, Avvenimento, Dettaglio, comandi (intestazione solo per i lettori di schermo). Celle 13 px, peso 400, colore del testo, cifre tabulari; intestazioni 12 px, peso 400, grigie; Fine o Dettaglio senza valore "-" in grigio; senza comandi la cella resta vuota. Il testo di una nota va a capo in Dettaglio.
+5. "Non ci sono voci.", o "Le note non si possono leggere.", se la tabella è vuota.
+6. Oltre 500 righe si mostrano le prime 500 e sotto "Altri N: restringi con i filtri".
+7. Nota: "Un clic su una riga fissa lì il punto, senza cambiare la durata. Non è una diagnosi."
+8. `<details>` "Come vengono trovati", chiuso, 12 px: la spiegazione di ciascuna app.
+
+Righe:
+
+- L'ora è testo semplice, né collegamento né pillola. Tutta la riga si clicca e fissa il punto senza cambiare la durata della vista. Al passaggio fondo `superficie-quieta`, scelta `accento-tenue`.
+- Comandi: i tasti tondi a icona della colonna, 28 px (modifica, elimina, recupera). Scritto resta solo "Ripristina". Un comando non sceglie la riga.
+- Riga eliminata o in attesa: ora, avvenimento e dettaglio barrati e grigi.
+- Tastiera: l'ora è un pulsante senza ornamenti; un solo fermo del Tab per la tabella, frecce su e giù.
+
+Classi e funzioni: `avv-tabella-filtri`, `ap-tabella` dentro `ap-scorre`, `avv-come` sul `<details>`. Le righe le crea `avvenimenti.rigaTabella`, il limite `avvenimenti.taglia`, la tastiera `avvenimenti.giro` e `avvenimenti.frecce` sul `tbody`; i tasti `avvenimenti.tasto` e `avvenimenti.ripristino`.
 
 ## Media mobile
 
@@ -240,15 +276,26 @@ Classi: `ap-media` con `ap-media-nome` (`ap-sezione` e `ap-media-legenda`, con `
 
 ## Esporta
 
-La finestra per esportare una sessione: scelta, in corso, riuscito, errore.
+La finestra per esportare una sessione. Una sola, uguale nelle due app: `<dialog>` aperto con `showModal()`, largo 560 px; Esc e "Annulla" la chiudono. Se è bassa i pulsanti restano a portata.
 
-- Un `<dialog>` aperto con `showModal()`, largo 560 px. Esc lo chiude.
-- Ogni scelta ha un titolo e una spiegazione. Ciò che è sempre incluso è spuntato e spento.
-- La destinazione si vede prima di esportare, con "Cambia...".
-- Se la finestra è bassa i pulsanti restano a portata.
-- In corso: nome della fase, barra e percentuale. L'errore segue le regole di "Errore" e lascia le scelte com'erano.
+La scelta, in quest'ordine:
 
-Classi: `ap-finestra`, `ap-scelta`, `ap-destinazione`, `ap-avanzamento` (con `ap-barra`), `ap-comandi ap-finestra-azioni`.
+1. Titolo 18 px, 600: "Esporta per Sleep Guardian".
+2. Testo 14 px: "Sleep Guardian riceve un solo file con tutti i dati. Scegli che cosa aggiungere ai segnali originali: la sessione resta invariata." (EMGPAP: "al segnale originale").
+3. Avvisi ed errori: fuso orario, sessione che non si può esportare, shift non valido (allora "Orari" sparisce ed "Esporta" è spento).
+4. Scelte, ognuna con la casella, titolo 14 px 600 e spiegazione 12 px: "Segnali originali" o "Segnale originale" (spuntata e spenta), "Note e avvenimenti", "Medie mobili" (spenta se nessuna è accesa, e lo dice), e in PolarPAP per ultima "Escludi gli R-R che tornano indietro nel tempo".
+5. Orari, Pacchetto, Salva in con "Cambia...": etichette 12 px grigie, valori 14 px peso 400, la stessa distanza fra le tre coppie.
+6. "Annulla" ed "Esporta".
+
+"Orari": "Come registrati: nessuno shift temporale.", oppure "Shift temporale di X: si applica a tutto il pacchetto."; su una copia già spostata, "Già spostata di X." davanti.
+
+Gli altri stati:
+
+- In corso, "Esportazione in corso...": "Preparo il pacchetto. La sessione di partenza resta invariata.", barra, percentuale, "Annulla esportazione".
+- Riuscito, "Esportazione riuscita": "La sessione di partenza è invariata. Importa questo file in Sleep Guardian. Se esporti e importi di nuovo, la registrazione si aggiorna senza doppioni.", Pacchetto, Contenuto (elenco di ciò che c'è dentro, shift compreso), "Chiudi" e "Mostra nella cartella".
+- Errore, "Esportazione non riuscita": il motivo in `ap-errore`, "La sessione è invariata e non è rimasto nessun file incompleto. Le tue scelte sono ancora qui.", "Pacchetto non creato", "Salva in" con "Cambia...", "Chiudi" e "Riprova".
+
+Classi: `ap-finestra`, `ap-scelta`, `ap-destinazione` (un `dl` con un `div` per coppia, poi il pulsante), `ap-avanzamento` (con `ap-barra`), `ap-comandi ap-finestra-azioni`.
 
 ## Pagina della sessione
 

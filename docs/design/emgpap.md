@@ -28,4 +28,5 @@ Uno, il segnale (mV, 100 Hz), alto 312 px, con il nome del sensore che si può c
 - Riquadri della notte: Durata, Avvenimenti, Segnale non usabile.
 - Dettagli della sessione: Difetti, Origine dell'ora, Fuso orario, File originali, Cartella.
 - Scelte rapide della nota, con l'etichetta "Testo rapido": la parola entra nel testo. "Risveglio", non "Sveglia".
-- Esporta: il pacchetto per Sleep Guardian, con le medie mobili.
+- Esporta: il pacchetto per Sleep Guardian. "Segnale originale": "Sempre incluso: EMG in mV a 100 Hz, compresi i tratti difettosi."; poi note e avvenimenti e medie mobili.
+- Tabella degli avvenimenti: tipi Lunga, Breve, Punta (più Saturazione e Marcatore); dettaglio come "1,5 s, +98 mV, forza 147". In "Come vengono trovati": "I rilevati sono trovati in automatico, almeno 5 mV sopra il riposo per almeno 50 ms: punte sotto 0,25 s, brevi fino a 2 s, lunghe oltre. La forza è in mV per secondi. Quelli che non servono si eliminano; per correggerne uno, eliminalo e crea una nota."
