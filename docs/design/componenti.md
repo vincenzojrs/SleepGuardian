@@ -246,10 +246,10 @@ Tutti gli avvenimenti della notte, in un Richiudibile "Avvenimenti della notte".
 In quest'ordine:
 
 1. Avvisi, se servono: errore di un comando, note bloccate, dati incompleti.
-2. Filtri per famiglia con il conteggio: Tutto, Rilevati, Tuoi, Sospetto, Assente, Eliminati (`ap-selettore`, 13 px, peso 500; vanno a capo se non ci stanno). Se un conteggio non si sa, "-". "Tutto" lascia fuori gli eliminati.
+2. Filtri per famiglia con il conteggio: Tutto, Rilevati, Tuoi, Sospetto, Assente, Eliminati (`ap-selettore`, 13 px, peso 500; vanno a capo se non ci stanno). Se un conteggio non si sa, "-". "Tutto" lascia fuori gli eliminati. Il numero è sempre quello delle righe che il filtro mostra: nei 5 secondi per ripristinare, una nota resta in "Tutto" e "Tuoi", barrata, e solo il riassunto la conta tra gli eliminati.
 3. Con "Rilevati" scelto, accanto, un select per tipo: Tutti, Lunghe, Brevi, Punte in EMGPAP; Tutti, Battito, R-R, HRV in PolarPAP. È lo stesso filtro della colonna, e la sostituisce quando la colonna non c'è.
 4. Colonne: Inizio, Fine, Avvenimento, Dettaglio, comandi (intestazione solo per i lettori di schermo). Celle 13 px, peso 400, colore del testo, cifre tabulari; intestazioni 12 px, peso 400, grigie; Fine o Dettaglio senza valore "-" in grigio; senza comandi la cella resta vuota. Il testo di una nota va a capo in Dettaglio.
-5. "Non ci sono voci.", o "Le note non si possono leggere.", se la tabella è vuota.
+5. "Non ci sono avvenimenti.", o "Le note non si possono leggere.", se la tabella è vuota.
 6. Oltre 500 righe si mostrano le prime 500 e sotto "Altri N: restringi con i filtri".
 7. Nota: "Un clic su una riga fissa lì il punto, senza cambiare la durata. Non è una diagnosi."
 8. `<details>` "Come vengono trovati", chiuso, 12 px: la spiegazione di ciascuna app.
