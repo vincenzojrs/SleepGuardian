@@ -119,7 +119,7 @@ test("il menu ha riepilogo, titolo col conteggio, filtri, nota, errore, vuoto ed
     ["avv-legenda", "colonna-titolo", "colonna-conta", "colonna-altre", "colonna-errore", "colonna-vuota", "colonna-righe"],
   );
   assert.deepEqual(tutti(radice).filter((n) => n.textContent).map((n) => n.textContent),
-    ["Riepilogo segnaposti", "Nel tratto visibile", "Tutte", "Lunghe", "Brevi", "Punte"]);
+    ["Riepilogo avvenimenti", "Nel tratto visibile", "Tutte", "Lunghe", "Brevi", "Punte"]);
   assert.equal(per(radice, "colonna-errore").className, "ap-errore");
   const filtri = tutti(radice).filter((n) => n.dataset.colonna);
   filtri[2].ascolti.click();
@@ -131,10 +131,12 @@ test("il menu ha riepilogo, titolo col conteggio, filtri, nota, errore, vuoto ed
 test("il conteggio e la nota di ciò che il filtro nasconde", () => {
   const radice = dom()("section");
   const menu = avv.menu(radice, { filtri: [["tutte", "Tutte"]], scegli() {} });
-  menu.conta(31);
-  assert.equal(per(radice, "colonna-conta").textContent, "31 voci");
-  menu.conta(1);
-  assert.equal(per(radice, "colonna-conta").textContent, "1 voce");
+  menu.conta(25);
+  assert.equal(per(radice, "colonna-conta").textContent, "25 in elenco");
+  menu.conta(25, 3);
+  assert.equal(per(radice, "colonna-conta").textContent, "25 in elenco, 3 eliminati");
+  menu.conta(1, 1);
+  assert.equal(per(radice, "colonna-conta").textContent, "1 in elenco, 1 eliminato");
   // Se non si sa, niente numero.
   menu.conta(null);
   assert.equal(per(radice, "colonna-conta").textContent, "");
@@ -317,4 +319,98 @@ test("il pulsante Ripristina porta il tempo già passato, e un doppio clic non l
   assert.deepEqual(fatti, []);
   nodo.ascolti.click({ detail: 1 });
   assert.deepEqual(fatti, ["via"]);
+});
+
+test("l'assente ha due bordi di 1 px, sopra il suo grigio", () => {
+  const { g, fatti } = tela();
+  avv.sopra(g, [voce("assente", 300, 400)], geo, (t) => t);
+  assert.deepEqual(
+    fatti.filter(([k, stile]) => k === "fillRect" && stile === "--bordo-campo").map((f) => f.slice(2)),
+    [[350, 48, 1, 100], [449, 48, 1, 100]],
+  );
+});
+
+test("una riga con testo mostra il testo, intero nel title; senza, il tipo", () => {
+  dom();
+  const seconda = (testo) => avv.riga({ chiave: "n1", ora: "01:00:00", tipo: "Nota", testo, comandi: [], scegli() {} }).children[0].children[1];
+  assert.deepEqual([seconda("Acqua bevuta").textContent, seconda("Acqua bevuta").title], ["Acqua bevuta", "Acqua bevuta"]);
+  assert.deepEqual([seconda("").textContent, seconda("").title], ["Nota", undefined]);
+  assert.deepEqual([seconda(undefined).textContent, seconda(undefined).title], ["Nota", undefined]);
+});
+
+// Un elenco di righe quanto basta a `giro` e `frecce`; `fuoco.su` è l'ultimo pulsante col focus.
+function elenco(...chiavi) {
+  const fuoco = { su: null };
+  const ascolti = {};
+  const ul = { children: [], addEventListener: (tipo, fai) => (ascolti[tipo] = fai) };
+  const pulsante = (li, className) => ({
+    className, attributi: {}, tabIndex: 0,
+    setAttribute(k, v) { this.attributi[k] = v; },
+    removeAttribute(k) { delete this.attributi[k]; },
+    closest: (s) => (s === "li" ? li : null),
+    focus() { fuoco.su = `${li.dataset.chiave} ${className}`; },
+  });
+  const riempi = (nuove) => {
+    ul.children = nuove.map((chiave) => {
+      const li = { dataset: { chiave } };
+      const nodi = [pulsante(li, "voce-riga"), pulsante(li, "avv-tasto")];
+      li.querySelectorAll = () => nodi;
+      li.querySelector = () => nodi[0];
+      return li;
+    });
+  };
+  riempi(chiavi);
+  const premi = (key, indice, altro = {}) => {
+    const evento = { key, target: ul.children[indice].querySelector(), ...altro, fermato: [] };
+    evento.preventDefault = () => evento.fermato.push("default");
+    evento.stopPropagation = () => evento.fermato.push("propagation");
+    ascolti.keydown(evento);
+    return evento.fermato;
+  };
+  const tab = () => ul.children.map((li) => li.querySelectorAll().map((b) => b.tabIndex));
+  const correnti = () => ul.children.filter((li) => li.querySelector().attributi["aria-current"] === "true").map((li) => li.dataset.chiave);
+  return { ul, fuoco, riempi, premi, tab, correnti };
+}
+
+test("nel giro del Tab resta una riga sola: la scelta, o la prima", () => {
+  const { ul, tab, correnti } = elenco("a", "b", "c");
+  avv.giro(ul, "b");
+  assert.deepEqual(tab(), [[-1, -1], [0, 0], [-1, -1]]);
+  assert.deepEqual(correnti(), ["b"]);
+  avv.giro(ul, null);
+  assert.deepEqual(tab(), [[0, 0], [-1, -1], [-1, -1]]);
+  assert.deepEqual(correnti(), []);
+  avv.giro(ul, "z");
+  assert.deepEqual([tab()[0], correnti()], [[0, 0], []]);
+  avv.giro({ children: [] }, "a");
+});
+
+test("su e giù passano alla riga accanto, col focus, e ai bordi restano fermi", () => {
+  const { ul, fuoco, premi, tab, correnti } = elenco("a", "b", "c");
+  const scelte = [];
+  avv.frecce(ul, (chiave) => scelte.push(chiave));
+  assert.deepEqual(premi("ArrowDown", 0), ["default", "propagation"]);
+  assert.deepEqual([scelte, fuoco.su, correnti()], [["b"], "b voce-riga", ["b"]]);
+  assert.deepEqual(tab(), [[-1, -1], [0, 0], [-1, -1]]);
+  premi("ArrowUp", 1);
+  assert.deepEqual([scelte, fuoco.su], [["b", "a"], "a voce-riga"]);
+  assert.deepEqual(premi("ArrowUp", 0), ["default", "propagation"]);
+  premi("ArrowDown", 2);
+  assert.deepEqual(scelte, ["b", "a"]);
+});
+
+test("con un modificatore o un altro tasto le frecce della colonna non fanno niente", () => {
+  const { ul, premi } = elenco("a", "b");
+  avv.frecce(ul, () => assert.fail("non doveva scegliere"));
+  for (const tasto of ["altKey", "ctrlKey", "metaKey", "shiftKey"]) assert.deepEqual(premi("ArrowDown", 0, { [tasto]: true }), []);
+  assert.deepEqual(premi("ArrowLeft", 0), []);
+  assert.deepEqual(premi("Enter", 0), []);
+});
+
+test("se la scelta ricrea le righe, il focus va a quella nuova", () => {
+  const { ul, fuoco, riempi, premi, tab } = elenco("a", "b");
+  avv.frecce(ul, () => riempi(["nuova", "a", "b"]));
+  premi("ArrowDown", 0);
+  assert.equal(fuoco.su, "b voce-riga");
+  assert.deepEqual(tab(), [[-1, -1], [-1, -1], [0, 0]]);
 });
