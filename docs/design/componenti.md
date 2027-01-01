@@ -311,7 +311,7 @@ Classi: `chip-elenco` per l'elenco di un gruppo.
 Mouse e tastiera dei grafici, uguali in tutte le app, in [`gesti.js`](comuni/ui/gesti.js).
 
 - Clic, trascina, doppio clic, Maiusc e trascina; Esc, A, Invio, frecce, Inizio e Fine.
-- Invio, sul grafico, fissa il punto al centro.
+- Invio, sul grafico, vale come il clic: sul punto fissato se si vede, altrimenti al centro.
 - L'app passa al modulo le sue operazioni (`gesti({grafici, ...})`) e chiama `annulla()` quando cambia sessione.
 - Cosa fa ogni gesto è nella tabella "Gesti sui grafici di una notte" di `README.md`.
 - Ciò che si fa con il mouse si fa anche da tastiera o con i comandi del Navigatore.

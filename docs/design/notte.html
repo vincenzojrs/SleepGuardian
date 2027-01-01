@@ -88,7 +88,7 @@ body { margin: 0 }
 <dialog class="ap-finestra" id="bozza" aria-labelledby="bozza-t">
   <h2 id="bozza-t">Nota non salvata</h2>
   <p>Ciò che hai scritto andrà perso.</p>
-  <form method="dialog" class="ap-comandi ap-finestra-azioni"><button class="ap-btn" autofocus>Continua a scrivere</button><button class="ap-btn ap-btn--contesto" value="scarta">Scarta il testo</button></form>
+  <form method="dialog" class="ap-comandi ap-finestra-azioni"><button class="ap-btn" autofocus>Continua a scrivere</button><button class="ap-btn" value="scarta">Scarta il testo</button></form>
 </dialog>
 
 <script type="module">
@@ -438,9 +438,23 @@ function scegli(chiave) {
   rifai();
 }
 
+// Rifà le righe di `lista` senza perdere il focus: resta sulla riga; se è sparita passa a quella
+// vicina, o ad `altrimenti`. La pagina non scorre.
+function conFuoco(lista, altrimenti, rifalle) {
+  const qui = document.activeElement?.closest?.('[data-chiave]');
+  if (!lista.contains(qui)) return rifalle();
+  const {azione} = document.activeElement.dataset;
+  const chiavi = [...lista.children].map(riga => riga.dataset.chiave);
+  const posto = chiavi.indexOf(qui.dataset.chiave);
+  rifalle();
+  const trova = chiave => lista.querySelector(`[data-chiave="${chiave}"]`);
+  const riga = trova(qui.dataset.chiave);
+  const vicina = [...chiavi.slice(posto + 1), ...chiavi.slice(0, posto).reverse()].map(trova).find(altra => altra?.querySelector('button'));
+  const comando = riga && azione && (riga.querySelector(`[data-azione="${azione}"]`) ?? riga.querySelector('[data-azione="ripristina"]'));
+  (comando || (riga ?? vicina)?.querySelector('button') || altrimenti).focus({preventScroll: true});
+}
+
 function colonna() {
-  const attuale = document.activeElement?.closest?.('#colonna-righe li');
-  const fuoco = attuale && {chiave: attuale.dataset.chiave, azione: document.activeElement.dataset.azione};
   const {start, stop} = stato.vista;
   const visibili = inOrdine(avvenimenti.nelTratto(stato.voci, start, stop));
   const mostrate = visibili.filter(passa);
@@ -450,21 +464,20 @@ function colonna() {
   menu.altre(visibili.filter(v => !eliminata(v) && !passa(v)).length);
   $('colonna-vuota').hidden = mostrate.length > 0;
   $('colonna-vuota').textContent = 'Nessun avvenimento in questo tratto.';
-  righeColonna.replaceChildren(...mostrate.map(v => avvenimenti.riga({chiave: v.id, ora: ora(v.da_ms), tipo: v.tipo, testo: v.testo,
-    scelta: v.id === stato.scelta, sbarrata: eliminata(v), comandi: comandiDi(v), scegli: () => scegli(v.id)})));
-  avvenimenti.giro(righeColonna, stato.scelta);
-  if (fuoco) {
-    const li = righeColonna.querySelector(`li[data-chiave="${fuoco.chiave}"]`);
-    (li?.querySelector(fuoco.azione ? `[data-azione="${fuoco.azione}"]` : '.voce-riga') ?? li?.querySelector('button'))?.focus({preventScroll: true});
-  }
+  conFuoco(righeColonna, $('colonna-titolo'), () => {
+    righeColonna.replaceChildren(...mostrate.map(v => avvenimenti.riga({chiave: v.id, ora: ora(v.da_ms), tipo: v.tipo, testo: v.testo,
+      scelta: v.id === stato.scelta, sbarrata: eliminata(v), comandi: comandiDi(v), scegli: () => scegli(v.id)})));
+    avvenimenti.giro(righeColonna, stato.scelta);
+  });
 }
 avvenimenti.frecce(righeColonna, scegli);
 
 function tabella() {
   $('tutti-riassunto').textContent = riassunto(stato.voci);
   for (const b of $('filtri').children) b.setAttribute('aria-pressed', String(b.value === stato.filtro));
-  $('righe').replaceChildren(...inOrdine(stato.voci).filter(passa).map(v => {
+  conFuoco($('righe'), document.querySelector('#tutti > summary'), () => $('righe').replaceChildren(...inOrdine(stato.voci).filter(passa).map(v => {
     const tr = el('tr');
+    tr.dataset.chiave = v.id;
     const comandi = el('div', 'ap-comandi');
     comandi.append(...comandiDi(v, true));
     const ultima = el('td');
@@ -473,7 +486,7 @@ function tabella() {
     if (v.eliminata) for (const td of [testo]) td.replaceChildren(el('s', '', nomeDi(v)));
     tr.append(el('td', '', ora(v.da_ms)), el('td', '', avvenimenti.FAMIGLIE.find(([f]) => f === v.famiglia)[1]), testo, ultima);
     return tr;
-  }));
+  })));
 }
 
 function riquadri() {

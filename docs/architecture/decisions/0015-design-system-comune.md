@@ -32,7 +32,7 @@ Le app sono pagine semplici: copiare un file è il modo più corto per condivide
 
 - Una modifica comune richiede una PR qui e una in ogni app.
 - Il test dell'app scopre una copia modificata, non una copia vecchia: per quella c'è `node tools/design.js confronta`.
-- Sleep Guardian non segue ancora tutte le regole: oggi chiede conferma prima di togliere una nota. Si adegua con i ticket della sua interfaccia.
+- Sleep Guardian non segue ancora tutte le regole: oggi chiede conferma prima di togliere una nota e i tasti sui grafici sono in parte diversi (tabella in `docs/design/sleepguardian.md`). Si adegua con i ticket della sua interfaccia.
 
 ## Test
 

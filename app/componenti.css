@@ -83,8 +83,7 @@
 .ap-btn--compatto.ap-btn--icona{width:var(--comando-compatto);height:var(--comando-compatto);padding:0}
 /* Nelle app da computer l'azione principale è alta quanto gli altri pulsanti. */
 :is(.ap-telaio,.ap-finestra) .ap-btn--principale{min-height:var(--spazio-8)}
-/* Anche la finestrella della nota (annota.css), che non lo colora da sé. */
-.ap-campo ::placeholder,.ap .annota ::placeholder{color:var(--testo-secondario);opacity:1}
+.ap-campo ::placeholder{color:var(--testo-secondario);opacity:1}
 .ap-telaio{display:grid;grid-template-columns:200px minmax(0,1fr);min-height:100vh}
 .ap-fianco{position:sticky;top:0;align-self:start;height:100vh;overflow-y:auto;display:flex;flex-direction:column;gap:var(--spazio-6);padding:var(--spazio-5) var(--spazio-4);background:var(--superficie);border-right:1px solid var(--filetto)}
 .ap-fianco>*{flex:none}
@@ -126,9 +125,11 @@
 .ap-richiudibile>div{display:flex;flex-direction:column;gap:var(--spazio-3);padding:var(--spazio-3) 0}
 .ap-richiudibile>div>p{margin:0}
 .ap-shift{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--spazio-2);min-width:0;margin:0;padding:0;border:0}
-.ap-shift select{-webkit-appearance:menulist-button}
-.ap-shift :disabled{background:var(--filetto);border-color:var(--filetto)}
+.ap-shift :disabled{background-color:var(--filetto);border-color:var(--filetto)}
 .ap-shift>.ap-comandi{grid-column:1/-1}
+/* Nelle app da computer la freccia è disegnata: il select di sistema in WebKit è più basso dei campi accanto. */
+:is(.ap-telaio,.ap-finestra,.ap-shift) select{-webkit-appearance:none;appearance:none;padding-right:var(--spazio-8);background-image:linear-gradient(45deg,transparent 50%,var(--testo-secondario) 50%),linear-gradient(135deg,var(--testo-secondario) 50%,transparent 50%);background-position:right 16px center,right 11px center;background-size:5px 5px;background-repeat:no-repeat}
+:is(.ap-telaio,.ap-finestra,.ap-shift) select:disabled{background-color:var(--filetto);border-color:var(--filetto);cursor:default}
 /* I comandi stanno sempre accanto al nome. Se l'ampiezza non ci sta va sotto, e la casella resta in alto a destra. */
 .ap-media{display:flex;align-items:flex-start;gap:var(--spazio-2) var(--spazio-4)}
 /* Nome e legenda insieme sono alti quanto i comandi: accendendo la media il grafico non scende. */

@@ -134,7 +134,7 @@ test('un originale tolto viene segnalato e la sua copia resta', t => {
   esito(lancia('copia', ui), 0);
   fs.rmSync(path.join(sg, 'docs/design/comuni/ui/annota.css'));
   salva();
-  assert.match(esito(lancia('copia', ui), 0), /^ui\/annota\.css: non è più tra gli originali, resta nell'app$/m);
+  assert.match(esito(lancia('copia', ui), 0), /^ui\/annota\.css: non è più tra gli originali, resta nell'app/m);
   assert.equal(leggi('ui/annota.css'), '.nota {\n}\n');
   assert.equal(JSON.parse(leggi('ui-tests/design.json')).file['ui/annota.css'], undefined);
 });
@@ -199,4 +199,72 @@ test('un ostacolo nell\'app o un design.json rotto fermano la copia prima di scr
   prima = fotografia(app);
   assert.match(esito(lancia('copia', ui), 2), /design\.json/);
   assert.deepEqual(fotografia(app), prima);
+});
+
+test('un file tolto dagli originali resta segnalato, anche dopo altre copie, finché è nell\'app', t => {
+  const {sg, app, ui, salva, lancia, nellApp} = prepara(t);
+  esito(lancia('copia', ui), 0);
+  fs.rmSync(path.join(sg, 'docs/design/comuni/ui/annota.css'));
+  salva();
+  const riga = /^ui\/annota\.css: non è più tra gli originali/m;
+  assert.match(esito(lancia('confronta', ui), 1), riga);
+  for (let volta = 0; volta < 2; volta++) {
+    assert.match(esito(lancia('copia', ui), 0), riga);
+    assert.match(esito(lancia('confronta', ui), 1), riga);
+  }
+  esito(nellApp(), 0);
+  fs.rmSync(path.join(app, 'ui/annota.css'));
+  esito(lancia('confronta', ui), 0);
+  assert.doesNotMatch(esito(lancia('copia', ui), 0), riga);
+});
+
+test('senza design.json confronta lo dice ed esce con 1', t => {
+  const {app, ui, lancia} = prepara(t);
+  esito(lancia('copia', ui), 0);
+  fs.rmSync(path.join(app, 'ui-tests/design.json'));
+  assert.match(esito(lancia('confronta', ui), 1), /^design\.json: manca.*copia/m);
+});
+
+test('rifiuta una cartella che non si chiama ui o che sta in Sleep Guardian', t => {
+  const {sg, app, lancia} = prepara(t);
+  const altra = path.join(app, 'interfaccia'), dentro = path.join(sg, 'app/ui'), giro = path.join(app, 'giro/ui');
+  fs.mkdirSync(altra);
+  fs.mkdirSync(dentro);
+  fs.mkdirSync(path.dirname(giro));
+  fs.symlinkSync(dentro, giro);
+  for (const cartella of [altra, dentro, giro]) {
+    for (const comando of ['copia', 'confronta']) {
+      const detto = esito(lancia(comando, cartella), 2);
+      assert.equal(detto.trim().split('\n').length, 1, detto);
+    }
+  }
+  assert.deepEqual(fs.readdirSync(altra), []);
+  assert.deepEqual(fs.readdirSync(dentro), []);
+});
+
+test('un collegamento simbolico al posto di una copia, anche rotto, blocca la copia senza scrivere dove punta', t => {
+  const {app, ui, lancia} = prepara(t);
+  esito(lancia('copia', ui), 0);
+  const fuori = path.join(app, '../fuori');
+  scrivi(path.join(fuori, 'uguale'), ORIGINALI['docs/design/comuni/ui/annota.js']);
+  scrivi(path.join(fuori, 'altro'), 'mio\n');
+  const collegati = {'ui/annota.js': 'uguale', 'ui/tokens.css': 'altro', 'ui/componenti.css': 'non-esiste', 'ui-tests/design.json': 'non-esiste-2'};
+  for (const [nome, dove] of Object.entries(collegati)) {
+    fs.rmSync(path.join(app, nome));
+    fs.symlinkSync(path.join(fuori, dove), path.join(app, nome));
+  }
+  const detto = esito(lancia('copia', ui), 1);
+  for (const nome of Object.keys(collegati)) assert.match(detto, new RegExp(`^ {2}${nome.replaceAll('.', '\\.')}$`, 'm'));
+  const confronto = esito(lancia('confronta', ui), 1);
+  assert.match(confronto, /^ui\/annota\.js: modificato nell'app$/m);
+  assert.match(confronto, /^ui\/componenti\.css: modificato nell'app$/m);
+  const intatti = () => {
+    assert.deepEqual(fs.readdirSync(fuori).sort(), ['altro', 'uguale']);
+    assert.equal(fs.readFileSync(path.join(fuori, 'altro'), 'utf8'), 'mio\n');
+  };
+  intatti();
+  esito(lancia('copia', ui, '--sovrascrivi'), 0);
+  intatti();
+  for (const nome of Object.keys(collegati)) assert.ok(fs.lstatSync(path.join(app, nome)).isFile(), nome);
+  esito(lancia('confronta', ui), 0);
 });

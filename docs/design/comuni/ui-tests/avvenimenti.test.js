@@ -414,3 +414,15 @@ test("se la scelta ricrea le righe, il focus va a quella nuova", () => {
   assert.equal(fuoco.su, "b voce-riga");
   assert.deepEqual(tab(), [[-1, -1], [-1, -1], [0, 0]]);
 });
+
+test("un assente tagliato dal margine non ha il bordo da quel lato", () => {
+  const bordi = (da, a) => {
+    const { g, fatti } = tela();
+    avv.sopra(g, [voce("assente", da, a)], geo, (t) => t);
+    return fatti.filter(([k, stile]) => k === "fillRect" && stile === "--bordo-campo").map((f) => f[2]);
+  };
+  assert.deepEqual(bordi(-100, 400), [449]);
+  assert.deepEqual(bordi(300, 2000), [350]);
+  assert.deepEqual(bordi(-100, 2000), []);
+  assert.deepEqual(bordi(0, 1000), [50, 1049]);
+});

@@ -12,8 +12,10 @@
 //   `istante` e `perLaNota` com'era quando il tasto del mouse è sceso;
 // - `vista()`: `{da, a}` o `null`; `mostra(da, a)`: ingrandisce o sposta;
 // - `istante(grafico, evento, disegnato)`, `largo(grafico)`: px della parte coi dati;
-// - `perLaNota(da, a, disegnato)`: vero se la nota aperta si prende il clic o Invio (`a` null), o il tratto;
-// - `clic(ms, evento, grafico)`: fissa il punto (da Invio senza `evento`);
+// - `perLaNota(da, a, disegnato, grafico)`: vero se la nota aperta si prende il clic o
+//   Invio (`a` null), o il tratto; da Invio `grafico` è quello col focus, o `undefined`;
+// - `clic(ms, evento, grafico)`: fissa il punto (da Invio senza `evento` e `grafico`);
+//   Invio vale sul punto fissato se si vede, altrimenti al centro della vista;
 // - `apriNota(ms)`: doppio clic; con la nota aperta non deve fare altro;
 // - `punto()`, `libera()`, `intera()`, `annota()` (tasto A; `false` se non può),
 //   `sposta(verso)`, `passo(verso)` (il punto), `fissa(ms)`; `verso` è -1 o 1;
@@ -79,7 +81,7 @@
         trascino = null;
         app.selezione?.(null);
         const esito = rilascio(fatto);
-        if (!esito || app.perLaNota(esito.da, esito.a ?? null, fatto.disegnato)) return;
+        if (!esito || app.perLaNota(esito.da, esito.a ?? null, fatto.disegnato, grafico)) return;
         if (esito.nome === "clic") app.clic(esito.da, evento, grafico);
         else app.mostra(esito.da, esito.a);
       });
@@ -97,6 +99,15 @@
       trascino = null;
       app.selezione?.(null);
     }
+
+    // Tenendo premuta la A che ha aperto la nota, le ripetizioni finirebbero nel campo. Una
+    // pressione nuova (non ripetuta) dice che il tasto si era alzato, anche se non si è visto.
+    let apertaDaA = false;
+    documento.addEventListener("keydown", (evento) => {
+      if (evento.key !== "a" && evento.key !== "A") return;
+      if (!evento.repeat) apertaDaA = false;
+      else if (apertaDaA) evento.preventDefault();
+    }, true);
 
     documento.addEventListener("keydown", (evento) => {
       const vista = app.vista();
@@ -116,9 +127,12 @@
         else app.intera();
       } else if (nome === "annota") {
         if (app.annota() === false) return;
+        apertaDaA = true;
       } else if (nome === "invio") {
-        const centro = Math.round((vista.da + vista.a) / 2);
-        if (!app.perLaNota(centro, null, disegnato)) app.clic(centro);
+        const punto = app.punto();
+        const ms = punto !== null && punto >= vista.da && punto <= vista.a ? punto : Math.round((vista.da + vista.a) / 2);
+        const grafico = [...app.grafici].find((g) => g === evento.target || evento.target.contains?.(g));
+        if (!app.perLaNota(ms, null, disegnato, grafico)) app.clic(ms);
       } else if (nome === "sposta") {
         app.sposta(verso);
       } else if (nome === "passo") {

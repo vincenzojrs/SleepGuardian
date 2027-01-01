@@ -60,7 +60,15 @@ Curve Glasgow: al massimo 3 insieme, in `testo`, distinte dal tratto (continuo, 
 
 ## Gesti sui grafici della notte
 
-Scelti dal proprietario il 29 dicembre 2026, oggi comuni a tutte le app: stanno in `README.md`. Ciò che si legge al passaggio del mouse sta anche nelle schede Eventi e Note.
+Scelti dal proprietario il 29 dicembre 2026. Con il mouse sono quelli di `README.md`. Con la tastiera oggi sono diversi:
+
+| Tasto | Oggi in Sleep Guardian | Regola comune |
+|---|---|---|
+| Frecce, sul grafico | Muovono il cursore, con Maiusc dieci volte tanto | Spostano la vista, come già fanno fuori dal grafico; con Maiusc spostano il punto |
+| A | Nessun effetto | Apre la nota sul punto fissato |
+| Invio una seconda volta, con la nota aperta | Chiude l'intervallo della nota | Non previsto: le ore si scrivono nella nota |
+
+Si allineano con i ticket dell'interfaccia. Prima va chiesto al proprietario se l'intervallo con due Invio resta, e in tal caso se vale per tutte le app. Ciò che si legge al passaggio del mouse sta anche nelle schede Eventi e Note.
 
 ## Simboli degli eventi
 

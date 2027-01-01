@@ -44,23 +44,26 @@ test("nei campi, con un dialogo o con Alt, Ctrl e Meta i tasti restano al browse
 });
 
 // Due grafici e un documento finti (EventTarget), e un'app che annota ciò che le si chiede.
-// Un px vale 10 ms e la vista va da 0 a 10000 ms su 1000 px.
+// Un px vale `disegnato.ms` (10) e la vista parte da 0-10000 su 1000 px, poi segue `mostra`.
 function banco(ops = {}) {
   const fatti = [];
-  const stato = { punto: null, dialogo: false, disegnato: { a_ms: 10000 } };
+  const stato = { punto: null, dialogo: false, disegnato: { ms: 10 }, vista: { da: 0, a: 10000 }, catture: [] };
   const documento = Object.assign(new EventTarget(), { querySelector: () => (stato.dialogo ? {} : null) });
-  const grafico = () => Object.assign(new EventTarget(), { setPointerCapture() {} });
+  const grafico = () => Object.assign(new EventTarget(), { setPointerCapture: (id) => stato.catture.push(id) });
   const grafici = [grafico(), grafico()];
   const chiede = (nome) => (...args) => fatti.push([nome, ...args]);
   const comandi = gesti({
     documento,
     grafici,
     disegnato: () => stato.disegnato,
-    vista: () => ({ da: 0, a: 10000 }),
-    mostra: chiede("mostra"),
-    istante: (el, evento) => evento.clientX * 10,
+    vista: () => stato.vista,
+    mostra: (da, a) => {
+      fatti.push(["mostra", da, a]);
+      stato.vista = { da, a };
+    },
+    istante: (el, evento, disegnato) => evento.clientX * disegnato.ms,
     largo: () => 1000,
-    selezione: (tratto) => tratto && fatti.push(["selezione", ...tratto]),
+    selezione: (tratto) => fatti.push(["selezione", tratto]),
     perLaNota: () => false,
     clic: (ms) => fatti.push(["clic", ms]),
     apriNota: chiede("apriNota"),
@@ -86,55 +89,81 @@ function banco(ops = {}) {
     mouse("pointerup", a, dati);
   };
   // Il bersaglio di un tasto: `dentro` sono i selettori che lo contengono.
-  const premi = (key, dentro = [".chart"], altro = {}) => {
+  const premi = (key, dentro = [".chart"], altro = {}, contiene = () => false) => {
     const evento = new Event("keydown", { cancelable: true });
-    const target = { closest: (s) => (dentro.some((d) => s.split(", ").includes(d)) ? {} : null) };
+    const target = { closest: (s) => (dentro.some((d) => s.split(", ").includes(d)) ? {} : null), contains: contiene };
     for (const [k, v] of Object.entries({ key, target, ...altro })) Object.defineProperty(evento, k, { value: v, configurable: true });
     documento.dispatchEvent(evento);
     return evento.defaultPrevented;
   };
-  return { fatti, stato, grafici, comandi, manda, mouse, trascina, premi };
+  // Ciò che si è chiesto, senza le selezioni.
+  const chieste = () => fatti.filter(([nome]) => nome !== "selezione");
+  return { fatti, chieste, stato, grafici, comandi, manda, mouse, trascina, premi };
 }
 
 test("sotto i 5 px è un clic, dal primo grafico o dal secondo", () => {
-  const { fatti, trascina, manda, grafici } = banco();
+  const { chieste, trascina, manda, grafici } = banco();
   trascina(100, 104);
   manda(grafici[1], "pointerdown", { clientX: 200 });
   manda(grafici[1], "pointerup", { clientX: 200 });
-  assert.deepEqual(fatti, [["clic", 1000], ["clic", 2000]]);
+  assert.deepEqual(chieste(), [["clic", 1000], ["clic", 2000]]);
 });
 
 test("da 5 px si trascina e al rilascio si ingrandisce, anche all'indietro", () => {
   const { fatti, trascina } = banco();
   trascina(300, 295);
-  assert.deepEqual(fatti, [["selezione", 2950, 3000], ["mostra", 2950, 3000]]);
+  assert.deepEqual(fatti, [["selezione", [2950, 3000]], ["selezione", null], ["mostra", 2950, 3000]]);
 });
 
-test("con la nota aperta clic e tratto sono suoi", () => {
+test("con la nota aperta clic e tratto sono suoi, e si sa da quale grafico", () => {
   const presi = [];
-  const { fatti, trascina } = banco({ perLaNota: (da, a, disegnato) => (presi.push([da, a, disegnato.a_ms]), true) });
+  const { chieste, trascina, grafici } = banco({ perLaNota: (da, a, disegnato, grafico) => (presi.push([da, a, grafico]), true) });
   trascina(100, 100);
   trascina(100, 200);
-  assert.deepEqual(presi, [[1000, null, 10000], [1000, 2000, 10000]]);
-  assert.deepEqual(fatti, [["selezione", 1000, 2000]]);
+  assert.deepEqual(presi, [[1000, null, grafici[0]], [1000, 2000, grafici[0]]]);
+  assert.deepEqual(chieste(), []);
+});
+
+test("un tratto in più passi vale sul disegno di quando si è premuto, anche se cambia", () => {
+  const presi = [];
+  const { fatti, stato, mouse } = banco({ perLaNota: (da, a, disegnato) => (presi.push([da, a, disegnato]), false) });
+  const premuto = stato.disegnato;
+  mouse("pointerdown", 100);
+  mouse("pointermove", 200);
+  stato.disegnato = { ms: 20 };
+  mouse("pointermove", 300);
+  mouse("pointerup", 300);
+  assert.deepEqual(fatti, [["selezione", [1000, 2000]], ["selezione", [1000, 3000]], ["selezione", null], ["mostra", 1000, 3000]]);
+  assert.equal(presi[0][2], premuto);
+});
+
+test("premendo, il grafico si prende il puntatore", () => {
+  const { stato, mouse } = banco();
+  mouse("pointerdown", 100, { pointerId: 7 });
+  assert.deepEqual(stato.catture, [7]);
 });
 
 test("Maiusc e trascina sposta la vista, e non diventa un clic", () => {
-  const { fatti, trascina } = banco();
-  trascina(500, 400, { shiftKey: true });
-  assert.deepEqual(fatti, [["mostra", 1000, 11000]]);
-  trascina(500, 500, { shiftKey: true });
-  assert.equal(fatti.length, 1);
+  const { chieste, mouse, trascina } = banco();
+  const shift = { shiftKey: true };
+  mouse("pointerdown", 500, shift);
+  mouse("pointermove", 400, shift);
+  mouse("pointermove", 300, shift);
+  mouse("pointerup", 300, shift);
+  // Ogni passo si conta dalla vista di partenza, non da quella appena spostata.
+  assert.deepEqual(chieste(), [["mostra", 1000, 11000], ["mostra", 2000, 12000]]);
+  trascina(500, 500, shift);
+  assert.equal(chieste().length, 2);
 });
 
 test("il doppio clic fissa il punto e apre la nota lì, senza ingrandire; con Maiusc niente", () => {
-  const { fatti, trascina, mouse } = banco();
+  const { chieste, trascina, mouse } = banco();
   trascina(100, 100);
   trascina(101, 101);
   mouse("dblclick", 101);
-  assert.deepEqual(fatti, [["clic", 1000], ["clic", 1010], ["apriNota", 1010]]);
+  assert.deepEqual(chieste(), [["clic", 1000], ["clic", 1010], ["apriNota", 1010]]);
   mouse("dblclick", 101, { shiftKey: true });
-  assert.equal(fatti.length, 3);
+  assert.equal(chieste().length, 3);
 });
 
 test("pointercancel e annulla() buttano il trascinamento", () => {
@@ -144,18 +173,19 @@ test("pointercancel e annulla() buttano il trascinamento", () => {
     b.mouse("pointermove", 200);
     butta(b);
     b.mouse("pointerup", 200);
-    assert.deepEqual(b.fatti, [["selezione", 1000, 2000]]);
+    assert.deepEqual(b.fatti.slice(0, 2), [["selezione", [1000, 2000]], ["selezione", null]]);
+    assert.deepEqual(b.chieste(), []);
   }
 });
 
 test("il tasto destro e un grafico non ancora disegnato non fanno niente", () => {
-  const { fatti, stato, trascina, mouse, premi } = banco();
+  const { chieste, stato, trascina, mouse, premi } = banco();
   trascina(100, 200, { button: 2 });
   stato.disegnato = null;
   trascina(100, 200);
   mouse("dblclick", 100);
   assert.equal(premi("ArrowLeft"), false);
-  assert.deepEqual(fatti, []);
+  assert.deepEqual(chieste(), []);
 });
 
 test("il puntatore si racconta all'app mentre si muove e quando esce", () => {
@@ -179,14 +209,16 @@ test("i tasti chiamano le operazioni dell'app e fermano il browser", () => {
   premi("ArrowRight", [], { shiftKey: true });
   premi("Home");
   premi("End");
-  assert.deepEqual(fatti, [["intera"], ["libera"], ["annota"], ["clic", 5000], ["sposta", -1], ["passo", 1], ["fissa", 0], ["fissa", 10000]]);
+  assert.deepEqual(fatti, [["intera"], ["libera"], ["annota"], ["clic", 50], ["sposta", -1], ["passo", 1], ["fissa", 0], ["fissa", 10000]]);
 });
 
 test("i tasti restano al browser nei campi, con un dialogo, fuori dalla vista o sui pulsanti del grafico", () => {
   let attivo = true;
   const { fatti, stato, premi } = banco({ attivo: () => attivo });
   assert.equal(premi("ArrowLeft", ["input"]), false);
+  assert.equal(premi("ArrowLeft", ["[contenteditable]"]), false);
   assert.equal(premi("Enter", [".chart", "button"]), false);
+  assert.equal(premi("Enter", [".chart", "summary"]), false);
   stato.dialogo = true;
   assert.equal(premi("ArrowLeft"), false);
   stato.dialogo = false;
@@ -205,4 +237,45 @@ test("con la nota aperta Invio sceglie il centro per la nota, senza fissare il p
   const { fatti, premi } = banco({ perLaNota: (da, a) => (presi.push([da, a]), true) });
   assert.equal(premi("Enter"), true);
   assert.deepEqual([presi, fatti], [[[5000, null]], []]);
+});
+
+test("Invio usa il punto fissato se si vede, altrimenti il centro", () => {
+  const presi = [];
+  let aperta = false;
+  const { chieste, stato, premi } = banco({ perLaNota: (da) => (aperta && presi.push(da), aperta) });
+  for (const punto of [2000, 0, 10000, 20000, null]) {
+    stato.punto = punto;
+    premi("Enter");
+  }
+  assert.deepEqual(chieste().map(([, ms]) => ms), [2000, 0, 10000, 5000, 5000]);
+  aperta = true;
+  stato.punto = 2000;
+  premi("Enter");
+  assert.deepEqual(presi, [2000]);
+});
+
+test("Invio dice alla nota il grafico col focus, se si capisce", () => {
+  const visti = [];
+  const { grafici, premi } = banco({ perLaNota: (da, a, disegnato, grafico) => (visti.push(grafico), true) });
+  premi("Enter", [".chart"], {}, (nodo) => nodo === grafici[1]);
+  premi("Enter");
+  assert.deepEqual(visti, [grafici[1], undefined]);
+});
+
+test("A tenuto premuto non scrive nella nota appena aperta, una A nuova sì", () => {
+  const { chieste, premi } = banco();
+  premi("a");
+  assert.equal(premi("a", ["textarea"], { repeat: true }), true);
+  assert.equal(premi("A", ["textarea"], { repeat: true }), true);
+  assert.equal(premi("a", [".chart"], { repeat: true }), true);
+  assert.equal(chieste().length, 1);
+  // Una pressione nuova: il rilascio c'è stato, anche se non si è visto (finestra senza fuoco).
+  assert.equal(premi("a", ["textarea"]), false);
+  assert.equal(premi("a", ["textarea"], { repeat: true }), false);
+});
+
+test("le ripetizioni di A restano libere se non è stata lei ad aprire la nota", () => {
+  const { premi } = banco({ annota: () => false });
+  premi("a");
+  assert.equal(premi("a", ["textarea"], { repeat: true }), false);
 });

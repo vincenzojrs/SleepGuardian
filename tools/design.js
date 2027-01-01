@@ -32,36 +32,49 @@ function elenco(ui) {
     fs.readdirSync(path.join(ROOT, cartella), {withFileTypes: true})
       .filter(f => f.isFile() && quali.test(f.name))
       .map(f => {
-        const nome = `${arrivo.replace(/^ui(?=\/|$)/, path.basename(ui))}/${f.name}`;
+        const nome = `${arrivo}/${f.name}`;
         return {da: path.join(ROOT, cartella, f.name), a: path.join(path.dirname(ui), nome), nome};
       }))
     .sort((a, b) => a.nome < b.nome ? -1 : 1);
 }
 
 const fileDesign = ui => path.join(path.dirname(ui), 'ui-tests/design.json');
-// Le impronte dell'ultima copia; senza design.json non ce ne sono.
-const precedenti = ui => {
-  if (!fs.existsSync(fileDesign(ui))) return {};
+// Quello che ha scritto l'ultima copia: le impronte in `file` e, in `tolti`, le copie rimaste di originali tolti.
+// Senza design.json è null.
+const precedente = ui => {
+  if (!fs.existsSync(fileDesign(ui))) return null;
   try {
-    return {...JSON.parse(fs.readFileSync(fileDesign(ui), 'utf8')).file};
+    return JSON.parse(fs.readFileSync(fileDesign(ui), 'utf8'));
   } catch (errore) {
     throw Error(`${fileDesign(ui)} non si legge: ${errore.message}`);
   }
 };
 
+const cosaCe = file => fs.lstatSync(file, {throwIfNoEntry: false}); // non segue i collegamenti
+const collegamento = file => cosaCe(file)?.isSymbolicLink();
+
+// I nomi che non sono più originali ma stanno ancora nell'app.
+const orfani = (ui, file, prima) => [...new Set([...Object.keys(prima?.file ?? {}), ...(prima?.tolti ?? [])])]
+  .filter(nome => !file.some(f => f.nome === nome) && cosaCe(path.join(path.dirname(ui), nome)))
+  .sort();
+const ORFANO = "non è più tra gli originali, resta nell'app (cancellalo a mano)";
+
 // Com'è la copia: 'uguale', 'manca', 'vecchio' (com'era all'ultima copia) o 'modificato'.
 function stato({da, a, nome}, prima) {
-  if (!fs.existsSync(a)) return 'manca';
+  if (!cosaCe(a)) return 'manca';
+  if (collegamento(a)) return 'modificato';
   const ora = impronta(a);
-  return ora === impronta(da) ? 'uguale' : ora === prima[nome] ? 'vecchio' : 'modificato';
+  return ora === impronta(da) ? 'uguale' : ora === prima?.file[nome] ? 'vecchio' : 'modificato';
 }
 
 const PAROLE = {manca: 'manca', vecchio: "più vecchio dell'originale", modificato: "modificato nell'app"};
 
 function confronta(ui) {
-  const prima = precedenti(ui);
-  const righe = elenco(ui).map(f => [f.nome, stato(f, prima)]).filter(([, s]) => s !== 'uguale')
-    .map(([nome, s]) => `${nome}: ${PAROLE[s]}`);
+  const file = elenco(ui), prima = precedente(ui);
+  const righe = file.map(f => [f.nome, stato(f, prima)]).filter(([, s]) => s !== 'uguale')
+    .map(([nome, s]) => `${nome}: ${PAROLE[s]}`)
+    .concat(orfani(ui, file, prima).map(nome => `${nome}: ${ORFANO}`));
+  if (!prima) righe.push('design.json: manca, ripeti la copia (node tools/design.js copia <cartella ui>)');
   console.log(righe.join('\n') || "Tutte le copie sono uguali all'originale.");
   return righe.length ? 1 : 0;
 }
@@ -86,8 +99,10 @@ function copia(ui, sovrascrivi) {
     console.error(`Non copio nulla. Questi originali non sono salvati in un commit:\n${rientrate(sporchi)}`);
     return 1;
   }
-  const prima = precedenti(ui);
-  const toccati = file.filter(f => stato(f, prima) === 'modificato').map(f => f.nome);
+  // Un collegamento al posto di design.json vale come una copia modificata.
+  const design = {a: fileDesign(ui), nome: 'ui-tests/design.json'};
+  const prima = collegamento(design.a) ? null : precedente(ui);
+  const toccati = file.filter(f => stato(f, prima) === 'modificato').concat(collegamento(design.a) ? design : []).map(f => f.nome);
   if (toccati.length && !sovrascrivi) {
     console.error(`Non copio nulla. Queste copie sono state modificate nell'app:\n${rientrate(toccati)}\n`
       + 'Porta le modifiche in Sleep Guardian, oppure ripeti con --sovrascrivi per perderle.');
@@ -95,12 +110,12 @@ function copia(ui, sovrascrivi) {
   }
   const origine = git('rev-parse', 'HEAD').trim();
   const impronte = Object.fromEntries(file.map(f => [f.nome, impronta(f.da)]));
+  const tolti = orfani(ui, file, prima);
   for (const {a} of file) fs.mkdirSync(path.dirname(a), {recursive: true}); // tutte le cartelle prima del primo file
+  for (const {a} of [...file, design]) if (collegamento(a)) fs.unlinkSync(a); // mai scrivere dove punta
   for (const {da, a} of file) fs.copyFileSync(da, a);
-  fs.writeFileSync(fileDesign(ui), JSON.stringify({origine, file: impronte}, null, 2) + '\n');
-  for (const nome of Object.keys(prima)) {
-    if (!(nome in impronte) && fs.existsSync(path.join(path.dirname(ui), nome))) console.log(`${nome}: non è più tra gli originali, resta nell'app`);
-  }
+  fs.writeFileSync(design.a, JSON.stringify({origine, file: impronte, ...(tolti.length && {tolti})}, null, 2) + '\n');
+  for (const nome of tolti) console.log(`${nome}: ${ORFANO}`);
   console.log(`Copiati ${file.length} file dal commit ${origine.slice(0, 7)}.`);
   return 0;
 }
@@ -116,6 +131,12 @@ function main([comando, cartella, ...altro]) {
   const ui = path.resolve(cartella);
   if (!fs.statSync(ui, {throwIfNoEntry: false})?.isDirectory()) {
     console.error(`Cartella non trovata: ${ui}`);
+    return 2;
+  }
+  const daRadice = path.relative(fs.realpathSync.native(ROOT), fs.realpathSync.native(ui));
+  const inSleepGuardian = !path.isAbsolute(daRadice) && daRadice.split(path.sep)[0] !== '..';
+  if (path.basename(ui) !== 'ui' || inSleepGuardian) {
+    console.error(`Serve la cartella "ui" di un'app, fuori da Sleep Guardian: ${ui}`);
     return 2;
   }
   return comando === 'copia' ? copia(ui, sovrascrivi) : confronta(ui);

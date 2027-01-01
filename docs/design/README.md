@@ -84,7 +84,8 @@ Le stesse parole in tutte le app. Valgono per ciò che si legge a schermo: i for
 | Rilevati, Tuoi, Sospetto, Assente | Le quattro famiglie di avvenimenti | |
 | Nota | Ciò che scrive la persona | annotazione |
 | Shift temporale | Lo spostamento degli orari | scarto, offset |
-| Elimina, Ripristina | Togliere, e ripensarci entro 5 secondi | rimuovi, scarta |
+| Elimina, Ripristina | Togliere, e ripensarci entro 5 secondi | rimuovi |
+| Scarta il testo | Lasciare una nota scritta e non salvata | elimina |
 | Recupera | Rimettere ciò che era già stato eliminato | |
 | Notte tra il 15 e il 16 gennaio 2026 | Il titolo di una sessione iniziata di sera o di notte; l'ora di inizio sta accanto | la sola data |
 | Sleep Guardian | Il nome dell'app, due parole | SleepGuardian |
@@ -97,7 +98,7 @@ Testo 4,5:1, campi e contorno del focus 3:1. Comandi alti almeno 36 px al comput
 
 ## Eliminare
 
-Chi elimina può ripensarci: la riga resta al suo posto, barrata, con "Ripristina" per 5 secondi. Poi sparisce. Nessuna domanda prima.
+Chi elimina può ripensarci: la riga resta al suo posto, barrata, con "Ripristina" per 5 secondi. Poi una nota sparisce; un avvenimento rilevato resta tra gli eliminati, con "Recupera". Nessuna domanda prima.
 
 - La Conferma resta solo per ciò che non si recupera in nessun modo o che fa perdere molto lavoro, e per una nota scritta e non salvata.
 - Uscire, esportare o cambiare sessione non aspetta i 5 secondi: l'eliminazione si compie subito.
@@ -106,7 +107,7 @@ Chi elimina può ripensarci: la riga resta al suo posto, barrata, con "Ripristin
 
 ## Gesti sui grafici di una notte
 
-Uguali in tutte le app, in [`comuni/ui/gesti.js`](comuni/ui/gesti.js).
+La regola comune, in [`comuni/ui/gesti.js`](comuni/ui/gesti.js). Sleep Guardian la segue già con il mouse; i suoi tasti sono ancora diversi, vedi [`sleepguardian.md`](sleepguardian.md).
 
 | Gesto | Senza nota aperta | Con la nota aperta |
 |---|---|---|
@@ -119,7 +120,7 @@ Uguali in tutte le app, in [`comuni/ui/gesti.js`](comuni/ui/gesti.js).
 |---|---|
 | Esc | Toglie il punto; senza punto torna alla notte intera |
 | A | Apre la nota sul punto fissato |
-| Invio, sul grafico | Fissa il punto al centro |
+| Invio, sul grafico | Come il clic: sul punto fissato se si vede, altrimenti al centro |
 | Frecce | Spostano la vista; con Maiusc spostano il punto |
 | Inizio, Fine, sul grafico | Portano il punto ai bordi della vista |
 | Su e giù, nella colonna di destra | Scorrono gli avvenimenti |

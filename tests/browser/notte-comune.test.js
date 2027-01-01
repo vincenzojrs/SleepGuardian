@@ -3,7 +3,7 @@
 'use strict';
 const {test, before, after} = require('node:test');
 const assert = require('node:assert/strict');
-const {chromium} = require('playwright');
+const {chromium, webkit} = require('playwright');
 const {ORIGIN, newContext} = require('./helpers.js');
 const {faults} = require('./leggibile.js');
 
@@ -11,8 +11,8 @@ let browser;
 before(async () => { browser = await chromium.launch(); });
 after(async () => { await browser?.close(); });
 
-async function night(app, {width = 1120, height = 760, ...options} = {}, use) {
-  const context = await newContext(browser, {viewport: {width, height}, ...options});
+async function night(app, {width = 1120, height = 760, engine = browser, ...options} = {}, use) {
+  const context = await newContext(engine, {viewport: {width, height}, ...options});
   try {
     const page = await context.newPage();
     const errors = [];
@@ -169,3 +169,78 @@ test('i CSS comuni bastano da soli: segnaposto, testo per lettori, nascosti, leg
     assert.deepEqual(found, {placeholder: 'rgb(171, 171, 171)', reader: 1, shown: [], oneLine: true});
   } finally { await context.close(); }
 });
+
+// I select delle app da computer: disegnati dal sistema, in WebKit sono più bassi dei campi accanto.
+const fields = async page => {
+  await page.evaluate(() => { for (const d of document.querySelectorAll('details')) d.open = true; });
+  return page.locator('#shift').evaluate(shift => {
+    const [select, input] = [shift.querySelector('select'), shift.querySelector('input')];
+    const style = getComputedStyle(select);
+    return {select: select.getBoundingClientRect().height, input: input.getBoundingClientRect().height,
+      appearance: style.appearance, radius: style.borderRadius, arrow: style.backgroundImage.includes('gradient'), room: parseFloat(style.paddingRight) >= 30};
+  });
+};
+const DRAWN = {select: 36, input: 36, appearance: 'none', radius: '12px', arrow: true, room: true};
+
+test('Shift: il select è alto come i campi, con la sua freccia, anche spento', () => night('polarpap', {}, async page => {
+  assert.deepEqual(await fields(page), DRAWN);
+  await page.locator('#shift').evaluate(shift => { shift.disabled = true; });
+  assert.deepEqual(await fields(page), DRAWN);
+}));
+
+// La CI ha solo Chromium: dove WebKit è installato si ripetono le misure essenziali.
+test('in WebKit: select di 36 px, grafico in vista, niente scorrimento di lato', async t => {
+  let engine;
+  try { engine = await webkit.launch(); } catch { return t.skip('WebKit non installato'); }
+  try {
+    for (const [app, least] of [['polarpap', 200], ['emgpap', 229]]) {
+      for (const [width, height, wanted] of [[1120, 760, least], [900, 600, 100]]) {
+        await night(app, {width, height, engine}, async page => {
+          const {visible} = await seen(page);
+          const [scroll, client] = await page.evaluate(() => [document.documentElement.scrollWidth, document.documentElement.clientWidth]);
+          const found = await fields(page);
+          t.diagnostic(`WebKit ${app} ${width}x${height}: ${visible} px di grafico, select ${found.select} px`);
+          assert.ok(visible >= wanted, `${app} ${width}x${height}: si vedono ${visible} px`);
+          assert.ok(scroll <= client, `la pagina è larga ${scroll} su ${client}`);
+          assert.deepEqual(found, DRAWN);
+        });
+      }
+    }
+  } finally { await engine.close(); }
+});
+
+// Il focus era su "Ripristina": passati i 5 secondi va alla riga vicina, o al titolo della colonna, senza scorrere.
+for (const [where, list, after] of [['colonna', '#colonna-righe', '#colonna-titolo'], ['tabella', '#righe', '#tutti > summary']]) {
+  test(`${where}: quando la riga eliminata sparisce il focus resta vicino`, () => night('polarpap', {}, async page => {
+    await page.clock.install();
+    await page.reload();
+    await page.locator('body[data-pronta]').waitFor();
+    if (where === 'tabella') await page.locator('#tutti > summary').click();
+    const notes = page.locator(`${list} [data-chiave]`, {hasText: /Bagno|ventilatore/});
+    const remove = async () => {
+      const row = notes.first();
+      await row.getByRole('button', {name: /^Elimina/}).focus();
+      await page.keyboard.press('Enter');
+      await row.getByRole('button', {name: /^Ripristina/}).focus();
+      const scrolled = await page.evaluate(() => window.scrollY);
+      await page.clock.runFor(5100);
+      assert.equal(await page.evaluate(() => window.scrollY), scrolled);
+    };
+    const focused = () => page.evaluate(selector => document.activeElement.closest(`${selector} [data-chiave]`)?.textContent ?? null, list);
+    await remove();
+    assert.equal(await notes.count(), 1);
+    assert.match(await focused(), /00:23:00/);
+    // Rimasta sola nel tratto: il focus va al titolo.
+    if (where === 'colonna') {
+      const chart = await page.locator('#grafico-0').boundingBox();
+      const at = share => chart.x + 44 + share * (chart.width - 52);
+      await page.mouse.move(at(0.62), chart.y + 90);
+      await page.mouse.down();
+      await page.mouse.move(at(0.66), chart.y + 90, {steps: 3});
+      await page.mouse.up();
+      assert.equal(await page.locator(`${list} [data-chiave]`).count(), 1);
+      await remove();
+      assert.equal(await page.evaluate(selector => document.activeElement.matches(selector), after), true);
+    }
+  }));
+}

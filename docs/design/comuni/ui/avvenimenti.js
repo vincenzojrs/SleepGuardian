@@ -71,11 +71,12 @@
     g.fillStyle = color("--dato-passato");
     const assenti = zone(voci, geo, "assente");
     for (const zona of assenti) g.fillRect(zona.x, alto, zona.w, altezza);
-    // I due bordi dicono dove comincia e finisce: il solo grigio è troppo chiaro.
+    // Un bordo dice che lì il tratto comincia o finisce: il solo grigio è troppo chiaro. Dove
+    // continua oltre il margine della vista non c'è.
     g.fillStyle = color("--bordo-campo");
-    for (const { x: sinistra, w } of assenti) {
-      g.fillRect(sinistra, alto, 1, altezza);
-      g.fillRect(sinistra + w - 1, alto, 1, altezza);
+    for (const { voce, x: sinistra, w } of assenti) {
+      if (voce.da_ms >= geo.da) g.fillRect(sinistra, alto, 1, altezza);
+      if (fineDi(voce) <= geo.a) g.fillRect(sinistra + w - 1, alto, 1, altezza);
     }
 
     const tuoi = nelTratto(voci, geo.da, geo.a).filter((v) => v.famiglia === "tuoi");
