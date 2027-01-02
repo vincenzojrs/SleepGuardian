@@ -5,7 +5,7 @@ description: Comune o locale - decide se una modifica all'interfaccia va nel des
 
 # Modifica all'interfaccia: comune o locale
 
-Le tre app hanno un solo design system. L'**originale** sta in Sleep Guardian; PolarPAP ed EMGPAP ne tengono **copie** identiche. Ogni modifica riceve un **verdetto** prima del codice: **comune** (si cambia l'originale e si propaga), **locale** (si cambia una sola app) o **dubbia** (decide il proprietario).
+Le tre app hanno un solo design system. L'**originale** sta in Sleep Guardian; PolarPAP ed EMGPAP ne tengono **copie** identiche. Ogni modifica riceve un **verdetto** prima del codice: **comune** (si cambia l'originale e si propaga), **locale** (si cambia una sola app), **eccezione** (una sola app diversa dalla regola, per scelta del proprietario) o **dubbia** (decide il proprietario).
 
 | App | Repository `vincenzojrs/` | File locali |
 |---|---|---|
@@ -50,7 +50,7 @@ Poi:
 - **Locale**: passo 3, senza aspettare l'ok se il risultato è chiaro.
 - **Comune**: passo 4. Serve l'ok del proprietario al piano.
 - **Dubbia**: esponi le alternative, il tuo consiglio, e aspetta.
-- **Eccezione**: avvisa una volta che le app si allontanano, di' quali oggi seguono la regola e proponi la versione comune. Se il proprietario conferma, è una modifica locale: passo 3, e l'eccezione con il suo motivo va nella pagina dell'app. Se richiede un valore che i token non hanno, per esempio un altro colore, dillo nell'avviso: il token nuovo è una modifica comune, e serve l'ok anche per quello.
+- **Eccezione**: avvisa una volta che le app si allontanano, di' quali oggi seguono la regola e proponi la versione comune. Se il proprietario conferma, è una modifica locale: passo 3, e l'eccezione con il suo motivo va nella pagina dell'app. Se richiede qualcosa che gli originali non permettono, per esempio un altro colore o un altro tasto, dillo nell'avviso: l'aggiunta all'originale è una modifica comune, e serve l'ok anche per quella.
 
 ## 3. Locale
 
