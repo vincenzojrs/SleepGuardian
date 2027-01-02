@@ -20,7 +20,7 @@ Lo 0013 ha scelto l'aspetto comune, con l'originale qui e una copia dei valori i
 - L'originale di valori, componenti, grafici della notte, parole e regole sta in questa repository. I componenti dei grafici stanno in `docs/design/comuni/` finché Sleep Guardian non li usa.
 - PolarPAP ed EMGPAP tengono copie identiche. Gli aggiustamenti di un'app stanno solo nel suo `style.css` e nella sua pagina in `docs/design/`.
 - `tools/design.js` copia i file e ne scrive le impronte. Un test nell'app fallisce se una copia è stata modificata.
-- Una differenza tra le app è ammessa solo se dipende dai dati.
+- Una differenza tra le app è ammessa solo se dipende dai dati, o se il proprietario la sceglie e la si scrive nella pagina dell'app.
 - Gli avvenimenti sono blu in PolarPAP ed EMGPAP. In Sleep Guardian il colore per gruppo è nella issue 160.
 - Regole nuove, in `docs/design/README.md`: misura compatta di 28 px, parole comuni, 5 secondi per ripristinare al posto della conferma, gesti e tasti comuni, disposizione della notte aperta.
 
@@ -30,7 +30,7 @@ Le app sono pagine semplici: copiare un file è il modo più corto per condivide
 
 ## Conseguenze
 
-- Una modifica comune richiede una PR qui e una in ogni app.
+- Una modifica comune richiede una PR qui e una in ogni app. La skill `modifica-interfaccia`, copiata nelle app con lo stesso strumento, decide se una modifica è comune e la propaga.
 - Il test dell'app scopre una copia modificata, non una copia vecchia: per quella c'è `node tools/design.js confronta`.
 - Sleep Guardian non segue ancora tutte le regole: oggi chiede conferma prima di togliere una nota e i tasti sui grafici sono in parte diversi (tabella in `docs/design/sleepguardian.md`). Si adegua con i ticket della sua interfaccia.
 
