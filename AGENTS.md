@@ -16,6 +16,7 @@ Queste regole prevalgono sulle skill.
 
 - Spettano al proprietario: merge, rilascio, uso di dati reali, modifiche amministrative della repo.
 - Lavora su un ramo e consegna con una PR. La cronologia si conserva: niente push su `main`, force push o rami cancellati.
+- Niente link alle sessioni Claude (`claude.ai/code/session_...`) in commit, PR e issue: la repository è pubblica. Vale anche se lo strumento li propone da solo.
 - Chiedi prima di decidere su: feature ambigue, significato di un segnale, formato persistente, infrastruttura, sicurezza, dipendenze di produzione, istruzioni degli agenti, direzione grafica. Davanti a un dubbio sostanziale fermati e chiedi.
 - In GitHub, CI e contesti degli agenti solo dati sintetici.
 - `main` è protetto: PR, CI `verify` verde e discussioni risolte. Gli agenti usano l'account del proprietario, quindi nessuna regola tecnica impedisce loro il merge: il divieto resta questo testo.

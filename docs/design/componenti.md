@@ -35,8 +35,8 @@ Tre livelli di pulsante, sempre a pillola e alti almeno 36 px al computer, 44 px
 
 | Livello | Classe | Quando |
 |---|---|---|
-| Principale | `ap-btn ap-btn--principale` | Una sola per app, in testata: l'azione da cui parte tutto |
-| Di contesto | `ap-btn ap-btn--contesto` | La conferma dentro una scheda o una finestra, una per gruppo |
+| Principale | `ap-btn ap-btn--principale` | Una sola per app, in testata: l'azione da cui parte tutto. Anche la conferma della finestra Esporta |
+| Di contesto | `ap-btn ap-btn--contesto` | La conferma dentro una scheda o un'altra finestra, una per gruppo |
 | Neutro | `ap-btn` | Tutto il resto, "Annulla" compreso |
 
 - Nelle app da computer (`ap-telaio`, `ap-finestra`) il Principale è alto come gli altri, 36 px.
@@ -246,10 +246,10 @@ Tutti gli avvenimenti della notte, in un Richiudibile "Avvenimenti della notte".
 In quest'ordine:
 
 1. Avvisi, se servono: errore di un comando, note bloccate, dati incompleti.
-2. Filtri per famiglia con il conteggio: Tutto, Rilevati, Tuoi, Sospetto, Assente, Eliminati (`ap-selettore`, 13 px, peso 500; vanno a capo se non ci stanno). Se un conteggio non si sa, "-". "Tutto" lascia fuori gli eliminati.
+2. Filtri per famiglia con il conteggio: Tutto, Rilevati, Tuoi, Sospetto, Assente, Eliminati (`ap-selettore`, 13 px, peso 500; vanno a capo se non ci stanno). Se un conteggio non si sa, "-". "Tutto" lascia fuori gli eliminati. Il numero è sempre quello delle righe che il filtro mostra: nei 5 secondi per ripristinare, una nota resta in "Tutto" e "Tuoi", barrata, e solo il riassunto la conta tra gli eliminati.
 3. Con "Rilevati" scelto, accanto, un select per tipo: Tutti, Lunghe, Brevi, Punte in EMGPAP; Tutti, Battito, R-R, HRV in PolarPAP. È lo stesso filtro della colonna, e la sostituisce quando la colonna non c'è.
 4. Colonne: Inizio, Fine, Avvenimento, Dettaglio, comandi (intestazione solo per i lettori di schermo). Celle 13 px, peso 400, colore del testo, cifre tabulari; intestazioni 12 px, peso 400, grigie; Fine o Dettaglio senza valore "-" in grigio; senza comandi la cella resta vuota. Il testo di una nota va a capo in Dettaglio.
-5. "Non ci sono voci.", o "Le note non si possono leggere.", se la tabella è vuota.
+5. "Non ci sono avvenimenti.", o "Le note non si possono leggere.", se la tabella è vuota.
 6. Oltre 500 righe si mostrano le prime 500 e sotto "Altri N: restringi con i filtri".
 7. Nota: "Un clic su una riga fissa lì il punto, senza cambiare la durata. Non è una diagnosi."
 8. `<details>` "Come vengono trovati", chiuso, 12 px: la spiegazione di ciascuna app.
@@ -287,7 +287,7 @@ La scelta, in quest'ordine:
 5. Orari, Pacchetto, Salva in con "Cambia...": etichette 12 px grigie, valori 14 px peso 400, la stessa distanza fra le tre coppie.
 6. "Annulla" ed "Esporta".
 
-"Orari": "Come registrati: nessuno shift temporale.", oppure "Shift temporale di X: si applica a tutto il pacchetto."; su una copia già spostata, "Già spostata di X." davanti.
+"Orari": "Come registrati: nessuno shift temporale.", oppure "Shift temporale di X: si applica a tutto il pacchetto."; su una copia già spostata, "Già spostata di X: nessun nuovo shift temporale.", oppure "Già spostata di X, nuovo shift temporale di Y: si applica a tutto il pacchetto."
 
 Gli altri stati:
 
@@ -324,7 +324,7 @@ Classi: `navigatore-posto` sul contenitore, le altre le crea il componente.
 La finestrella accanto al punto scelto sul grafico, per scrivere una Nota. Sta in [`comuni/`](comuni/ui), in `annota.js` e `annota.css`.
 
 - Si mette dove non copre il punto o il tratto scelto.
-- Nessun tipo suggerito in partenza. Le scelte rapide hanno un'etichetta: "Tipo" o "Testo rapido".
+- Nessun tipo suggerito in partenza; premere di nuovo il tipo scelto lo toglie. Le scelte rapide hanno un'etichetta: "Tipo" o "Testo rapido".
 - Titolo in 600, pulsanti compatti. L'etichetta delle scelte si passa con `etichettaScelte`.
 - Se un'ora compare due volte chiede quale. Se il salvataggio non riesce il pulsante diventa "Riprova" e il testo resta.
 - Una nota scritta e non salvata non si perde senza una Conferma.

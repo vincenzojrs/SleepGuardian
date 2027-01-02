@@ -86,7 +86,7 @@ body { margin: 0 }
         <select id="tipo" aria-label="Tipo di rilevato" hidden></select>
       </div>
       <div class="ap-scorre"><table class="ap-tabella"><thead><tr><th scope="col" class="avv-inizio">Inizio</th><th scope="col">Fine</th><th scope="col">Avvenimento</th><th scope="col">Dettaglio</th><th scope="col"><span class="solo-lettori">Comandi</span></th></tr></thead><tbody id="righe"></tbody></table></div>
-      <p class="ap-nota" id="righe-vuote" hidden>Non ci sono voci.</p>
+      <p class="ap-nota" id="righe-vuote" hidden>Non ci sono avvenimenti.</p>
       <p class="ap-nota" id="righe-altre" hidden></p>
       <p class="ap-nota" id="tutti-nota">Un clic su una riga fissa lì il punto, senza cambiare la durata. Non è una diagnosi.</p>
       <details class="avv-come" id="tutti-come"><summary>Come vengono trovati</summary></details>
@@ -603,7 +603,7 @@ const nota = annota($('nota'), {
     if (da === null || (fine && (a === null || a <= da))) {
       return nota.error('Scrivi le ore come hh:mm:ss, dentro la notte, con la fine dopo l\'inizio.');
     }
-    const campi = {famiglia: 'tuoi', tipo: tipo || 'Nota', da_ms: da, a_ms: a, testo: testo.trim() || tipo || 'Nota'};
+    const campi = {famiglia: 'tuoi', tipo: tipo || 'Nota', da_ms: da, a_ms: a, testo: testo.trim()};
     if (stato.modifica) Object.assign(stato.modifica, campi);
     else stato.voci.push({...campi, id: `v${prossima++}`});
     chiudi();
