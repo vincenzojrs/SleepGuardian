@@ -50,7 +50,7 @@ Poi:
 - **Locale**: passo 3, senza aspettare l'ok se il risultato è chiaro.
 - **Comune**: passo 4. Serve l'ok del proprietario al piano.
 - **Dubbia**: esponi le alternative, il tuo consiglio, e aspetta.
-- **Eccezione**: avvisa una volta che le app si allontanano, di' quali oggi seguono la regola e proponi la versione comune. Se il proprietario conferma, è una modifica locale: passo 3, e l'eccezione con il suo motivo va nella pagina dell'app.
+- **Eccezione**: avvisa una volta che le app si allontanano, di' quali oggi seguono la regola e proponi la versione comune. Se il proprietario conferma, è una modifica locale: passo 3, e l'eccezione con il suo motivo va nella pagina dell'app. Se richiede un valore che i token non hanno, per esempio un altro colore, dillo nell'avviso: il token nuovo è una modifica comune, e serve l'ok anche per quello.
 
 ## 3. Locale
 
@@ -65,7 +65,7 @@ Fatto quando i test dell'app passano, compreso `design.test.js` se l'app tiene c
 3. **Originale.** In un worktree di Sleep Guardian da `origin/main`: test, modifica, regole in `docs/design/`, esempio nel catalogo. Un pezzo promosso va accanto a quelli simili: in `app/componenti.css` se lo usa anche Sleep Guardian, in `docs/design/comuni/ui/` se serve solo ai grafici di PolarPAP ed EMGPAP. Commit: la copia parte solo da originali salvati.
 4. **Anteprima.** Apri tu nel browser la pagina con la modifica già fatta: `docs/design/notte.html?app=polarpap` e `?app=emgpap` per la notte, `docs/design/catalogo.html` per gli altri pezzi. Prima controlla che la pagina usi davvero il pezzo cambiato: alcuni li disegna per conto suo, e mostrerebbe l'aspetto vecchio. In quel caso adegua la pagina nella stessa PR. Servila dalla radice del worktree con un server locale. Aspetta l'ok sull'aspetto.
 5. **Revisione** indipendente e completa dell'originale, prima di copiare: così un rilievo non obbliga a ricopiare nelle app.
-6. **Copie.** In un worktree da `origin/main` di ogni app: `node tools/design.js copia <worktree dell'app>/app/ui`, lanciato dal worktree di Sleep Guardian. Togli dallo `style.css` dell'app ciò che è diventato comune. `confronta` non deve trovare differenze e i test dell'app devono passare. Se la PR contiene solo copie, questo basta; se tocca altro codice dell'app, revisione completa anche lì.
+6. **Copie.** In un worktree da `origin/main` di ogni app: `node tools/design.js copia <worktree dell'app>/app/ui`, lanciato dal worktree di Sleep Guardian. Togli dallo `style.css` dell'app ciò che è diventato comune, e cerca nel resto della repository, README compresi, la parola o il valore cambiato. `confronta` non deve trovare differenze e i test dell'app devono passare. Se la PR contiene solo copie, questo basta; se tocca altro codice dell'app, revisione completa anche lì.
 7. **PR collegate.** Una per repository. Ognuna cita la issue (`vincenzojrs/SleepGuardian#n`, senza `Closes`), le altre PR e l'ordine di merge: prima Sleep Guardian, poi le app. Se l'originale cambia ancora, ricopia in tutte e due.
 
 Fatto quando ogni app è a posto: ha la sua PR, oppure hai scritto perché non le serve. I merge sono del proprietario; la issue si chiude quando tutte le PR sono unite.
