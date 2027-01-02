@@ -156,7 +156,7 @@ La regola comune, in [`comuni/ui/gesti.js`](comuni/ui/gesti.js). Sleep Guardian 
 | Gesti, tasti e regole dei grafici | Numero e altezza dei grafici, filtri, contenuto dei riquadri |
 | Regole per eliminare, avvisi ed errori | Cosa significa ogni colore `dato-*`, le schermate proprie |
 
-Una differenza è ammessa solo se dipende dai dati. Le altre sono errori, anche se piccole.
+Una differenza è ammessa solo se dipende dai dati, o se il proprietario l'ha voluta e sta scritta con il motivo nella pagina dell'app. Le altre sono errori, anche se piccole. Se una modifica è comune o di una sola app lo decide la skill [`modifica-interfaccia`](../../.agents/skills/modifica-interfaccia/SKILL.md).
 
 Il menu può stare in alto (Sleep Guardian) o a sinistra (PolarPAP, EMGPAP): cambia la posizione, non lo stile.
 

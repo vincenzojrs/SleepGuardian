@@ -9,13 +9,14 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const ROOT = path.resolve(__dirname, '..');
-// [cartella degli originali, quali file, cartella di arrivo: la ui dell'app o i suoi test]
+// [cartella degli originali, quali file, cartella di arrivo: la ui dell'app, i suoi test o la radice della sua repository]
 const ORIGINALI = [
   ['app', /^(tokens|componenti)\.css$/, 'ui'],
   ['app/fonts', /^[^.]/, 'ui/fonts'],
   ['docs/design/comuni/ui', /\.(js|css)$/, 'ui'],
   ['docs/design/comuni/ui-tests', /\.test\.js$/, 'ui-tests'],
   ['docs/design/comuni', /^design\.test\.js$/, 'ui-tests'],
+  ['.agents/skills/modifica-interfaccia', /^SKILL\.md$/, '../.agents/skills/modifica-interfaccia'],
 ];
 
 // Nei file di testo CRLF conta come LF (git può convertirli su Windows). Lo stesso calcolo è in design.test.js.

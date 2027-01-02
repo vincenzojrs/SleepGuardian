@@ -25,6 +25,8 @@ Queste regole prevalgono sulle skill.
 
 Un ticket per PR. Sviluppo con `tdd` e `ponytail`. Poi un revisore indipendente, modello di fascia alta e contesto pulito, applica `ponytail-review` sul commit finale. Massimo tre cicli di correzione, poi porta il caso al proprietario. I passi completi sono nel metodo di lavoro.
 
+Prima di toccare l'interfaccia (aspetto, disposizione, testi a schermo, gesti, tasti, comportamento di un comando) usa sempre `modifica-interfaccia`: decide se la modifica è comune a Sleep Guardian, PolarPAP ed EMGPAP o solo di un'app. Una modifica comune ha una sola issue, qui, e una PR per repository. Le PR che contengono solo copie del design system non hanno una revisione a parte: bastano i test e `node tools/design.js confronta`.
+
 ## Skill
 
 Stanno in `.agents/skills/<nome>/SKILL.md`. Dove una skill scrive `superpowers:<nome>` intende `.agents/skills/<nome>`. Provenienza nel [registro](.agents/skills/README.md).
@@ -35,7 +37,8 @@ Stanno in `.agents/skills/<nome>/SKILL.md`. Dove una skill scrive `superpowers:<
 | Alternative di progettazione | `brainstorming` |
 | Piano di un ticket | `writing-plans` |
 | Scrittura di codice | `tdd` e `ponytail` |
-| Interfaccia di un modulo | `codebase-design` |
+| Modifica a ciò che si vede o si usa in un'app | `modifica-interfaccia` |
+| Interfaccia di un modulo (codice) | `codebase-design` |
 | Bug o test che fallisce | `systematic-debugging` |
 | Esecuzione di un piano | `subagent-driven-development`, oppure `executing-plans` se concordato |
 | Prima di dire che è finito | `verification-before-completion` |

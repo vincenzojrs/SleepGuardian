@@ -18,9 +18,12 @@ const ORIGINALI = {
   'docs/design/comuni/ui/annota.js': 'module.exports = 1;\n',
   'docs/design/comuni/ui/annota.css': '.nota {\n}\n',
   'docs/design/comuni/ui-tests/annota.test.js': "require('../ui/annota.js');\n",
+  '.agents/skills/modifica-interfaccia/SKILL.md': 'comune o locale\n',
 };
 const COPIE = ['ui/annota.css', 'ui/annota.js', 'ui/componenti.css', 'ui/fonts/OFL.txt', 'ui/fonts/prova.woff2',
   'ui/tokens.css', 'ui-tests/annota.test.js', 'ui-tests/design.test.js'];
+// La skill sta nella radice della repository dell'app, sopra la cartella che contiene ui.
+const SKILL = '../.agents/skills/modifica-interfaccia/SKILL.md';
 
 const scrivi = (file, testo) => { fs.mkdirSync(path.dirname(file), {recursive: true}); fs.writeFileSync(file, testo); };
 
@@ -31,11 +34,11 @@ function git(cartella, ...args) {
   return r.stdout.trim();
 }
 
-// Sleep Guardian finta (con lo strumento e il test veri) e accanto un'app vuota.
+// Sleep Guardian finta (con lo strumento e il test veri) e accanto la repository di un'app vuota.
 function prepara(t) {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'sg-design-'));
   t.after(() => fs.rmSync(tmp, {recursive: true, force: true}));
-  const sg = path.join(tmp, 'sg'), app = path.join(tmp, 'app'), ui = path.join(app, 'ui');
+  const sg = path.join(tmp, 'sg'), app = path.join(tmp, 'repo/app'), ui = path.join(app, 'ui');
   for (const [nome, testo] of Object.entries(ORIGINALI)) scrivi(path.join(sg, nome), testo);
   for (const nome of ['tools/design.js', 'docs/design/comuni/design.test.js'])
     scrivi(path.join(sg, nome), fs.readFileSync(path.join(ROOT, nome)));
@@ -61,7 +64,7 @@ test('copia porta i file nell\'app con design.json, e confronta e design.test.js
   esito(lancia('copia', ui), 0);
   const {origine, file} = JSON.parse(leggi('ui-tests/design.json'));
   assert.equal(origine, git(sg, 'rev-parse', 'HEAD'));
-  assert.deepEqual(Object.keys(file), [...COPIE].sort());
+  assert.deepEqual(Object.keys(file), [SKILL, ...COPIE].sort());
   assert.match(file['ui/tokens.css'], /^[0-9a-f]{64}$/);
   assert.deepEqual(fs.readFileSync(path.join(ui, 'fonts/prova.woff2')), ORIGINALI['app/fonts/prova.woff2']);
   assert.equal(leggi('ui/style.css'), 'mio\n');
@@ -85,6 +88,17 @@ test('un carattere cambiato fa fallire confronta e design.test.js, rimesso passa
     esito(lancia('confronta', ui), 0);
     esito(nellApp(), 0);
   }
+});
+
+test('la skill arriva nella radice della repository e vale come le altre copie', t => {
+  const {app, ui, lancia, nellApp, leggi} = prepara(t);
+  esito(lancia('copia', ui), 0);
+  assert.equal(leggi(SKILL), 'comune o locale\n');
+  scrivi(path.join(app, SKILL), 'cambiata\n');
+  assert.ok(esito(lancia('confronta', ui), 1).includes(`${SKILL}: modificato nell'app`));
+  assert.ok(esito(nellApp(), 1).includes(`modificato nell'app: ${SKILL}`));
+  assert.ok(esito(lancia('copia', ui), 1).includes(`  ${SKILL}`));
+  assert.equal(leggi(SKILL), 'cambiata\n');
 });
 
 test('file mancante e copia più vecchia dell\'originale hanno ciascuno la sua riga', t => {
